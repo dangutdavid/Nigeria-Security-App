@@ -66,7 +66,7 @@ export default function AssistantScreen() {
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <View style={[styles.header, { paddingTop: topPad + 12 }]}>
-        <TouchableOpacity onPress={() => router.back()} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" onPress={() => router.back()} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
           <Feather name="arrow-left" size={22} color="#fff" />
         </TouchableOpacity>
         <View style={styles.headerCopy}>
@@ -115,7 +115,7 @@ export default function AssistantScreen() {
           onSubmitEditing={handleSend}
           returnKeyType="send"
         />
-        <TouchableOpacity
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Send"
           style={[styles.sendBtn, { backgroundColor: input.trim() && !sending ? ACCENT : colors.border }]}
           onPress={handleSend}
           disabled={!input.trim() || sending}

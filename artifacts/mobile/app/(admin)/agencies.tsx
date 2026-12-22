@@ -248,7 +248,7 @@ export default function AdminAgenciesScreen() {
               <Text style={[styles.modalTitle, { color: colors.text }]}>Add Agency</Text>
               <Text style={[styles.modalSub, { color: colors.mutedForeground }]}>Create a frontend agency profile for scalable onboarding.</Text>
             </View>
-            <TouchableOpacity onPress={() => setShowAdd(false)}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" onPress={() => setShowAdd(false)}>
               <Feather name="x" size={22} color={colors.text} />
             </TouchableOpacity>
           </View>
@@ -294,7 +294,7 @@ export default function AdminAgenciesScreen() {
           <Text style={[styles.fieldLabel, { color: colors.text }]}>Primary color</Text>
           <View style={styles.swatches}>
             {COLOR_OPTIONS.map((color) => (
-              <TouchableOpacity key={color} style={[styles.swatch, { backgroundColor: color, borderColor: form.primaryColor === color ? colors.text : "transparent" }]} onPress={() => set("primaryColor", color)}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Colour ${color}`} key={color} style={[styles.swatch, { backgroundColor: color, borderColor: form.primaryColor === color ? colors.text : "transparent" }]} onPress={() => set("primaryColor", color)}>
                 {form.primaryColor === color && <Feather name="check" size={16} color="#fff" />}
               </TouchableOpacity>
             ))}

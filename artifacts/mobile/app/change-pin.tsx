@@ -93,7 +93,7 @@ export default function ChangePinScreen() {
       <View style={[styles.root, { backgroundColor: colors.background }]}>
         {/* Header */}
         <View style={[styles.header, { backgroundColor: colors.primary, paddingTop: topPad + 12 }]}>
-          <TouchableOpacity onPress={() => router.back()}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" onPress={() => router.back()}>
             <Feather name="arrow-left" size={22} color="#fff" />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Change PIN</Text>
@@ -256,7 +256,7 @@ function PinField({
           placeholderTextColor={colors.border}
           maxLength={8}
         />
-        <TouchableOpacity onPress={onToggleShow} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Show or hide PIN" onPress={onToggleShow} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
           <Feather name={show ? "eye-off" : "eye"} size={18} color={colors.mutedForeground} />
         </TouchableOpacity>
       </View>

@@ -131,7 +131,7 @@ export function NotificationCenter({ bottomPadding = 28 }: { bottomPadding?: num
               autoCorrect={false}
               onSubmitEditing={load}
             />
-            <TouchableOpacity style={styles.searchButton} onPress={load}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Search" style={styles.searchButton} onPress={load}>
               <Feather name="search" size={16} color="#fff" />
             </TouchableOpacity>
           </View>

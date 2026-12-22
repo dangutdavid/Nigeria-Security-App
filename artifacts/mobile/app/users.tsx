@@ -126,7 +126,7 @@ export default function UsersScreen() {
         ]}
       >
         <View style={styles.headerRow}>
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back"
             onPress={() => router.back()}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
@@ -134,7 +134,7 @@ export default function UsersScreen() {
           </TouchableOpacity>
           <Text style={styles.headerTitle}>User Management</Text>
           {canManage ? (
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Add user"
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 router.push("/user-form");
@@ -170,7 +170,7 @@ export default function UsersScreen() {
           autoCorrect={false}
         />
         {search.length > 0 && (
-          <TouchableOpacity onPress={() => setSearch("")}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Clear" onPress={() => setSearch("")}>
             <Feather name="x" size={16} color={colors.mutedForeground} />
           </TouchableOpacity>
         )}

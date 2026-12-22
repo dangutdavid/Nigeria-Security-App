@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useAgency } from "@/context/AgencyContext";
 import { useColors } from "@/hooks/useColors";
 import {
   CitizenEmergencyLevel,
@@ -65,6 +66,11 @@ export function CitizenReportMapFallback({
   onReportPress,
 }: CitizenReportMapProps) {
   const colors = useColors();
+  const { agencies } = useAgency();
+  // Offer only agencies that are switched on.
+  const agencyFilters = AGENCY_FILTERS.filter(
+    (id) => id === "all" || agencies.some((a) => a.id === id && a.isActive !== false),
+  );
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [status, setStatus] = useState<StatusFilter>("all");
@@ -119,7 +125,7 @@ export function CitizenReportMapFallback({
 
         <FilterRow values={STATUS_FILTERS} active={status} onChange={setStatus} label={statusLabel} />
         <FilterRow values={EMERGENCY_FILTERS} active={emergency} onChange={setEmergency} label={emergencyLabel} />
-        {showAgencyFilter ? <FilterRow values={AGENCY_FILTERS} active={agency} onChange={setAgency} label={agencyLabel} /> : null}
+        {showAgencyFilter ? <FilterRow values={agencyFilters} active={agency} onChange={setAgency} label={agencyLabel} /> : null}
         <FilterRow values={SOURCE_FILTERS} active={source} onChange={setSource} label={sourceLabel} />
 
         <SectionHeader title="Map-ready reports" count={mapReady.length} />
@@ -263,7 +269,7 @@ export function ReportSummaryModal({
               <Text style={[styles.modalTitle, { color: colors.text }]}>{report.reference}</Text>
               <Text style={[styles.modalSub, { color: colors.mutedForeground }]}>Citizen Report</Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={[styles.closeButton, { backgroundColor: colors.muted }]}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={[styles.closeButton, { backgroundColor: colors.muted }]}>
               <Feather name="x" size={18} color={colors.text} />
             </TouchableOpacity>
           </View>

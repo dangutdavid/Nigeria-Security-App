@@ -216,7 +216,7 @@ export default function EmergencyScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.headerRow}>
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back"
             style={[
               styles.backButton,
               { backgroundColor: colors.card, borderColor: colors.border },
@@ -404,7 +404,7 @@ export default function EmergencyScreen() {
                       <Feather name="phone" size={16} color="#fff" />
                       <Text style={styles.callText}>Call {contact.number}</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity
+                    <TouchableOpacity accessibilityRole="button" accessibilityLabel="Copy number"
                       style={[
                         styles.copyButton,
                         { borderColor: colors.border },

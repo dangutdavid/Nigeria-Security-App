@@ -70,7 +70,7 @@ export default function AgencyCustomizeScreen() {
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       <View style={[styles.header, { paddingTop: insets.top + 12, backgroundColor: primaryColor }]}>
-        <TouchableOpacity onPress={() => router.back()} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" onPress={() => router.back()} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
           <Feather name="arrow-left" size={22} color="#fff" />
         </TouchableOpacity>
         <View style={styles.headerCopy}>
@@ -113,7 +113,7 @@ export default function AgencyCustomizeScreen() {
         <Text style={[styles.fieldLabel, { color: colors.text }]}>Primary (theme) colour</Text>
         <View style={styles.swatches}>
           {COLOR_OPTIONS.map((color) => (
-            <TouchableOpacity key={color} style={[styles.swatch, { backgroundColor: color, borderColor: primaryColor === color ? colors.text : "transparent" }]} onPress={() => setPrimaryColor(color)}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Colour ${color}`} key={color} style={[styles.swatch, { backgroundColor: color, borderColor: primaryColor === color ? colors.text : "transparent" }]} onPress={() => setPrimaryColor(color)}>
               {primaryColor === color ? <Feather name="check" size={16} color="#fff" /> : null}
             </TouchableOpacity>
           ))}
@@ -122,7 +122,7 @@ export default function AgencyCustomizeScreen() {
         <Text style={[styles.fieldLabel, { color: colors.text }]}>Secondary colour</Text>
         <View style={styles.swatches}>
           {COLOR_OPTIONS.map((color) => (
-            <TouchableOpacity key={color} style={[styles.swatch, { backgroundColor: color, borderColor: secondaryColor === color ? colors.text : "transparent" }]} onPress={() => setSecondaryColor(color)}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Colour ${color}`} key={color} style={[styles.swatch, { backgroundColor: color, borderColor: secondaryColor === color ? colors.text : "transparent" }]} onPress={() => setSecondaryColor(color)}>
               {secondaryColor === color ? <Feather name="check" size={16} color="#fff" /> : null}
             </TouchableOpacity>
           ))}
@@ -133,7 +133,7 @@ export default function AgencyCustomizeScreen() {
           {ICON_OPTIONS.map((option) => {
             const active = icon === option;
             return (
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Icon ${option}`}
                 key={option}
                 style={[styles.iconChip, { backgroundColor: active ? primaryColor : colors.card, borderColor: active ? primaryColor : colors.border }]}
                 onPress={() => setIcon(option)}

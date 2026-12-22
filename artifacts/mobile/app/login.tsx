@@ -184,7 +184,7 @@ export default function LoginScreen() {
                 returnKeyType="done"
                 onSubmitEditing={handleLogin}
               />
-              <TouchableOpacity style={[styles.eyeBtn, { backgroundColor: colors.muted, borderColor: colors.border }]} onPress={() => setShowPin((v) => !v)}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Show or hide PIN" style={[styles.eyeBtn, { backgroundColor: colors.muted, borderColor: colors.border }]} onPress={() => setShowPin((v) => !v)}>
                 <Feather name={showPin ? "eye-off" : "eye"} size={18} color={colors.mutedForeground} />
               </TouchableOpacity>
             </View>

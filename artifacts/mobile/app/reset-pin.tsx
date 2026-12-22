@@ -123,7 +123,7 @@ export default function ResetPinScreen() {
                 keyboardType="number-pad"
                 maxLength={8}
               />
-              <TouchableOpacity onPress={() => setShowNew((s) => !s)}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Show or hide PIN" onPress={() => setShowNew((s) => !s)}>
                 <Feather
                   name={showNew ? "eye-off" : "eye"}
                   size={18}
@@ -209,7 +209,7 @@ export default function ResetPinScreen() {
                 keyboardType="number-pad"
                 maxLength={8}
               />
-              <TouchableOpacity onPress={() => setShowConfirm((s) => !s)}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Show or hide PIN" onPress={() => setShowConfirm((s) => !s)}>
                 <Feather
                   name={showConfirm ? "eye-off" : "eye"}
                   size={18}

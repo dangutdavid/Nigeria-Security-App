@@ -200,7 +200,7 @@ export default function InspectionsScreen() {
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       <View style={[styles.header, { paddingTop: insets.top + 12, backgroundColor: PRIMARY }]}>
         <Text style={styles.headerTitle}>Inspections</Text>
-        <TouchableOpacity style={styles.addBtn} onPress={() => router.push("/(vio)/new-inspection" as any)}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Add" style={styles.addBtn} onPress={() => router.push("/(vio)/new-inspection" as any)}>
           <Feather name="plus" size={20} color="#fff" />
         </TouchableOpacity>
       </View>
@@ -212,7 +212,7 @@ export default function InspectionsScreen() {
           placeholderTextColor={colors.mutedForeground}
           style={{ flex: 1, fontSize: 14, fontFamily: "Inter_400Regular", color: colors.text }}
         />
-        {search ? <TouchableOpacity onPress={() => setSearch("")}><Feather name="x" size={16} color={colors.mutedForeground} /></TouchableOpacity> : null}
+        {search ? <TouchableOpacity accessibilityRole="button" accessibilityLabel="Clear" onPress={() => setSearch("")}><Feather name="x" size={16} color={colors.mutedForeground} /></TouchableOpacity> : null}
       </View>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[styles.tabsScroll, { borderBottomColor: colors.border }]} contentContainerStyle={styles.tabs}>

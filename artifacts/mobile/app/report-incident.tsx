@@ -310,7 +310,7 @@ export default function CitizenIncidentReportScreen() {
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <View style={[styles.header, { paddingTop: topPad + 12 }]}>
-        <TouchableOpacity onPress={() => router.back()} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" onPress={() => router.back()} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
           <Feather name="arrow-left" size={22} color="#fff" />
         </TouchableOpacity>
         <View style={styles.headerCopy}>
@@ -417,7 +417,7 @@ export default function CitizenIncidentReportScreen() {
                 placeholderTextColor={colors.mutedForeground}
                 multiline
               />
-              <TouchableOpacity style={styles.locationButton} onPress={captureLocation} disabled={locating}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Use my current location" style={styles.locationButton} onPress={captureLocation} disabled={locating}>
                 {locating ? <ActivityIndicator color="#fff" size="small" /> : <Feather name="crosshair" size={16} color="#fff" />}
               </TouchableOpacity>
             </View>
@@ -439,7 +439,7 @@ export default function CitizenIncidentReportScreen() {
             {photoUri ? (
               <View style={styles.photoWrap}>
                 <Image source={{ uri: photoUri }} style={styles.photo} resizeMode="cover" />
-                <TouchableOpacity style={styles.removePhoto} onPress={() => setPhotoUri(undefined)}>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Remove" style={styles.removePhoto} onPress={() => setPhotoUri(undefined)}>
                   <Feather name="x" size={15} color="#fff" />
                 </TouchableOpacity>
               </View>

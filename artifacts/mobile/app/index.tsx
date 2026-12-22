@@ -162,6 +162,7 @@ export default function AgencySelectScreen() {
         <View style={styles.publicRow}>
           {PUBLIC_ACTIONS.map((a) => "primary" in a ? (
             <TouchableOpacity
+              accessibilityRole="button"
               key={a.route}
               style={[styles.primaryBtn, { backgroundColor: a.color }]}
               onPress={() => handlePublic(a.route)}
@@ -172,6 +173,7 @@ export default function AgencySelectScreen() {
             </TouchableOpacity>
           ) : (
             <TouchableOpacity
+              accessibilityRole="button"
               key={a.route}
               style={[styles.publicBtn, { borderColor: a.color + "55" }]}
               onPress={() => handlePublic(a.route)}
@@ -215,7 +217,7 @@ export default function AgencySelectScreen() {
               autoCorrect={false}
             />
             {agencyQuery ? (
-              <TouchableOpacity onPress={() => setAgencyQuery("")}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Clear" onPress={() => setAgencyQuery("")}>
                 <Feather name="x" size={16} color="rgba(255,255,255,0.55)" />
               </TouchableOpacity>
             ) : null}

@@ -90,7 +90,7 @@ export default function VehicleCheckScreen() {
                 onSubmitEditing={handleCheck}
               />
             </View>
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Search"
               style={[styles.checkBtn, { backgroundColor: PRIMARY }]}
               onPress={handleCheck}
               activeOpacity={0.85}

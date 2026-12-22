@@ -142,7 +142,7 @@ function NewReportModal({ visible, onClose }: { visible: boolean; onClose: () =>
       <View style={[{ flex: 1, backgroundColor: colors.background }]}>
         <View style={[{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 20, borderBottomWidth: 1, borderBottomColor: colors.border }]}>
           <Text style={{ fontSize: 18, fontFamily: "Inter_700Bold", color: colors.text }}>New Crime Report</Text>
-          <TouchableOpacity onPress={onClose}><Feather name="x" size={22} color={colors.text} /></TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" onPress={onClose}><Feather name="x" size={22} color={colors.text} /></TouchableOpacity>
         </View>
         <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }} keyboardShouldPersistTaps="handled">
           <View style={{ gap: 6 }}>
@@ -339,7 +339,7 @@ export default function CrimeReportsScreen() {
       {/* Header */}
       <View style={[styles.header, { paddingTop: insets.top + 12, backgroundColor: PRIMARY, borderBottomColor: "transparent" }]}>
         <Text style={styles.headerTitle}>Crime Reports</Text>
-        <TouchableOpacity style={styles.addBtn} onPress={() => setShowModal(true)}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Add" style={styles.addBtn} onPress={() => setShowModal(true)}>
           <Feather name="plus" size={20} color="#fff" />
         </TouchableOpacity>
       </View>
@@ -352,7 +352,7 @@ export default function CrimeReportsScreen() {
           placeholderTextColor={colors.mutedForeground}
           style={{ flex: 1, fontSize: 14, fontFamily: "Inter_400Regular", color: colors.text }}
         />
-        {search ? <TouchableOpacity onPress={() => setSearch("")}><Feather name="x" size={16} color={colors.mutedForeground} /></TouchableOpacity> : null}
+        {search ? <TouchableOpacity accessibilityRole="button" accessibilityLabel="Clear" onPress={() => setSearch("")}><Feather name="x" size={16} color={colors.mutedForeground} /></TouchableOpacity> : null}
       </View>
 
       {/* Status Tabs */}

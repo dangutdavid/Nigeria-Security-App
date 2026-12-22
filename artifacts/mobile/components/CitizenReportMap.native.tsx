@@ -127,7 +127,7 @@ export function CitizenReportMap({
         <View style={[styles.sheet, { backgroundColor: colors.background }]}>
           <View style={[styles.sheetHeader, { borderBottomColor: colors.border }]}>
             <Text style={[styles.sheetTitle, { color: colors.text }]}>Reports ({reports.length})</Text>
-            <TouchableOpacity onPress={() => setListOpen(false)} style={[styles.sheetClose, { backgroundColor: colors.muted }]}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" onPress={() => setListOpen(false)} style={[styles.sheetClose, { backgroundColor: colors.muted }]}>
               <Feather name="x" size={18} color={colors.text} />
             </TouchableOpacity>
           </View>

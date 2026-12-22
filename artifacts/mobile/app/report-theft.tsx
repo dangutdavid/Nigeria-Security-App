@@ -214,7 +214,7 @@ export default function ReportTheftScreen() {
       {/* Header */}
       <View style={[styles.header, { backgroundColor: "#C0392B", paddingTop: topPad + 12 }]}>
         <View style={styles.headerRow}>
-          <TouchableOpacity onPress={() => (step === 1 ? router.back() : setStep((s) => (s - 1) as 1 | 2 | 3))} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" onPress={() => (step === 1 ? router.back() : setStep((s) => (s - 1) as 1 | 2 | 3))} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
             <Feather name="arrow-left" size={22} color="#fff" />
           </TouchableOpacity>
           <View style={{ flex: 1, marginLeft: 12 }}>
@@ -343,7 +343,7 @@ export default function ReportTheftScreen() {
                     placeholderTextColor={colors.mutedForeground}
                     multiline
                   />
-                  <TouchableOpacity
+                  <TouchableOpacity accessibilityRole="button" accessibilityLabel="Use my current location"
                     style={[styles.gpsBtn, { backgroundColor: "#C0392B" }]}
                     onPress={detectLocation}
                     disabled={locating}
@@ -380,7 +380,7 @@ export default function ReportTheftScreen() {
                 {photoUri ? (
                   <View style={styles.photoWrap}>
                     <Image source={{ uri: photoUri }} style={styles.photoPreview} resizeMode="cover" />
-                    <TouchableOpacity
+                    <TouchableOpacity accessibilityRole="button" accessibilityLabel="Remove"
                       style={[styles.removePhotoBtn, { backgroundColor: "#C0392B" }]}
                       onPress={() => setPhotoUri(undefined)}
                     >

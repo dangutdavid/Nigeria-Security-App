@@ -94,7 +94,7 @@ export default function ForgotPinScreen() {
             { backgroundColor: colors.primary, paddingTop: topPad + 12 },
           ]}
         >
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back"
             onPress={() => router.back()}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >

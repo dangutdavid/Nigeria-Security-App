@@ -141,7 +141,7 @@ export default function CivilDefenceIncidentsScreen() {
         {selected && (
           <ScrollView style={[styles.modal, { backgroundColor: colors.background }]} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
             <View style={[styles.modalHeader, { backgroundColor: PRIMARY }]}>
-              <TouchableOpacity onPress={() => setSelected(null)}><Feather name="x" size={22} color="#fff" /></TouchableOpacity>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" onPress={() => setSelected(null)}><Feather name="x" size={22} color="#fff" /></TouchableOpacity>
               <Text style={styles.modalTitle}>{selected.reference}</Text>
             </View>
             <View style={[styles.detailCard, { backgroundColor: colors.card, borderColor: colors.border }]}>

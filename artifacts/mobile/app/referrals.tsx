@@ -131,7 +131,7 @@ export default function ReferralsScreen() {
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       <View style={[styles.header, { backgroundColor: agencyColor, paddingTop: topPad + 12 }]}>
         <View style={styles.headerRow}>
-          <TouchableOpacity onPress={() => router.back()} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" onPress={() => router.back()} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
             <Feather name="arrow-left" size={22} color="#fff" />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Referrals</Text>
@@ -254,7 +254,7 @@ export default function ReferralsScreen() {
                       {RECORD_LABEL[selected.recordType]}
                     </Text>
                   </View>
-                  <TouchableOpacity onPress={() => setSelectedId(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                  <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" onPress={() => setSelectedId(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
                     <Feather name="x" size={20} color={colors.mutedForeground} />
                   </TouchableOpacity>
                 </View>
@@ -342,7 +342,7 @@ export default function ReferralsScreen() {
                         placeholderTextColor={colors.mutedForeground}
                         style={[styles.noteInput, { backgroundColor: colors.background, borderColor: colors.border, color: colors.text }]}
                       />
-                      <TouchableOpacity
+                      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Send"
                         onPress={() => submitNote(selected)}
                         disabled={!noteText.trim()}
                         style={[styles.noteSend, { backgroundColor: noteText.trim() ? agencyColor : colors.muted }]}

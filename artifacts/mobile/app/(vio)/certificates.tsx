@@ -103,7 +103,7 @@ export default function CertificatesScreen() {
           placeholderTextColor={colors.mutedForeground}
           style={{ flex: 1, fontSize: 14, fontFamily: "Inter_400Regular", color: colors.text }}
         />
-        {search ? <TouchableOpacity onPress={() => setSearch("")}><Feather name="x" size={16} color={colors.mutedForeground} /></TouchableOpacity> : null}
+        {search ? <TouchableOpacity accessibilityRole="button" accessibilityLabel="Clear" onPress={() => setSearch("")}><Feather name="x" size={16} color={colors.mutedForeground} /></TouchableOpacity> : null}
       </View>
 
       {(expiredCount > 0 || expiringCount > 0) && (

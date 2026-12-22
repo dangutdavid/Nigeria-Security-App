@@ -219,18 +219,18 @@ function PhotoLightbox({
 
         {/* Prev / Next */}
         {hasPrev && (
-          <Pressable style={[lb.navBtn, lb.navLeft]} onPress={() => setIdx((i) => i - 1)} hitSlop={16}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Previous photo" style={[lb.navBtn, lb.navLeft]} onPress={() => setIdx((i) => i - 1)} hitSlop={16}>
             <Feather name="chevron-left" size={26} color="#fff" />
           </Pressable>
         )}
         {hasNext && (
-          <Pressable style={[lb.navBtn, lb.navRight]} onPress={() => setIdx((i) => i + 1)} hitSlop={16}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Next photo" style={[lb.navBtn, lb.navRight]} onPress={() => setIdx((i) => i + 1)} hitSlop={16}>
             <Feather name="chevron-right" size={26} color="#fff" />
           </Pressable>
         )}
 
         {/* Close */}
-        <Pressable style={lb.closeBtn} onPress={onClose} hitSlop={12}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close" style={lb.closeBtn} onPress={onClose} hitSlop={12}>
           <Feather name="x" size={20} color="#fff" />
         </Pressable>
       </View>
@@ -276,14 +276,14 @@ function RecordCard({
           {meta}
         </Text>
       </View>
-      <Pressable
+      <Pressable accessibilityRole="button" accessibilityLabel="Edit"
         onPress={onEdit}
         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         style={[st.iconCircle, { backgroundColor: colors.primary + "15", borderColor: colors.primary + "30" }]}
       >
         <Feather name="edit-2" size={13} color={colors.primary} />
       </Pressable>
-      <Pressable
+      <Pressable accessibilityRole="button" accessibilityLabel="Delete"
         onPress={onDelete}
         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         style={[st.iconCircle, { backgroundColor: CONDITION_COLORS.fatal + "15", borderColor: CONDITION_COLORS.fatal + "30" }]}
@@ -809,7 +809,7 @@ function EvidenceTab({
                 <View style={st.previewBox}>
                   {isImageUri(eUri) ? <Image source={{ uri: eUri }} style={st.previewImage} resizeMode="cover" /> : null}
                   <Text style={[st.previewUri, { color: colors.mutedForeground }]} numberOfLines={2}>{eUri}</Text>
-                  <Pressable onPress={() => setEUri("")} style={st.clearPreview}>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Clear" onPress={() => setEUri("")} style={st.clearPreview}>
                     <Feather name="x" size={14} color={colors.mutedForeground} />
                   </Pressable>
                 </View>
@@ -865,7 +865,7 @@ function EvidenceTab({
               autoCapitalize="none"
               keyboardType="url"
             />
-            <Pressable
+            <Pressable accessibilityRole="button" accessibilityLabel="Add"
               onPress={addUrlToStaged}
               style={[st.urlAddBtn, { backgroundColor: colors.primary }]}
             >
@@ -890,7 +890,7 @@ function EvidenceTab({
                       <Feather name="file" size={20} color={colors.mutedForeground} />
                     </View>
                   )}
-                  <Pressable
+                  <Pressable accessibilityRole="button" accessibilityLabel="Remove"
                     onPress={() => setStaged((prev) => prev.filter((_, i) => i !== idx))}
                     style={[st.stagedRemoveBtn, { backgroundColor: colors.card }]}
                     hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
@@ -1235,7 +1235,7 @@ export default function CaseDetailScreen() {
       {/* ── Header ── */}
       <View style={[st.header, { backgroundColor: colors.card, paddingTop: topPad + 12, borderBottomColor: colors.border, borderLeftColor: sevColor }]}>
         <View style={st.headerRow}>
-          <TouchableOpacity onPress={() => router.back()} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" onPress={() => router.back()} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
             <Feather name="arrow-left" size={22} color={colors.text} />
           </TouchableOpacity>
           <View style={{ flex: 1, marginHorizontal: 12 }}>
@@ -1256,11 +1256,11 @@ export default function CaseDetailScreen() {
           <View style={{ flexDirection: "row", gap: 14, alignItems: "center" }}>
             {inc.pendingSync && <Feather name="cloud-off" size={18} color={colors.warning} />}
             {canEdit && (
-              <TouchableOpacity onPress={() => setShowEditModal(true)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Edit" onPress={() => setShowEditModal(true)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
                 <Feather name="edit-2" size={19} color={colors.primary} />
               </TouchableOpacity>
             )}
-            <TouchableOpacity onPress={shareCase} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Share" onPress={shareCase} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
               <Feather name="share-2" size={19} color={colors.mutedForeground} />
             </TouchableOpacity>
           </View>
@@ -1653,7 +1653,7 @@ export default function CaseDetailScreen() {
             <View style={st.sheetHandle} />
             <View style={st.sheetHeader}>
               <Text style={[st.sheetTitle, { color: colors.text }]}>Assign Case</Text>
-              <TouchableOpacity onPress={() => setShowAssignModal(false)}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" onPress={() => setShowAssignModal(false)}>
                 <Feather name="x" size={20} color={colors.mutedForeground} />
               </TouchableOpacity>
             </View>

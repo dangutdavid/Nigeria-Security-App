@@ -201,11 +201,11 @@ export default function MapScreen() {
         </ScrollView>
       </View>
 
-      {/* Web placeholder notice */}
+      {/* Web has no map view; say so plainly */}
       <View style={[styles.noticeBar, { backgroundColor: colors.accent, borderColor: colors.border }]}>
         <Feather name="info" size={13} color={colors.accentForeground} />
         <Text style={[styles.noticeText, { color: colors.accentForeground }]}>
-          Interactive map available on mobile — scan the QR code with Expo Go
+          The interactive map is in the phone app. This browser view lists the same incidents with their locations.
         </Text>
       </View>
 
@@ -341,7 +341,7 @@ export default function MapScreen() {
                 <StatusBadge type="status" value={inc.status} small />
               </View>
             </View>
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Open case"
               onPress={() => router.push(`/case/${inc.id}` as any)}
               style={[styles.viewBtn, { backgroundColor: colors.primary }]}
             >
@@ -366,7 +366,7 @@ export default function MapScreen() {
       </ScrollView>
 
       {/* Report FAB */}
-      <TouchableOpacity
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Add"
         style={[styles.fab, { backgroundColor: colors.primary }]}
         onPress={() => router.push("/report" as any)}
         activeOpacity={0.85}

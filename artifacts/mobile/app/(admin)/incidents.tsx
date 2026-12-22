@@ -120,7 +120,7 @@ export default function AdminIncidentsScreen() {
       <Modal visible={!!selected} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setSelected(null)}>
         {selected && (
           <ScrollView style={[styles.modal, { backgroundColor: colors.background }]} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
-            <View style={styles.modalHeader}><TouchableOpacity onPress={() => setSelected(null)}><Feather name="x" size={22} color="#fff" /></TouchableOpacity><Text style={styles.modalTitle}>{selected.reference}</Text></View>
+            <View style={styles.modalHeader}><TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" onPress={() => setSelected(null)}><Feather name="x" size={22} color="#fff" /></TouchableOpacity><Text style={styles.modalTitle}>{selected.reference}</Text></View>
             <View style={[styles.detail, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <Text style={[styles.detailTitle, { color: colors.text }]}>{selected.incidentType.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase())}</Text>
               <Text style={[styles.detailText, { color: colors.text }]}>{selected.description}</Text>

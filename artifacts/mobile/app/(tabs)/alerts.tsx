@@ -402,7 +402,7 @@ export default function AlertsScreen() {
                   )}
                 </View>
               </View>
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Dismiss alert"
                 style={styles.dismissBtn}
                 onPress={() => dismiss(item.id)}
               >

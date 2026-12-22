@@ -402,7 +402,7 @@ export default function ReportScreen() {
   return (
     <View style={[s.root, { backgroundColor: colors.background }]}> 
       <View style={[s.header, { paddingTop: topPad, borderBottomColor: colors.border, backgroundColor: colors.card }]}> 
-        <TouchableOpacity onPress={() => router.back()}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" onPress={() => router.back()}>
           <Feather name="x" size={22} color={colors.text} />
         </TouchableOpacity>
         <View style={{ flex: 1, alignItems: "center" }}>
@@ -512,7 +512,7 @@ export default function ReportScreen() {
               <View style={[s.searchBox, { borderColor: colors.border, backgroundColor: colors.muted }]}> 
                 <Feather name="search" size={13} color={colors.mutedForeground} />
                 <TextInput value={lgaSearch} onChangeText={setLgaSearch} placeholder={`Search ${selectedLgas.length} LGAs…`} placeholderTextColor={colors.mutedForeground} style={[s.searchInput, { color: colors.text }]} />
-                {lgaSearch ? <TouchableOpacity onPress={() => setLgaSearch("")}><Feather name="x" size={13} color={colors.mutedForeground} /></TouchableOpacity> : null}
+                {lgaSearch ? <TouchableOpacity accessibilityRole="button" accessibilityLabel="Clear" onPress={() => setLgaSearch("")}><Feather name="x" size={13} color={colors.mutedForeground} /></TouchableOpacity> : null}
               </View>
               {form.lga ? (
                 <TouchableOpacity style={[s.selected, { borderColor: colors.primary, backgroundColor: colors.primary + "15" }]} onPress={() => update({ lga: "" })}>
@@ -557,7 +557,7 @@ export default function ReportScreen() {
                   <View key={vehicle.id} style={[s.entryCard, { borderColor: colors.border, backgroundColor: colors.background }]}>
                     <View style={s.sectionHeaderRow}>
                       <Text style={[s.entryTitle, { color: colors.text }]}>Vehicle</Text>
-                      <TouchableOpacity onPress={() => removeVehicle(vehicle.id)}>
+                      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Delete" onPress={() => removeVehicle(vehicle.id)}>
                         <Feather name="trash-2" size={14} color={colors.fatal} />
                       </TouchableOpacity>
                     </View>
@@ -590,7 +590,7 @@ export default function ReportScreen() {
                   <View key={victim.id} style={[s.entryCard, { borderColor: colors.border, backgroundColor: colors.background }]}>
                     <View style={s.sectionHeaderRow}>
                       <Text style={[s.entryTitle, { color: colors.text }]}>Person</Text>
-                      <TouchableOpacity onPress={() => removeVictim(victim.id)}>
+                      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Delete" onPress={() => removeVictim(victim.id)}>
                         <Feather name="trash-2" size={14} color={colors.fatal} />
                       </TouchableOpacity>
                     </View>
@@ -650,7 +650,7 @@ export default function ReportScreen() {
               {form.evidence.map((uri) => (
                 <View key={uri} style={[s.evidenceThumb, { borderColor: colors.border }]}> 
                   <Image source={{ uri }} style={s.evidenceImage} />
-                  <TouchableOpacity style={[s.evidenceRemove, { backgroundColor: colors.fatal }]} onPress={() => removeEvidence(uri)}>
+                  <TouchableOpacity accessibilityRole="button" accessibilityLabel="Remove" style={[s.evidenceRemove, { backgroundColor: colors.fatal }]} onPress={() => removeEvidence(uri)}>
                     <Feather name="x" size={12} color="#fff" />
                   </TouchableOpacity>
                 </View>

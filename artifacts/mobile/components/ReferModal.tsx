@@ -96,7 +96,7 @@ export function ReferModal({
           <View style={styles.handle} />
           <View style={styles.header}>
             <Text style={[styles.title, { color: colors.text }]}>Refer to another agency</Text>
-            <TouchableOpacity onPress={onClose} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
               <Feather name="x" size={20} color={colors.mutedForeground} />
             </TouchableOpacity>
           </View>

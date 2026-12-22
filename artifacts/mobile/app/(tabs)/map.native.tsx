@@ -187,7 +187,7 @@ export default function MapScreen() {
             { backgroundColor: colors.card, borderColor: colors.border, bottom: bottomPad + 10 },
           ]}
         >
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close"
             style={styles.closeBtn}
             onPress={() => setSelected(null)}
           >
@@ -225,7 +225,7 @@ export default function MapScreen() {
             { backgroundColor: colors.card, borderColor: colors.border, bottom: bottomPad + 10 },
           ]}
         >
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close"
             style={styles.closeBtn}
             onPress={() => setSelectedCitizen(null)}
           >

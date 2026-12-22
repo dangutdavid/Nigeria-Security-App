@@ -157,7 +157,7 @@ export default function HomeScreen() {
               <Text style={styles.heroTitle}>{user ? greeting(user.name) : "Dashboard"}</Text>
               <Text style={styles.heroSub}>Offline-first incident tracking and rapid reporting</Text>
             </View>
-            <TouchableOpacity style={styles.heroBadge} onPress={() => router.push("/patrol-log")}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Patrol log" style={styles.heroBadge} onPress={() => router.push("/patrol-log")}>
               <Feather name={isOnDuty ? "check-circle" : "shield"} size={18} color={colors.primary} />
             </TouchableOpacity>
           </View>
@@ -740,7 +740,7 @@ export default function HomeScreen() {
         </View>
       </ScrollView>
 
-      <TouchableOpacity
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Add"
         style={[styles.fab, { backgroundColor: colors.secondary, bottom: insets.bottom + 108 }]}
         onPress={() => router.push("/report")}
         activeOpacity={0.85}

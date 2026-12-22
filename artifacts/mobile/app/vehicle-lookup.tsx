@@ -172,7 +172,7 @@ export default function VehicleLookupScreen() {
         {/* Header */}
         <View style={[styles.header, { backgroundColor: colors.primary, paddingTop: topPad + 12 }]}>
           <View style={styles.headerRow}>
-            <TouchableOpacity onPress={() => router.back()}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" onPress={() => router.back()}>
               <Feather name="arrow-left" size={22} color="#fff" />
             </TouchableOpacity>
             <Text style={styles.headerTitle}>Vehicle Lookup</Text>
@@ -197,7 +197,7 @@ export default function VehicleLookupScreen() {
               returnKeyType="search"
             />
             {query.length > 0 && (
-              <TouchableOpacity onPress={() => { setQuery(""); setResult(null); setLogged(false); }}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Clear" onPress={() => { setQuery(""); setResult(null); setLogged(false); }}>
                 <Feather name="x" size={16} color="rgba(255,255,255,0.7)" />
               </TouchableOpacity>
             )}
