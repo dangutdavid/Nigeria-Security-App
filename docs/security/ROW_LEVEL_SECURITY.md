@@ -28,6 +28,19 @@ A connection with **no** identity is treated as `anonymous` and sees nothing
 | Admin / super admin | All agencies | All | All | manage | read |
 | `system` (server-internal) | All | All | All | All | append; delete only for retention |
 
+Rules added after the first policy set:
+
+- **Complaints about officers** (`incident_type = officer_conduct`) are assigned to the
+  `admin` agency when they are created. Report visibility follows
+  `coalesce(assigned_agency, suggested_agency)`, so the agency complained about cannot
+  read the complaint until an administrator reassigns it.
+- **Agency records** (`agency_records`) belong to one agency. A referral also carries
+  `shared_with`; the receiving agency may read and update that one record.
+- **Stolen vehicles** (`stolen_vehicles`): anyone reads reports the police have
+  confirmed and that are still active; staff of every agency read all of them; a
+  reporting device reads its own reports by the ids it holds. Only police and admins
+  update a report.
+
 Audit tables have **no UPDATE policy** and an immutability **trigger** that
 blocks UPDATE/DELETE even for the table owner or a DBA superuser session.
 
@@ -37,6 +50,8 @@ Elevation is explicit and greppable (`grep -rn runAsSystem artifacts/api-server/
 
 - Startup seeding (`initAuth`, `initAgencies`)
 - Pre-session credential checks: login, OTP lookup, PIN reset after a verified OTP grant
+- Public road alerts (`routes/road-alerts.ts`): reads road reports of every agency and
+  publishes only counts per one-kilometre area
 
 System work uses its own small connection pool (`DATABASE_SYSTEM_POOL_MAX`,
 default 5) so it can never deadlock the request pool.

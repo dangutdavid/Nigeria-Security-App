@@ -24,6 +24,8 @@ const SECTIONS: Array<{ title: string; body: string[] }> = [
       "What you tell us: the incident type, description, location, and optional photos or vehicle plate.",
       "Your location, if you allow it, so the right agency can respond.",
       "A random code created on your phone, so you can track your report and manage your data. We don't need your name or phone number to accept a report.",
+      "An emergency alert sends your current location to the Police, with a callback number only if you type one.",
+      "Renewal reminders for your licence and vehicle papers stay on your phone and are never sent to us.",
     ],
   },
   {
@@ -31,12 +33,14 @@ const SECTIONS: Array<{ title: string; body: string[] }> = [
     body: [
       "To route your report to the responsible agency (such as FRSC or the Police) and to respond to it. This is a public-safety task carried out under law.",
       "To keep services secure and to produce anonymous statistics, such as crash hotspots.",
+      "Road alerts show the public how many crashes and hazards were reported in an area of about one kilometre. They never show a report's text, exact position or who sent it.",
     ],
   },
   {
     title: "Who can see it",
     body: [
       "Only officers of the agency handling your report, and platform administrators. The system enforces this in the database itself.",
+      "A complaint about an officer goes to the oversight desk. Officers of the agency you name cannot see it unless an administrator passes it to that agency to act on.",
       "Service providers who host and secure the system under contract (hosting, error monitoring, logging, SMS). They may not use your information for anything else.",
     ],
   },
