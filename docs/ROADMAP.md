@@ -83,7 +83,17 @@ external pentest-style pass.
    `POST /reports/:ref/evidence` so strangers can't attach files to others' reports.
 6. ✅ **Secret rotation**: support `AUTH_SECRET` + `AUTH_SECRET_PREVIOUS` verification so
    the secret can rotate without invalidating every session at once.
-7. ✅ Run `pnpm audit --prod` clean; add it to CI (server tree clean of high/critical via overrides; Expo-toolchain-only advisories explicitly accepted).
+7. ✅ Run `pnpm audit --prod` clean; add it to CI. Fixes are version-scoped
+   overrides in the root `package.json`. Advisories with no fix inside the
+   current major are accepted in `pnpm.auditConfig.ignoreGhsas` (reviewed
+   December 2026):
+   - `tar`, `plist`, `image-size`: run only in the Expo CLI / Metro on the build
+     machine; fixed releases need the next Expo SDK.
+   - `decode-uri-component` (via React Navigation): slow parsing of a very
+     large malformed deep link on the device; the fixed release is ESM-only and
+     breaks `query-string`.
+   - `zod` (server): fixed only in zod 4. Mitigated by the 100 kB request body
+     limit (`tests/request-body.test.ts`); **migrating to zod 4 is open work.**
 
 **Exit criteria:** external pentest-style pass of every route in ARCHITECTURE.md's
 route table finds no authorization bypass; all Phase 2 items have regression tests.
@@ -94,9 +104,10 @@ route table finds no authorization bypass; all Phase 2 items have regression tes
 > measurable.
 
 1. 🟡 Sentry: `@sentry/node` wired in the API (activates with SENTRY_DSN; errors
-   tagged with the `X-Request-Id` correlation id). **Mobile SDK
-   (`@sentry/react-native`) still to add** — it needs the Expo config plugin and
-   an EAS build, so it lands with Phase 5's first dev build.
+   tagged with the `X-Request-Id` correlation id). The mobile SDK
+   (`@sentry/react-native`) is wired too (activates with
+   `EXPO_PUBLIC_SENTRY_DSN`). **It still needs proving in an EAS build**, since
+   it does nothing in Expo Go.
 2. ✅ Metrics endpoint: `GET /api/metrics` (Prometheus, Bearer `METRICS_TOKEN`):
    request rate/latency/error by route, rate-limit rejections by limiter, Node
    runtime metrics.
@@ -188,22 +199,22 @@ against production infrastructure.
 | # | Item | Phase | Status |
 | --- | --- | --- | --- |
 | 1 | CI: typecheck + tests + migration proof | 1 | ✅ done |
-| 2 | ESLint + security lint in CI | 1 | ☐ |
-| 3 | OpenAPI drift check in CI | 1 | ☐ |
-| 4 | Remove/gate `mvp.ts` header-auth router | 2 | ☐ **highest priority** |
-| 5 | Auth + rate limit on assistant endpoint | 2 | ☐ |
-| 6 | CORS allowlist | 2 | ☐ |
-| 7 | Server-authoritative mobile login; no demo seed in prod | 2 | ☐ |
-| 8 | Evidence attach bound to submitter | 2 | ☐ |
-| 9 | AUTH_SECRET rotation support | 2 | ☐ |
-| 10 | Sentry both sides + metrics + alerts | 3 | ☐ |
-| 11 | k6 load baseline | 3 | ☐ |
-| 12 | Managed Postgres + PITR + deploy-time migrate | 4 | ☐ |
-| 13 | Redis for rate limits + revocation | 4 | ☐ |
-| 14 | S3/GCS `EvidenceBinaryStorage` | 4 | ☐ |
-| 15 | Container + LB + WAF/TLS, ≥2 instances | 4 | ☐ |
+| 2 | ESLint + security lint in CI | 1 | ✅ done |
+| 3 | OpenAPI drift check in CI | 1 | ✅ done |
+| 4 | Remove/gate `mvp.ts` header-auth router | 2 | ✅ done |
+| 5 | Auth + rate limit on assistant endpoint | 2 | ✅ done |
+| 6 | CORS allowlist | 2 | ✅ done |
+| 7 | Server-authoritative mobile login; no demo seed in prod | 2 | ✅ done |
+| 8 | Evidence attach bound to submitter | 2 | ✅ done |
+| 9 | AUTH_SECRET rotation support | 2 | ✅ done |
+| 10 | Sentry both sides + metrics + alerts | 3 | 🟡 code wired; alerts need live infrastructure |
+| 11 | k6 load baseline | 3 | 🟡 script written; not yet run against a deployment |
+| 12 | Managed Postgres + PITR + deploy-time migrate | 4 | 🟡 Liquid Web kit runs Postgres with encrypted nightly backups; no PITR |
+| 13 | Redis for rate limits + revocation | 4 | ✅ done |
+| 14 | S3/GCS `EvidenceBinaryStorage` | 4 | ✅ done |
+| 15 | Container + LB + WAF/TLS, ≥2 instances | 4 | 🟡 single-server kit with TLS; ≥2 instances + WAF pending |
 | 16 | Secret manager for all secrets | 4 | ☐ |
-| 17 | SMS/email OTP fallback provider | 4 | ☐ |
+| 17 | SMS/email OTP fallback provider | 4 | ✅ SMS (Termii/Twilio) for two-step codes |
 | 18 | Backup restore test + runbook | 4 | ☐ |
 | 19 | iOS/Android credentials, prod API URL in eas.json | 5 | ☐ |
 | 20 | Physical-device QA (10 README flows) | 5 | ☐ |
