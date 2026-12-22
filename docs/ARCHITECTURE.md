@@ -376,10 +376,13 @@ account's own devices, supply-chain cooldown on npm installs.
 3. **Assistant endpoint is public and unlimited** (`POST /api/assistant/chat`, no auth,
    no rate limit) — it proxies to paid AI providers, so it is a direct
    cost-amplification target.
-4. **Mobile auth is locally authoritative**: the app's seeded user list (PIN `1234`)
-   can log a user into the UI even when the API rejects them; the API session is
-   established best-effort. Production must flip this — server verdict is the login
-   verdict, demo seeding disabled outside demo builds.
+4. ~~**Mobile auth is locally authoritative**~~ — fixed. The server's verdict is the
+   login verdict, and the app's seeded demo accounts (PIN `1234`) are usable only
+   in development or when a build sets `EXPO_PUBLIC_ALLOW_DEMO_USERS=true`
+   (`demoAccountsEnabled()` in `services/apiConfig.ts`). In a release build,
+   signing in needs the server; an officer who is already signed in keeps working
+   offline. On-device PIN reset is likewise demo-only: real PIN resets go through
+   an administrator.
 5. **Rate limits and token revocation are per-process** — a second API instance would
    not see the first one's counters or revocations. Redis is required before
    horizontal scaling (see §9).

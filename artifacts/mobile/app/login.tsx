@@ -18,6 +18,7 @@ import { AgencyType, routeForUser, useAuth } from "@/context/AuthContext";
 import { useAgency } from "@/context/AgencyContext";
 import { AgencyEmblem, AgencyEmblemId } from "@/components/AgencyEmblem";
 import { useColors } from "@/hooks/useColors";
+import { demoAccountsEnabled } from "@/services/apiConfig";
 
 const DEMO_HINTS: Record<string, { badge: string; pin: string; role: string }[]> = {
   frsc: [
@@ -108,6 +109,8 @@ export default function LoginScreen() {
         setError("This account is inactive. Contact your supervisor.");
       } else if (result === "suspended") {
         setError("This account has been suspended. Contact your supervisor.");
+      } else if (result === "offline") {
+        setError("Could not reach the server. Check your connection and try again.");
       } else {
         setError("Invalid badge number or PIN. Please try again.");
       }
@@ -201,12 +204,21 @@ export default function LoginScreen() {
             }
           </TouchableOpacity>
 
-          <TouchableOpacity onPress={() => router.push("/forgot-pin")} style={styles.forgotBtn}>
-            <Text style={[styles.forgotText, { color: primaryColor }]}>Forgot PIN?</Text>
-          </TouchableOpacity>
+          {demoAccountsEnabled() ? (
+            <TouchableOpacity onPress={() => router.push("/forgot-pin")} style={styles.forgotBtn}>
+              <Text style={[styles.forgotText, { color: primaryColor }]}>Forgot PIN?</Text>
+            </TouchableOpacity>
+          ) : (
+            <View style={styles.forgotBtn}>
+              <Text style={[styles.forgotText, { color: primaryColor }]}>
+                Forgot your PIN? Ask your administrator to reset it.
+              </Text>
+            </View>
+          )}
         </View>
 
         {/* Demo hints */}
+        {demoAccountsEnabled() && (
         <View style={[styles.demoBox, { backgroundColor: "rgba(255,255,255,0.1)" }]}>
           <Text style={styles.demoTitle}>Demo Accounts (PIN: 1234)</Text>
           {hints.map((h) => (
@@ -220,6 +232,7 @@ export default function LoginScreen() {
             </TouchableOpacity>
           ))}
         </View>
+        )}
 
         <View style={{ height: insets.bottom + 24 }} />
       </ScrollView>

@@ -5,7 +5,7 @@ import { AppState } from "react-native";
 import { createAuditEvent } from "@/services/auditLogService";
 import { clearApiSession, establishApiSession, validateApiSession, type MfaMethod } from "@/services/authRepository";
 import { sendMfaSms, verifyMfa } from "@/services/mfaRepository";
-import { shouldUseApi } from "@/services/apiConfig";
+import { demoAccountsEnabled, shouldUseApi } from "@/services/apiConfig";
 
 export type UserRole = "citizen" | "officer" | "supervisor" | "commander" | "admin" | "super_admin";
 export type UserStatus = "active" | "inactive" | "suspended";
@@ -41,7 +41,7 @@ export interface AgencyDemoSeedInput {
  * "mfa_required": PIN accepted, second factor pending — see completeMfaLogin.
  * "mfa_enrollment_required": signed in, but the role needs 2FA set up first (enrol-only session).
  */
-export type LoginResult = "ok" | "invalid" | "inactive" | "suspended" | "mfa_required" | "mfa_enrollment_required";
+export type LoginResult = "ok" | "invalid" | "inactive" | "suspended" | "mfa_required" | "mfa_enrollment_required" | "offline";
 export type OtpResult = "sent" | "not_found" | "email_mismatch";
 export type OtpVerifyResult = "ok" | "invalid" | "expired";
 
@@ -446,7 +446,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // outcome.status === "unreachable" → fall through to offline local auth.
     }
 
-    // Offline / non-API path: local credential authority.
+    // Offline / non-API path: local credential authority. The accounts held on
+    // the device are demo accounts with a published PIN, so outside demo builds
+    // signing in always needs the server (a signed-in officer stays signed in
+    // and can keep working offline).
+    if (!demoAccountsEnabled()) {
+      await auditFailed("server_unreachable");
+      return "offline";
+    }
     if (!entry || entry.pin !== pin) {
       await auditFailed("invalid_credentials");
       return "invalid";
@@ -741,6 +748,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   async function requestOtp(badgeNumber: string, email: string): Promise<{ result: OtpResult; code?: string }> {
+    // On-device PIN reset only changes the demo accounts' local PINs.
+    if (!demoAccountsEnabled()) return { result: "not_found" };
     const entry = records.find((r) => r.user.badgeNumber.toUpperCase() === badgeNumber.toUpperCase());
     if (!entry) return { result: "not_found" };
     if (entry.user.email.toLowerCase() !== email.toLowerCase()) return { result: "email_mismatch" };

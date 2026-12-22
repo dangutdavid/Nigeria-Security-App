@@ -1,8 +1,4 @@
-declare const process:
-  | {
-      env?: Record<string, string | undefined>;
-    }
-  | undefined;
+declare const process: { env: Record<string, string | undefined> };
 
 export interface MobileApiConfig {
   useApi: boolean;
@@ -12,8 +8,23 @@ export interface MobileApiConfig {
 
 const DEFAULT_TIMEOUT_MS = 10000;
 
-function readEnv(name: string): string | undefined {
-  return process?.env?.[name];
+declare const __DEV__: boolean | undefined;
+
+// Expo only keeps EXPO_PUBLIC_* values in a release build when they are read
+// as exactly `process.env.EXPO_PUBLIC_NAME`. A computed name or optional
+// chaining (`process?.env`) works in development but yields undefined once
+// released.
+function envUseApi(): string | undefined {
+  return process.env.EXPO_PUBLIC_USE_API;
+}
+function envBaseUrl(): string | undefined {
+  return process.env.EXPO_PUBLIC_API_BASE_URL;
+}
+function envTimeoutMs(): string | undefined {
+  return process.env.EXPO_PUBLIC_API_TIMEOUT_MS;
+}
+function envAllowDemoUsers(): string | undefined {
+  return process.env.EXPO_PUBLIC_ALLOW_DEMO_USERS;
 }
 
 function normalizeBaseUrl(value: string | undefined): string | null {
@@ -23,9 +34,9 @@ function normalizeBaseUrl(value: string | undefined): string | null {
 }
 
 export function getMobileApiConfig(): MobileApiConfig {
-  const useApi = readEnv("EXPO_PUBLIC_USE_API")?.toLowerCase() === "true";
-  const baseUrl = normalizeBaseUrl(readEnv("EXPO_PUBLIC_API_BASE_URL"));
-  const timeoutCandidate = Number(readEnv("EXPO_PUBLIC_API_TIMEOUT_MS"));
+  const useApi = envUseApi()?.toLowerCase() === "true";
+  const baseUrl = normalizeBaseUrl(envBaseUrl());
+  const timeoutCandidate = Number(envTimeoutMs());
 
   return {
     useApi: useApi && Boolean(baseUrl),
@@ -38,9 +49,22 @@ export function shouldUseApi(): boolean {
   return getMobileApiConfig().useApi;
 }
 
+/**
+ * Whether the built-in demo accounts (fixed PIN) may be used: the demo box on
+ * the sign-in screen, signing in without the server, and the on-device PIN
+ * reset. Mirrors the server's ALLOW_DEMO_USERS: on in development, off in a
+ * release build unless EXPO_PUBLIC_ALLOW_DEMO_USERS=true.
+ */
+export function demoAccountsEnabled(): boolean {
+  const flag = envAllowDemoUsers();
+  if (flag === "true") return true;
+  if (flag === "false") return false;
+  return typeof __DEV__ !== "undefined" && __DEV__ === true;
+}
+
 export function explainApiMode(): string {
   const config = getMobileApiConfig();
-  if (!readEnv("EXPO_PUBLIC_USE_API")) {
+  if (!envUseApi()) {
     return "API mode is disabled. Set EXPO_PUBLIC_USE_API=true and EXPO_PUBLIC_API_BASE_URL to enable backend calls.";
   }
   if (!config.baseUrl) {
