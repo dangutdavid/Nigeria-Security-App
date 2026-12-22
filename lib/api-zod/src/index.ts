@@ -19,3 +19,5 @@ export {
   VerifyPinResetOtpBody,
 } from "./generated/api";
 export type { AdminUser, AgencyType, ReportStatus } from "./mvp";
+export * from './generated/api';
+export * from './generated/types';

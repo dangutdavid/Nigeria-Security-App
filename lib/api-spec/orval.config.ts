@@ -57,6 +57,9 @@ export default defineConfig({
       prettier: true,
       override: {
         zod: {
+          // The workspace is on zod 3. Newer orval emits zod 4 code unless told
+          // otherwise; change this together with the zod 4 migration.
+          version: 3,
           coerce: {
             query: ['boolean', 'number', 'string'],
             param: ['boolean', 'number', 'string'],

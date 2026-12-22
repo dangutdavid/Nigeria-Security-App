@@ -30,6 +30,26 @@ updates:
       # upgrades move these, not Dependabot.
       - dependency-name: react
       - dependency-name: react-dom
+      # Everything below ships as part of the Expo SDK and is installed at the
+      # versions that SDK expects (`npx expo install --fix`). Upgrading any of
+      # them on its own breaks the native build, so they move with the SDK.
+      - dependency-name: "expo"
+      - dependency-name: "expo-*"
+      - dependency-name: "@expo/*"
+      - dependency-name: "react-native"
+      - dependency-name: "react-native-*"
+      - dependency-name: "@react-native/*"
+      - dependency-name: "@react-native-async-storage/*"
+      - dependency-name: "@react-navigation/*"
+      - dependency-name: "@sentry/react-native"
+      # Majors that need their own migration, done deliberately:
+      # zod 4 (roadmap), vite 8 and vitest 5 (tooling).
+      - dependency-name: zod
+        update-types: ["version-update:semver-major"]
+      - dependency-name: vite
+        update-types: ["version-update:semver-major"]
+      - dependency-name: vitest
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: "/"

@@ -11,7 +11,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@babel/core": "^7.25.2",
+    "@babel/core": "^7.29.21",
     "@expo-google-fonts/inter": "^0.4.0",
     "@expo/cli": "54.0.23",
     "@expo/ngrok": "^4.1.0",
@@ -54,7 +54,7 @@
     "react-native-web": "^0.21.2",
     "react-native-worklets": "0.5.1",
     "typescript": "~5.9.2",
-    "vitest": "^4.1.9",
+    "vitest": "^4.1.12",
     "zod": "catalog:",
     "zod-validation-error": "^3.4.0"
   },
