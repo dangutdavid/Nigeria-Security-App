@@ -5,7 +5,6 @@ import { useFocusEffect, useRouter, useLocalSearchParams } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Modal,
   Platform,
@@ -20,6 +19,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useIncidents, IncidentStatus, SeverityLevel, groupProbableCauses } from "@/context/IncidentContext";
 import { useAuth } from "@/context/AuthContext";
+import { confirmAction } from "@/utils/confirm";
 import { useColors } from "@/hooks/useColors";
 import { IncidentCard } from "@/components/IncidentCard";
 import {
@@ -465,33 +465,28 @@ export default function CasesScreen() {
 
   async function submitAllDrafts() {
     if (myDraftIds.length === 0) return;
-    Alert.alert(
-      "Submit all drafts?",
-      `This will submit ${myDraftIds.length} draft${myDraftIds.length > 1 ? "s" : ""} for review.`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Submit all",
-          onPress: async () => {
-            const now = new Date().toISOString();
-            for (const id of myDraftIds) {
-              const inc = incidents.find((i) => i.id === id);
-              if (!inc) continue;
-              await updateIncident(id, {
-                status: "submitted",
-                pendingSync: true,
-                timeline: [
-                  ...inc.timeline,
-                  { id: `TL-${Date.now()}`, action: "Draft submitted", by: user?.name ?? "Unknown", timestamp: now },
-                ],
-              });
-            }
-            await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            setDraftOnly(false);
-          },
-        },
-      ]
-    );
+    confirmAction({
+      title: "Submit all drafts?",
+      message: `This will submit ${myDraftIds.length} draft${myDraftIds.length > 1 ? "s" : ""} for review.`,
+      confirmText: "Submit all",
+      onConfirm: async () => {
+        const now = new Date().toISOString();
+        for (const id of myDraftIds) {
+          const inc = incidents.find((i) => i.id === id);
+          if (!inc) continue;
+          await updateIncident(id, {
+            status: "submitted",
+            pendingSync: true,
+            timeline: [
+              ...inc.timeline,
+              { id: `TL-${Date.now()}`, action: "Draft submitted", by: user?.name ?? "Unknown", timestamp: now },
+            ],
+          });
+        }
+        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        setDraftOnly(false);
+      },
+    });
   }
 
   return (

@@ -2,7 +2,6 @@ import { Feather } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useState } from "react";
 import {
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,6 +12,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ReferModal } from "@/components/ReferModal";
 import { useAuth } from "@/context/AuthContext";
+import { confirmAction } from "@/utils/confirm";
 import { CrimeStatus, CRIME_TYPE_LABELS, CrimeType, useCrimeReports } from "@/context/CrimeReportContext";
 import { useColors } from "@/hooks/useColors";
 import { usePermissions } from "@/lib/permissions";
@@ -179,10 +179,12 @@ export default function CrimeDetailScreen() {
                   key={s}
                   style={[styles.statusBtn, { backgroundColor: STATUS_COLORS[s] + "22", borderColor: STATUS_COLORS[s] + "44", opacity: saving ? 0.6 : 1 }]}
                   onPress={() => {
-                    Alert.alert(`Mark as ${s}?`, `Change report status to "${s}"?`, [
-                      { text: "Cancel" },
-                      { text: "Confirm", onPress: () => changeStatus(s) },
-                    ]);
+                    confirmAction({
+                      title: `Mark as ${s}?`,
+                      message: `Change report status to "${s}"?`,
+                      confirmText: "Confirm",
+                      onConfirm: () => changeStatus(s),
+                    });
                   }}
                   disabled={saving}
                 >

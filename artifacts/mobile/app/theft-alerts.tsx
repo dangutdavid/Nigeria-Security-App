@@ -3,7 +3,6 @@ import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import {
-  Alert,
   FlatList,
   Image,
   Platform,
@@ -12,6 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { confirmAction } from "@/utils/confirm";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import {
@@ -152,28 +152,25 @@ export default function TheftAlertsScreen() {
   const activeCount = reports.filter((r) => r.status === "active").length;
 
   function handleMarkRecovered(id: string) {
-    Alert.alert("Mark as Recovered", "Has this vehicle been recovered?", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Yes, Recovered",
-        style: "default",
-        onPress: () => {
-          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-          void updateReportStatus(id, "recovered");
-        },
+    confirmAction({
+      title: "Mark as Recovered",
+      message: "Has this vehicle been recovered?",
+      confirmText: "Yes, Recovered",
+      onConfirm: () => {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        void updateReportStatus(id, "recovered");
       },
-    ]);
+    });
   }
 
   function handleMarkFalseAlarm(id: string) {
-    Alert.alert("False Alarm", "Mark this report as a false alarm?", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Yes",
-        style: "destructive",
-        onPress: () => void updateReportStatus(id, "false_alarm"),
-      },
-    ]);
+    confirmAction({
+      title: "False Alarm",
+      message: "Mark this report as a false alarm?",
+      confirmText: "Yes",
+      destructive: true,
+      onConfirm: () => void updateReportStatus(id, "false_alarm"),
+    });
   }
 
   return (

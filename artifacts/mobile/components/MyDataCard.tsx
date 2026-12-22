@@ -2,6 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Share, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { confirmAction } from "@/utils/confirm";
 import { useColors } from "@/hooks/useColors";
 import { shouldUseApi } from "@/services/apiConfig";
 import { findReportKey, type MyReportKey } from "@/services/myReportKeys";
@@ -38,25 +39,20 @@ export function MyDataCard({ reference }: { reference: string }) {
   }
 
   function erase() {
-    Alert.alert(
-      "Request deletion",
-      "We'll ask the data protection officer to delete the personal details in this report and its photos. Some information may have to be kept by law, for example if an investigation is open. You'll get an answer within one month.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Send request",
-          style: "destructive",
-          onPress: async () => {
-            if (!key) return;
-            setBusy("erase");
-            const res = await requestMyReportErasure(key.reference, key.clientId);
-            setBusy(null);
-            if (res.ok) Alert.alert("Request received", `Request ID: ${res.data.requestId}. Keep it for your records.`);
-            else Alert.alert("Request failed", res.error);
-          },
-        },
-      ],
-    );
+    confirmAction({
+      title: "Request deletion",
+      message: "We'll ask the data protection officer to delete the personal details in this report and its photos. Some information may have to be kept by law, for example if an investigation is open. You'll get an answer within one month.",
+      confirmText: "Send request",
+      destructive: true,
+      onConfirm: async () => {
+        if (!key) return;
+        setBusy("erase");
+        const res = await requestMyReportErasure(key.reference, key.clientId);
+        setBusy(null);
+        if (res.ok) Alert.alert("Request received", `Request ID: ${res.data.requestId}. Keep it for your records.`);
+        else Alert.alert("Request failed", res.error);
+      },
+    });
   }
 
   return (

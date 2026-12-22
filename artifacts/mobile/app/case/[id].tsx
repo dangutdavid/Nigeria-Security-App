@@ -23,6 +23,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useAuth } from "@/context/AuthContext";
+import { confirmAction } from "@/utils/confirm";
 import {
   EvidenceItem,
   Incident,
@@ -33,7 +34,7 @@ import {
 } from "@/context/IncidentContext";
 import { useColors } from "@/hooks/useColors";
 import { ReferModal } from "@/components/ReferModal";
-import { usePermissions } from "@/lib/permissions";
+import { scopeToAgency, usePermissions } from "@/lib/permissions";
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
@@ -1087,7 +1088,8 @@ export default function CaseDetailScreen() {
 
   const incident = getIncident(id as string);
 
-  const assignableUsers = allUsers.filter(
+  // Only officers of the signed-in user's own agency can take a case.
+  const assignableUsers = scopeToAgency(user, allUsers).filter(
     (u) => u.status === "active" && u.id !== incident?.reportedBy
   );
 
@@ -1150,16 +1152,16 @@ export default function CaseDetailScreen() {
   }
 
   function confirmDelete() {
-    Alert.alert("Delete incident?", "This will permanently remove this incident record and all related data.", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete", style: "destructive",
-        onPress: async () => {
-          await deleteIncident(id as string);
-          router.back();
-        },
+    confirmAction({
+      title: "Delete incident?",
+      message: "This will permanently remove this incident record and all related data.",
+      confirmText: "Delete",
+      destructive: true,
+      onConfirm: async () => {
+        await deleteIncident(id as string);
+        router.back();
       },
-    ]);
+    });
   }
 
   async function shareCase() {
@@ -1356,10 +1358,13 @@ export default function CaseDetailScreen() {
                 <TouchableOpacity
                   style={[st.actionBtn, { backgroundColor: colors.muted, borderWidth: 1, borderColor: colors.border }]}
                   onPress={() => {
-                    Alert.alert("Quick Close", "Mark this case as closed without proceeding through intermediate steps?", [
-                      { text: "Cancel", style: "cancel" },
-                      { text: "Close Case", style: "destructive", onPress: () => advanceStatus("closed") },
-                    ]);
+                    confirmAction({
+                      title: "Quick Close",
+                      message: "Mark this case as closed without proceeding through intermediate steps?",
+                      confirmText: "Close Case",
+                      destructive: true,
+                      onConfirm: () => advanceStatus("closed"),
+                    });
                   }}
                   activeOpacity={0.82}
                 >

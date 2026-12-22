@@ -16,6 +16,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAgency } from "@/context/AgencyContext";
 import { useAuth, UserRole, UserStatus } from "@/context/AuthContext";
+import { confirmAction } from "@/utils/confirm";
 import { useColors } from "@/hooks/useColors";
 import { assignableRoles } from "@/lib/permissions";
 import * as userRepo from "@/services/userRepository";
@@ -203,22 +204,17 @@ export default function UserFormScreen() {
       Alert.alert("Not Allowed", "You cannot delete your own account.");
       return;
     }
-    Alert.alert(
-      "Delete User",
-      `Remove ${editTarget.name} (${editTarget.badgeNumber}) from the system? This cannot be undone.`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: async () => {
-            await userRepo.removeUser(editTarget.id, adapter);
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-            router.back();
-          },
-        },
-      ]
-    );
+    confirmAction({
+      title: "Delete User",
+      message: `Remove ${editTarget.name} (${editTarget.badgeNumber}) from the system? This cannot be undone.`,
+      confirmText: "Delete",
+      destructive: true,
+      onConfirm: async () => {
+        await userRepo.removeUser(editTarget.id, adapter);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        router.back();
+      },
+    });
   }
 
   async function handleResetPin() {

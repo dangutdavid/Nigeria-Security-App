@@ -5,6 +5,7 @@ import {
   getDb,
   isDbConfigured,
   pushTokens,
+  setScopedLookup,
   type Database,
 } from "@workspace/db";
 import type { NotificationCreate } from "@workspace/api-zod";
@@ -188,6 +189,15 @@ function notificationRow(row: typeof citizenNotifications.$inferSelect): Notific
   };
 }
 
+/**
+ * Row-level security only shows an anonymous caller the citizen notifications
+ * of the one report reference it presents, so the reference has to be declared
+ * to the database before a by-reference read (same grant as report tracking).
+ */
+async function grantReferenceLookup(filter: NotificationFilterInput): Promise<void> {
+  if (filter.reportReference) await setScopedLookup("reference", filter.reportReference.trim());
+}
+
 /** SQL predicate mirroring matchesFilter(); `false` matches nothing. */
 function notificationFilterSql(filter: NotificationFilterInput): SQL {
   if (filter.reportReference) {
@@ -237,6 +247,7 @@ class DrizzleNotificationStore implements NotificationStore {
   }
 
   async list(filter: NotificationFilterInput): Promise<NotificationRecord[]> {
+    await grantReferenceLookup(filter);
     const rows = await this.db
       .select()
       .from(citizenNotifications)
@@ -271,6 +282,7 @@ class DrizzleNotificationStore implements NotificationStore {
   }
 
   async unreadCount(filter: NotificationFilterInput): Promise<number> {
+    await grantReferenceLookup(filter);
     const [counted] = await this.db
       .select({ value: sql<number>`count(*)::int` })
       .from(citizenNotifications)

@@ -63,6 +63,32 @@ describe("citizen report lifecycle", () => {
     expect(finalTrack.body.currentAgency).toBe("police");
   });
 
+  it("lets a citizen read their report's notifications with only the reference", async () => {
+    const { reference } = await submitReport();
+    const officer = await loginAs("FO-001");
+    await request(app)
+      .patch(`/api/reports/${reference}/status`)
+      .set("Authorization", `Bearer ${officer}`)
+      .send({ reference, status: "triaged", actorName: "Okafor Emmanuel" })
+      .expect(200);
+
+    // No token: the reference alone unlocks that report's citizen notifications.
+    const mine = await request(app).get(`/api/notifications?audience=citizen&reportReference=${reference}`);
+    expect(mine.status).toBe(200);
+    const titles = mine.body.notifications.map((n: { title: string }) => n.title);
+    expect(titles).toEqual(expect.arrayContaining(["Report submitted", "Report status updated"]));
+    expect(mine.body.notifications.every((n: { audience: string; reportReference: string }) =>
+      n.audience === "citizen" && n.reportReference === reference)).toBe(true);
+
+    const count = await request(app).post("/api/notifications/unread-count").send({ audience: "citizen", reportReference: reference });
+    expect(count.status).toBe(200);
+    expect(count.body.count).toBeGreaterThanOrEqual(2);
+
+    // A reference nobody was given returns nothing.
+    const other = await request(app).get("/api/notifications?audience=citizen&reportReference=CIR-FRS-2026-NOSUCH");
+    expect(other.body.notifications).toEqual([]);
+  });
+
   it("dedupes resubmissions carrying the same clientId", async () => {
     const clientId = `test-idempotency-${Math.random().toString(36).slice(2, 10)}`;
     const first = await submitReport({ clientId });
