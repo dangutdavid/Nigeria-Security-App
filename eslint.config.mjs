@@ -20,6 +20,7 @@ export default tseslint.config(
       "**/build/**",
       "**/.expo/**",
       "**/coverage/**",
+      ".dev-stack/**",
       "artifacts/mobile/**",
       "artifacts/mockup-sandbox/**",
       "lib/api-zod/**",
