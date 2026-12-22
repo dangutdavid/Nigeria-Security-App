@@ -58,6 +58,12 @@ const PUBLIC_ACTIONS = [
     color: "#5B4B8A",
   },
   {
+    icon: "calendar" as const,
+    label: "Renewal Reminders",
+    route: "/renewals",
+    color: "#0B7A3B",
+  },
+  {
     icon: "message-circle" as const,
     label: "Ask Assistant",
     route: "/assistant",
