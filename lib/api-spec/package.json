@@ -6,6 +6,6 @@
     "codegen": "orval --config ./orval.config.ts && pnpm -w exec prettier --write lib/api-zod/src/generated lib/api-client-react/src/generated && pnpm -w run typecheck:libs"
   },
   "devDependencies": {
-    "orval": "^8.22.0"
+    "orval": "^8.53.0"
   }
 }
