@@ -1,0 +1,29 @@
+// Serves a web export of the app and forwards /api to the local API, so one
+// public tunnel address is enough for testers. Used by scripts/tester-link.sh.
+import { createReadStream, existsSync, statSync } from "node:fs";
+import http from "node:http";
+import path from "node:path";
+
+const [dir, port = "8090", apiPort = "8082"] = process.argv.slice(2);
+const root = path.resolve(dir);
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".ttf": "font/ttf", ".woff2": "font/woff2" };
+
+http
+  .createServer((req, res) => {
+    if (req.url.startsWith("/api/") || req.url === "/api") {
+      const upstream = http.request({ host: "127.0.0.1", port: apiPort, path: req.url, method: req.method, headers: req.headers }, (answer) => {
+        res.writeHead(answer.statusCode ?? 502, answer.headers);
+        answer.pipe(res);
+      });
+      upstream.on("error", () => res.writeHead(502).end("The API is not running."));
+      req.pipe(upstream);
+      return;
+    }
+    const wanted = path.join(root, decodeURIComponent(new URL(req.url, "http://x").pathname));
+    // Anything that is not a file inside the export is an app screen: serve the app.
+    const inside = wanted.startsWith(root + path.sep) && existsSync(wanted) && statSync(wanted).isFile();
+    const file = inside ? wanted : path.join(root, "index.html");
+    res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] ?? "application/octet-stream" });
+    createReadStream(file).pipe(res);
+  })
+  .listen(Number(port), "127.0.0.1", () => console.log(`Tester build on http://127.0.0.1:${port}`));
