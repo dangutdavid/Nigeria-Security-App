@@ -9,8 +9,8 @@ target topology is §9 there.
 
 The app is live in the App Store and Play Store under `ng.gov.securityapp`. Millions of
 citizens can submit and track reports without an account; tens of thousands of agency
-users across FRSC, Police, VIO, NSCDC, and admin-created agencies work their queues
-with push notifications. Concretely, production means:
+users across FRSC and the Police work their queues with push notifications (VIO,
+NSCDC and other agencies are built but switched off until they are needed). Concretely, production means:
 
 - **E1. No trust in the client.** Every authorization decision is made server-side;
   the server's login verdict is the only login verdict; no demo credentials exist in
@@ -116,8 +116,10 @@ route table finds no authorization bypass; all Phase 2 items have regression tes
    error rate, p95, rate-limit spikes, assistant budget, event-loop lag).
    **Wiring them into a live Prometheus/Grafana needs the Phase 4 infra.**
 4. 🟡 k6 script authored (`scripts/k6/citizen-report-flow.js`: submit → track →
-   evidence, with p95/error thresholds). **The single-instance ceiling still
-   needs an actual run** against a deployed instance.
+   evidence, with p95/error thresholds). **Local baseline, December 2026:** one instance on a
+   developer laptop with local Postgres and Redis held 50 simultaneous users for
+   two minutes: 6,888 requests, 0 errors, p95 322 ms (submit p95 444 ms), all
+   thresholds met. **The ceiling of the real deployment still needs its own run.**
 
 **Exit criteria:** a induced failure (kill DB, saturate rate limit) pages with a trace
 that names the failing route and instance.
@@ -148,6 +150,12 @@ that names the failing route and instance.
    fallback for users without a registered push device — plugs into `deliverOtp` in
    `src/lib/pushDispatch.ts`.
 7. 🟡 Runbook documented ([RUNBOOK.md](RUNBOOK.md): rotation, backup/restore, Redis, triage, deploy checklist). **The actual restore test needs the managed database.**
+
+**Proven locally, December 2026:** `scripts/two-instance-check.sh` starts two
+instances on one database and Redis and checks that a sign-out on one is refused
+by the other, that a rate limit is counted across both, and that the second keeps
+serving when the first is killed. The same checks still need running behind the
+real load balancer.
 
 **Exit criteria:** two API instances serve traffic simultaneously; killing one loses no
 requests; a token revoked on instance A is rejected by instance B; k6 run from Phase 3
@@ -208,14 +216,14 @@ against production infrastructure.
 | 8 | Evidence attach bound to submitter | 2 | ✅ done |
 | 9 | AUTH_SECRET rotation support | 2 | ✅ done |
 | 10 | Sentry both sides + metrics + alerts | 3 | 🟡 code wired; alerts need live infrastructure |
-| 11 | k6 load baseline | 3 | 🟡 script written; not yet run against a deployment |
+| 11 | k6 load baseline | 3 | 🟡 local baseline passed (0 errors, p95 322 ms at 50 users); not yet run against a deployment |
 | 12 | Managed Postgres + PITR + deploy-time migrate | 4 | 🟡 Liquid Web kit runs Postgres with encrypted nightly backups; no PITR |
 | 13 | Redis for rate limits + revocation | 4 | ✅ done |
 | 14 | S3/GCS `EvidenceBinaryStorage` | 4 | ✅ done |
-| 15 | Container + LB + WAF/TLS, ≥2 instances | 4 | 🟡 single-server kit with TLS; ≥2 instances + WAF pending |
+| 15 | Container + LB + WAF/TLS, ≥2 instances | 4 | 🟡 single-server kit with TLS; two-instance behaviour proven locally (`scripts/two-instance-check.sh`); live ≥2 instances + WAF pending |
 | 16 | Secret manager for all secrets | 4 | ☐ |
 | 17 | SMS/email OTP fallback provider | 4 | ✅ SMS (Termii/Twilio) for two-step codes |
-| 18 | Backup restore test + runbook | 4 | ☐ |
+| 18 | Backup restore test + runbook | 4 | 🟡 runbook written; encrypted backup and restore drill rehearsed locally (counts matched); drill on a production backup pending |
 | 19 | iOS/Android credentials, prod API URL in eas.json | 5 | ☐ |
 | 20 | Physical-device QA (10 README flows) | 5 | ☐ |
 | 21 | Store listings + privacy disclosures + staged rollout | 5 | ☐ |
