@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
+import { onLoopback } from "./loopback";
 
 async function freshApp(env: Record<string, string>) {
   vi.resetModules();
   for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
-  return (await import("../src/app")).default;
+  return onLoopback((await import("../src/app")).default);
 }
 
 describe("TRUST_PROXY", () => {

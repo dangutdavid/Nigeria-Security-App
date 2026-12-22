@@ -1,10 +1,12 @@
-import { Router, type IRouter, type Request, type Response } from "express";
+import express, { Router, type IRouter, type Request, type Response } from "express";
 import { z } from "zod";
 import { AGENCY_RECORD_KINDS, agencyRecordStore, type AgencyRecordKey } from "../lib/agencyRecordStore";
 import { recordAuditEvent } from "../lib/auditStore";
-import { isAdminRole, type AuthClaims } from "../lib/auth";
+import { evidenceStorage } from "../lib/evidenceStorage";
+import { isAdminRole, signPayload, verifyPayloadSignature, type AuthClaims } from "../lib/auth";
 import { logger } from "../lib/logger";
 import { hasCapability } from "../lib/permissions";
+import { envInt, rateLimit } from "../lib/rateLimit";
 import { requireCapability } from "../middlewares/authMiddleware";
 
 /**
@@ -84,6 +86,11 @@ router.delete("/agency-records/:kind/:id", async (req, res) => {
         return;
       }
     }
+    // Erase the record's uploaded photos along with it.
+    const existing = await agencyRecordStore.get(key);
+    for (const name of uploadedFileNames(key, existing?.payload)) {
+      await evidenceStorage.delete(fileKey(key, name));
+    }
     const record = await agencyRecordStore.remove(key, auth.sub);
     recordAuditEvent({
       type: "agency_record",
@@ -95,6 +102,128 @@ router.delete("/agency-records/:kind/:id", async (req, res) => {
       targetId: key.id,
     });
     res.json({ record });
+  } catch (error) {
+    fail(res, error);
+  }
+});
+
+// ---- Photos attached to a record -------------------------------------------
+// The binary lives in evidence storage under the owning agency; the record's
+// payload refers to it as "<kind>/<id>/<name>". Viewing goes through a
+// short-lived signed link, like citizen report evidence, so an image can load
+// without a bearer token and a leaked link soon stops working.
+
+const FILE_EXTENSIONS: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/heic": "heic",
+};
+const FILE_TYPES = Object.fromEntries(Object.entries(FILE_EXTENSIONS).map(([type, ext]) => [ext, type]));
+const MAX_FILE_BYTES = 15 * 1024 * 1024;
+const FILE_LINK_TTL_MS = 15 * 60 * 1000;
+const FileIdSchema = z.string().min(1).max(80).regex(/^[\w-]+$/);
+const FileNameSchema = z.string().max(90).regex(/^[\w-]+\.(jpg|png|webp|heic)$/);
+
+const fileUploadLimiter = rateLimit({
+  name: "agency_record_file_upload",
+  windowMs: envInt("EVIDENCE_UPLOAD_RATE_WINDOW_MS", 60 * 60 * 1000),
+  max: envInt("EVIDENCE_UPLOAD_RATE_MAX", 60),
+  message: "Too many photo uploads from this device. Try again later.",
+});
+
+function fileKey(key: AgencyRecordKey, name: string): string {
+  return `agency-records/${key.agency}/${key.kind}/${key.id}/${name}`;
+}
+
+/** File names this record's payload refers to (evidence[].remote), for erasure. */
+function uploadedFileNames(key: AgencyRecordKey, payload: Record<string, unknown> | undefined): string[] {
+  const evidence = Array.isArray(payload?.["evidence"]) ? (payload["evidence"] as unknown[]) : [];
+  const prefix = `${key.kind}/${key.id}/`;
+  return evidence.flatMap((item) => {
+    const remote = (item as { remote?: unknown } | null)?.remote;
+    if (typeof remote !== "string" || !remote.startsWith(prefix)) return [];
+    const name = FileNameSchema.safeParse(remote.slice(prefix.length));
+    return name.success ? [name.data] : [];
+  });
+}
+
+function fileSignature(key: AgencyRecordKey, name: string, exp: number): string {
+  return signPayload(`agency-record-file:${fileKey(key, name)}:${exp}`);
+}
+
+router.put(
+  "/agency-records/:kind/:id/files/:fileId",
+  fileUploadLimiter,
+  express.raw({ type: () => true, limit: MAX_FILE_BYTES }),
+  async (req, res) => {
+    const auth = requireCapability(req, res, "record:write");
+    if (!auth) return;
+    const key = ownKey(req, res, auth);
+    if (!key) return;
+    const fileId = FileIdSchema.safeParse(req.params.fileId);
+    const extension = FILE_EXTENSIONS[req.header("content-type")?.split(";")[0]?.trim().toLowerCase() ?? ""];
+    const body = req.body as Buffer;
+    if (!fileId.success || !Buffer.isBuffer(body) || body.length === 0) {
+      res.status(400).json({ error: "A file id and a non-empty body are required." });
+      return;
+    }
+    if (!extension) {
+      res.status(415).json({ error: "Only JPEG, PNG, WebP or HEIC photos can be attached." });
+      return;
+    }
+    try {
+      const name = `${fileId.data}.${extension}`;
+      await evidenceStorage.put(fileKey(key, name), body);
+      res.json({ remote: `${key.kind}/${key.id}/${name}` });
+    } catch (error) {
+      fail(res, error);
+    }
+  },
+);
+
+// Mint a signed link for one photo (own agency; admins may name an agency).
+router.get("/agency-records/:kind/:id/files/:name/url", (req, res) => {
+  const requested = typeof req.query.agency === "string" ? req.query.agency : undefined;
+  const auth = requireCapability(req, res, "record:view_agency", { agency: requested });
+  if (!auth) return;
+  const own = ownKey(req, res, auth);
+  if (!own) return;
+  const name = FileNameSchema.safeParse(req.params.name);
+  if (!name.success) {
+    res.status(400).json({ error: "Unknown file name." });
+    return;
+  }
+  const key = { ...own, agency: (isAdminRole(auth.role) && requested ? requested : auth.agency).toLowerCase() };
+  const exp = Date.now() + FILE_LINK_TTL_MS;
+  const location = [key.agency, key.kind, key.id, name.data].map(encodeURIComponent).join("/");
+  res.json({
+    path: `/agency-record-files/${location}?exp=${exp}&sig=${fileSignature(key, name.data, exp)}`,
+    expiresAt: new Date(exp).toISOString(),
+  });
+});
+
+// Signed download: the signature is the grant, so no bearer token is needed.
+router.get("/agency-record-files/:agency/:kind/:id/:name", async (req, res) => {
+  const params = ParamsSchema.safeParse(req.params);
+  const name = FileNameSchema.safeParse(req.params.name);
+  const exp = Number(req.query.exp);
+  const sig = typeof req.query.sig === "string" ? req.query.sig : "";
+  const key = params.success ? { agency: String(req.params.agency).toLowerCase(), ...params.data } : null;
+  if (!key || !name.success || !Number.isFinite(exp) || exp < Date.now()
+    || !verifyPayloadSignature(`agency-record-file:${fileKey(key, name.data)}:${exp}`, sig)) {
+    res.status(403).json({ error: "Invalid or expired link." });
+    return;
+  }
+  try {
+    const stream = await evidenceStorage.createReadStream(fileKey(key, name.data));
+    if (!stream) {
+      res.status(404).json({ error: "File not found." });
+      return;
+    }
+    res.setHeader("Content-Type", FILE_TYPES[name.data.split(".").pop() ?? ""] ?? "application/octet-stream");
+    res.setHeader("Cache-Control", "private, max-age=600");
+    stream.pipe(res);
   } catch (error) {
     fail(res, error);
   }

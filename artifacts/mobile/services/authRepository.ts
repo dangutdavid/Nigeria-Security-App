@@ -88,7 +88,21 @@ export async function establishApiSession(
  * (401/403); a network error / unreachable backend leaves the token in place so
  * the user is not logged out of local mode unnecessarily.
  */
-export async function validateApiSession(): Promise<boolean> {
+let validating: Promise<boolean> | null = null;
+
+/**
+ * Callers that overlap share one check. Each check rotates the token, which
+ * revokes the previous one, so two running at once would leave one of them,
+ * and any request it then allowed, holding a revoked token.
+ */
+export function validateApiSession(): Promise<boolean> {
+  validating ??= runValidateApiSession().finally(() => {
+    validating = null;
+  });
+  return validating;
+}
+
+async function runValidateApiSession(): Promise<boolean> {
   if (!shouldUseApi()) return false;
   if (!(await hasAuthToken())) return false;
   const api = await mobileApiFetch<{ user?: User }>({

@@ -23,6 +23,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useAuth } from "@/context/AuthContext";
 import { confirmAction, notify } from "@/utils/confirm";
+import { EvidenceImage } from "@/components/EvidenceImage";
 import {
   EvidenceItem,
   Incident,
@@ -204,7 +205,7 @@ function PhotoLightbox({
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
 
         {/* Image */}
-        <Image source={{ uri: current.uri }} style={lb.img} resizeMode="contain" />
+        <EvidenceImage item={current} style={lb.img} resizeMode="contain" />
 
         {/* Label + count */}
         <View style={lb.labelRow}>
@@ -252,23 +253,21 @@ const lb = StyleSheet.create({
 function RecordCard({
   title,
   meta,
-  imageUri,
+  image,
   onDelete,
   onEdit,
   colors,
 }: {
   title: string;
   meta: string;
-  imageUri?: string;
+  image?: Pick<EvidenceItem, "uri" | "remote">;
   onDelete: () => void;
   onEdit: () => void;
   colors: any;
 }) {
   return (
     <View style={[st.recordCard, { backgroundColor: colors.muted, borderColor: colors.border }]}>
-      {imageUri ? (
-        <Image source={{ uri: imageUri }} style={st.recordThumb} resizeMode="cover" />
-      ) : null}
+      {image ? <EvidenceImage item={image} style={st.recordThumb} resizeMode="cover" /> : null}
       <View style={{ flex: 1 }}>
         <Text style={[st.recordTitle, { color: colors.text }]} numberOfLines={1}>
           {title}
@@ -639,6 +638,11 @@ function isImageUri(u: string) {
   return lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png") || lower.endsWith(".webp") || lower.endsWith(".gif");
 }
 
+/** An uploaded photo counts as an image even when this device holds no copy. */
+function isImageEvidence(e: EvidenceItem) {
+  return Boolean(e.remote) || isImageUri(e.uri);
+}
+
 // ─── Single-item picker buttons (used inside inline-edit cards) ───────────────
 
 function SingleEvidencePicker({
@@ -715,14 +719,16 @@ function EvidenceTab({
   function cancelEdit() { setEditingId(null); }
 
   function saveEdit() {
-    if (!eUri.trim()) {
+    const editing = evidence.find((e: EvidenceItem) => e.id === editingId);
+    if (!eUri.trim() && !editing?.remote) {
       notify("No file or URL selected", "Pick a photo or paste a URL first.");
       return;
     }
     setEvidence((prev: EvidenceItem[]) =>
       prev.map((e) =>
         e.id === editingId
-          ? { ...e, uri: eUri.trim(), label: eLabel.trim() || undefined }
+          // A replaced photo is a new file: forget the old upload so it is sent again.
+          ? { ...e, uri: eUri.trim(), label: eLabel.trim() || undefined, remote: eUri.trim() === e.uri ? e.remote : undefined }
           : e
       )
     );
@@ -814,8 +820,8 @@ function EvidenceTab({
             <RecordCard
               key={e.id}
               title={e.label || "Evidence item"}
-              meta={isImageUri(e.uri) ? "Photo / video" : e.uri}
-              imageUri={isImageUri(e.uri) ? e.uri : undefined}
+              meta={isImageEvidence(e) ? "Photo / video" : e.uri}
+              image={isImageEvidence(e) ? e : undefined}
               onEdit={() => startEdit(e)}
               onDelete={() => setEvidence((prev: EvidenceItem[]) => prev.filter((x) => x.id !== e.id))}
               colors={colors}
@@ -1473,7 +1479,7 @@ export default function CaseDetailScreen() {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
               {inc.evidence.map((e, idx) => (
                 <Pressable key={e.id ?? `ev-${idx}`} style={st.evidenceThumb} onPress={() => setLightboxItem(e)}>
-                  <Image source={{ uri: e.uri }} style={st.evidenceImg} resizeMode="cover" />
+                  <EvidenceImage item={e} style={st.evidenceImg} resizeMode="cover" />
                   <Text style={[st.evidenceLabel, { color: colors.mutedForeground }]}>{e.label || `#${idx + 1}`}</Text>
                 </Pressable>
               ))}
@@ -1710,7 +1716,7 @@ export default function CaseDetailScreen() {
 
       <PhotoLightbox
         item={lightboxItem}
-        allItems={inc.evidence.filter((e) => isImageUri(e.uri))}
+        allItems={inc.evidence.filter(isImageEvidence)}
         onClose={() => setLightboxItem(null)}
       />
     </View>

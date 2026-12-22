@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
+import { onLoopback } from "./loopback";
 
 /**
  * The legacy MVP router trusts client-supplied identity headers and must never
@@ -20,7 +21,7 @@ describe("legacy mvp router gating", () => {
       vi.stubEnv("AUTH_SECRET", "test-production-secret-abcdef123456");
     }
     const mod = await import("../src/app");
-    return mod.default;
+    return onLoopback(mod.default);
   }
 
   it("serves /api/tenants outside production (dev/demo convenience)", async () => {

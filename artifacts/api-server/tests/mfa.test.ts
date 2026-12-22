@@ -2,6 +2,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import { runAsSystem } from "@workspace/db";
 import { app } from "./helpers";
+import { onLoopback } from "./loopback";
 import { base32Decode, currentStep, hotp } from "../src/lib/totp";
 import { mfaStore } from "../src/lib/mfaStore";
 
@@ -116,7 +117,7 @@ describe("enforcement by role (MFA_ENFORCED_ROLES)", () => {
   it("a mandatory-MFA role gets an enrol-only session until a factor is set up", async () => {
     vi.resetModules();
     vi.stubEnv("MFA_ENFORCED_ROLES", "supervisor");
-    const { default: enforcedApp } = await import("../src/app");
+    const enforcedApp = onLoopback((await import("../src/app")).default);
 
     const res = await login("NSCDC-SV", "1234", enforcedApp);
     expect(res.status).toBe(200);

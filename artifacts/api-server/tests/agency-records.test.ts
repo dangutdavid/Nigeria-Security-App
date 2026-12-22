@@ -90,4 +90,61 @@ describe("agency records (officer-filed records shared across devices)", () => {
     await put(officer, mine, { title: "filed by the officer" }).expect(200);
     expect((await request(app).delete(`/api/agency-records/incident/${mine}`).set(bearer(officer))).status).toBe(200);
   });
+
+  it("stores a record's photos for the agency and serves them only through signed links", async () => {
+    const officer = await loginAs("FO-001");
+    const supervisor = await loginAs("SV-042");
+    const police = await loginAs("NPF-001");
+    const id = uid();
+    const photo = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
+
+    const upload = await request(app)
+      .put(`/api/agency-records/incident/${id}/files/ev_1`)
+      .set(bearer(officer))
+      .set("Content-Type", "image/jpeg")
+      .send(photo);
+    expect(upload.status).toBe(200);
+    expect(upload.body.remote).toBe(`incident/${id}/ev_1.jpg`);
+    await request(app)
+      .put(`/api/agency-records/incident/${id}`)
+      .set(bearer(officer))
+      .send({ payload: { id, evidence: [{ id: "ev_1", uri: "", remote: upload.body.remote }] } })
+      .expect(200);
+
+    // A colleague gets a link, and the link returns the photo without a token.
+    const link = await request(app).get(`/api/agency-records/incident/${id}/files/ev_1.jpg/url`).set(bearer(supervisor));
+    expect(link.status).toBe(200);
+    const download = await request(app).get(`/api${link.body.path}`).buffer(true).parse((res, done) => {
+      const chunks: Buffer[] = [];
+      res.on("data", (c: Buffer) => chunks.push(c));
+      res.on("end", () => done(null, Buffer.concat(chunks)));
+    });
+    expect(download.status).toBe(200);
+    expect(download.headers["content-type"]).toBe("image/jpeg");
+    expect(Buffer.compare(download.body as Buffer, photo)).toBe(0);
+
+    // No link without signing in; a tampered or expired link is refused.
+    expect((await request(app).get(`/api/agency-records/incident/${id}/files/ev_1.jpg/url`)).status).toBe(401);
+    expect((await request(app).get(`/api${String(link.body.path).replace(/sig=.{4}/, "sig=0000")}`)).status).toBe(403);
+    expect((await request(app).get(`/api${String(link.body.path).replace(/exp=\d+/, "exp=1")}`)).status).toBe(403);
+
+    // Police asking for the same name get a link into their own (empty) space.
+    const theirs = await request(app).get(`/api/agency-records/incident/${id}/files/ev_1.jpg/url`).set(bearer(police));
+    expect(theirs.body.path).toContain("/agency-record-files/police/");
+    expect((await request(app).get(`/api${theirs.body.path}`)).status).toBe(404);
+    const reach = await request(app).get(`/api/agency-records/incident/${id}/files/ev_1.jpg/url?agency=frsc`).set(bearer(police));
+    expect(reach.status).toBe(403);
+
+    // Only photos are accepted.
+    const pdf = await request(app)
+      .put(`/api/agency-records/incident/${id}/files/ev_2`)
+      .set(bearer(officer))
+      .set("Content-Type", "application/pdf")
+      .send(Buffer.from("%PDF"));
+    expect(pdf.status).toBe(415);
+
+    // Deleting the record erases its photos.
+    await request(app).delete(`/api/agency-records/incident/${id}`).set(bearer(supervisor)).expect(200);
+    expect((await request(app).get(`/api${link.body.path}`)).status).toBe(404);
+  });
 });

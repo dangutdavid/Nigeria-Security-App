@@ -2,6 +2,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Network from "expo-network";
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useAgencyRecordSync } from "@/hooks/useAgencyRecordSync";
+import { uploadRecordFile } from "@/services/agencyRecordRepository";
+import { useAuth } from "@/context/AuthContext";
 import { submitCitizenReport } from "@/services/reportRepository";
 import type { CitizenEmergencyLevel, CitizenIncidentType } from "@/services/citizenIncidentApi";
 
@@ -110,8 +112,11 @@ export interface Vehicle {
 
 export interface EvidenceItem {
   id: string;
+  /** Where the photo is on the device that attached it, or a pasted web link. */
   uri: string;
   label?: string;
+  /** Set once the photo is uploaded: the server's name for it, viewable by the agency. */
+  remote?: string;
 }
 
 export interface Victim {
@@ -556,6 +561,47 @@ export function IncidentProvider({ children }: { children: React.ReactNode }) {
       return next;
     }),
   );
+
+  // Upload photos attached on this device so colleagues can see them. Each
+  // photo is tried once per change to the list; the 30-second sync refreshes
+  // the list, so a failed upload is retried on the next cycle.
+  const { user, apiSessionEstablished } = useAuth();
+  const canUpload = apiSessionEstablished && user?.agency === "frsc";
+  const uploading = useRef(new Set<string>());
+  const unreadable = useRef(new Set<string>());
+  const incidentsRef = useRef(incidents);
+  incidentsRef.current = incidents;
+  useEffect(() => {
+    if (!canUpload) return;
+    for (const incident of incidents) {
+      for (const item of incident.evidence ?? []) {
+        const key = `${incident.id}/${item.id}`;
+        const local = item.uri && !/^https?:/i.test(item.uri);
+        if (item.remote || !local || uploading.current.has(key) || unreadable.current.has(key)) continue;
+        uploading.current.add(key);
+        void uploadRecordFile("incident", incident.id, item.id, item.uri).then((result) => {
+          uploading.current.delete(key);
+          if (result === "unreadable") unreadable.current.add(key);
+          if (typeof result === "string") return;
+          const withRemote = (target: Incident): Incident => ({
+            ...target,
+            evidence: target.evidence.map((e) =>
+              // Keep a device file path for offline viewing; drop inline image data.
+              e.id === item.id ? { ...e, remote: result.remote, uri: e.uri.startsWith("file:") ? e.uri : "" } : e,
+            ),
+          });
+          const latest = incidentsRef.current.find((i) => i.id === incident.id);
+          if (!latest) return;
+          setIncidents((current) => {
+            const next = current.map((i) => (i.id === incident.id ? withRemote(i) : i));
+            void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+            return next;
+          });
+          saved(withRemote(latest));
+        });
+      }
+    }
+  }, [incidents, canUpload, saved]);
 
   async function persist(next: Incident[]) {
     setIncidents(next);

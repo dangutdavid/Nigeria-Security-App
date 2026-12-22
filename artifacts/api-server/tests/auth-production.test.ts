@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
+import { onLoopback } from "./loopback";
 
 /**
  * In production builds, demo credentials must not exist (roadmap E1): the
@@ -16,7 +17,7 @@ describe("demo credentials are gated out of production", () => {
     vi.resetModules();
     for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
     const mod = await import("../src/app");
-    return mod.default;
+    return onLoopback(mod.default);
   }
 
   const prodEnv = { NODE_ENV: "production", AUTH_SECRET: "test-production-secret-abcdef123456" };

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
+import { onLoopback } from "./loopback";
 
 /**
  * CORS must gate browser origins in production while never blocking the native
@@ -16,7 +17,7 @@ describe("CORS allowlist", () => {
     vi.resetModules();
     for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
     const mod = await import("../src/app");
-    return mod.default;
+    return onLoopback(mod.default);
   }
 
   it("in production, allows a whitelisted browser origin", async () => {

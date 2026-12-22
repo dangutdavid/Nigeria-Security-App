@@ -1,7 +1,9 @@
 import request from "supertest";
-import app from "../src/app";
+import expressApp from "../src/app";
+import { onLoopback } from "./loopback";
 
-export { app };
+/** The app under test (see onLoopback for why it is not the bare Express app). */
+export const app = onLoopback(expressApp);
 
 export async function loginAs(badgeNumber: string, pin = "1234", agency?: string): Promise<string> {
   const res = await request(app)

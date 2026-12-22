@@ -1,4 +1,5 @@
-import { mobileApiFetch } from "@/services/apiClient";
+import { getMobileApiToken, mobileApiFetch } from "@/services/apiClient";
+import { getMobileApiConfig } from "@/services/apiConfig";
 
 /**
  * Officer-filed records shared across an agency's devices through the
@@ -79,4 +80,76 @@ export function mergeRemote<T extends { id: string }>(
     .filter((r) => !r.deleted && !localIds.has(r.id) && !pendingIds.has(r.id))
     .map((r) => r.payload);
   return [...added, ...kept];
+}
+
+// ---- Photos attached to a record ---------------------------------------------
+
+const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic"];
+
+function photoType(uri: string, blobType: string): string {
+  if (PHOTO_TYPES.includes(blobType)) return blobType;
+  const ext = uri.split("?")[0].split(".").pop()?.toLowerCase();
+  if (ext === "png" || ext === "webp" || ext === "heic") return `image/${ext}`;
+  return "image/jpeg";
+}
+
+/**
+ * Upload a photo held on this device. Returns the server's name for it
+ * ("<kind>/<id>/<file>"), "unreadable" when the photo is not on this device
+ * (it was taken on a colleague's), or "failed" when the upload should be tried
+ * again later.
+ */
+export async function uploadRecordFile(
+  kind: AgencyRecordKind,
+  recordId: string,
+  fileId: string,
+  uri: string,
+): Promise<{ remote: string } | "unreadable" | "failed"> {
+  let photo: Blob;
+  try {
+    photo = await (await fetch(uri)).blob();
+  } catch {
+    return "unreadable";
+  }
+  const { baseUrl } = getMobileApiConfig();
+  const token = await getMobileApiToken();
+  if (!baseUrl || !token) return "failed";
+  try {
+    const response = await fetch(
+      `${baseUrl}/agency-records/${kind}/${encodeURIComponent(recordId)}/files/${encodeURIComponent(fileId)}`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": photoType(uri, photo.type), Authorization: `Bearer ${token}` },
+        body: photo,
+      },
+    );
+    if (!response.ok) return "failed";
+    const data = (await response.json()) as { remote?: string };
+    return data.remote ? { remote: data.remote } : "failed";
+  } catch {
+    return "failed";
+  }
+}
+
+const signedUrls = new Map<string, { url: string; expiresAt: number }>();
+
+/**
+ * A short-lived link for viewing an uploaded photo, reused until a minute
+ * before it expires. Null when it cannot be obtained (offline, signed out).
+ */
+export async function signedFileUrl(remote: string): Promise<string | null> {
+  const cached = signedUrls.get(remote);
+  if (cached && cached.expiresAt - 60000 > Date.now()) return cached.url;
+  const [kind, recordId, name] = remote.split("/");
+  const { baseUrl } = getMobileApiConfig();
+  if (!kind || !recordId || !name || !baseUrl) return null;
+  const api = await mobileApiFetch<{ path?: string; expiresAt?: string }>({
+    method: "GET",
+    path: `/agency-records/${kind}/${encodeURIComponent(recordId)}/files/${encodeURIComponent(name)}/url`,
+    requireAuth: true,
+  });
+  if (!api.ok || !api.data.path || !api.data.expiresAt) return null;
+  const url = `${baseUrl}${api.data.path}`;
+  signedUrls.set(remote, { url, expiresAt: Date.parse(api.data.expiresAt) });
+  return url;
 }
