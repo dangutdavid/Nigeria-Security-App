@@ -167,3 +167,45 @@ describe("agency records (officer-filed records shared across devices)", () => {
     expect((await request(app).get(`/api${link.body.path}`)).status).toBe(404);
   });
 });
+
+describe("referrals between agencies", () => {
+  const refId = () => `ref-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const referral = (id: string, extra: Record<string, unknown> = {}) => ({
+    payload: { id, fromAgency: "frsc", toAgency: "police", recordType: "incident", recordId: "INC-1", status: "pending", notes: [], ...extra },
+  });
+  const save = (token: string, id: string, extra: Record<string, unknown> = {}) =>
+    request(app).put(`/api/agency-records/referral/${id}`).set(bearer(token)).send(referral(id, extra));
+
+  it("reaches the receiving agency, which can answer it", async () => {
+    const frsc = await loginAs("FO-001");
+    const police = await loginAs("NPF-001");
+    const id = refId();
+
+    expect((await save(frsc, id)).status).toBe(200);
+    expect((await listIds(police, "referral")).find((r) => r.id === id)?.payload["status"]).toBe("pending");
+
+    // The receiver acknowledges; the sender sees the new status.
+    expect((await save(police, id, { status: "acknowledged" })).status).toBe(200);
+    expect((await listIds(frsc, "referral")).find((r) => r.id === id)?.payload["status"]).toBe("acknowledged");
+
+    // One referral, not a copy per agency; and the receiver was notified.
+    expect((await listIds(police, "referral")).filter((r) => r.id === id)).toHaveLength(1);
+    const inbox = await request(app).get("/api/notifications?agency=police").set(bearer(police));
+    expect(JSON.stringify(inbox.body)).toContain("FRSC referred a record to your agency.");
+  });
+
+  it("cannot be sent in another agency's name, to a switched-off agency, or re-addressed", async () => {
+    const frsc = await loginAs("FO-001");
+    const police = await loginAs("NPF-001");
+
+    expect((await save(police, refId())).status).toBe(400); // claims to come from FRSC
+    expect((await save(frsc, refId(), { toAgency: "vio" })).status).toBe(400); // switched off
+    expect((await save(frsc, refId(), { toAgency: "frsc" })).status).toBe(400);
+    expect((await save(frsc, refId(), { toAgency: "admin" })).status).toBe(400);
+
+    const id = refId();
+    await save(frsc, id).expect(200);
+    expect((await save(police, id, { fromAgency: "police", toAgency: "frsc" })).status).toBe(400);
+    expect((await save(frsc, id, { toAgency: "admin" })).status).toBe(400);
+  });
+});

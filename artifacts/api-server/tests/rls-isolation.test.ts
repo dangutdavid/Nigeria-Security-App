@@ -74,6 +74,18 @@ describe.skipIf(!dbMode)("Postgres row-level security", () => {
     const touched = await withDbContext(police, () => getDb()!.update(agencyRecords).set({ payload: {} })
       .where(sql`${agencyRecords.id} = 'INC-RLS-1'`).returning({ id: agencyRecords.id }));
     expect(touched).toEqual([]);
+
+    // A referral is shared with exactly one other agency, which may update it.
+    const shared = { ...row, kind: "referral", id: "REF-RLS-1", payload: { id: "REF-RLS-1" }, sharedWith: "police" };
+    const seen = () => getDb()!.select({ n: sql<number>`count(*)::int` }).from(agencyRecords)
+      .where(sql`${agencyRecords.id} = 'REF-RLS-1'`).then((r) => r[0]!.n);
+    await withDbContext(frsc, () => getDb()!.insert(agencyRecords).values({ agency: "frsc", ...shared }).onConflictDoNothing());
+    expect(await withDbContext(police, seen)).toBe(1);
+    expect(await withDbContext({ role: "officer", agency: "vio", userId: "u-vio" }, seen)).toBe(0);
+    expect(await withDbContext({ role: "anonymous" }, seen)).toBe(0);
+    const answered = await withDbContext(police, () => getDb()!.update(agencyRecords).set({ payload: { id: "REF-RLS-1", status: "acknowledged" } })
+      .where(sql`${agencyRecords.id} = 'REF-RLS-1'`).returning({ id: agencyRecords.id }));
+    expect(answered).toEqual([{ id: "REF-RLS-1" }]);
   });
 
   it("an unconfirmed stolen vehicle report is hidden from the public and only police can change it", async () => {

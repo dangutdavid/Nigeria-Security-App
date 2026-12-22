@@ -64,6 +64,13 @@
       "when": 1797969746542,
       "tag": "0008_stolen_vehicles",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797972218096,
+      "tag": "0009_referral_sharing",
+      "breakpoints": true
     }
   ]
 }

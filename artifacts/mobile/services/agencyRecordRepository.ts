@@ -6,7 +6,7 @@ import { getMobileApiConfig } from "@/services/apiConfig";
  * /agency-records API. The device stays the working copy (offline first);
  * these calls mirror it to the server and bring colleagues' changes back.
  */
-export type AgencyRecordKind = "incident" | "crime_report" | "inspection";
+export type AgencyRecordKind = "incident" | "crime_report" | "inspection" | "referral";
 
 export interface RemoteRecord<T> {
   id: string;

@@ -1,7 +1,9 @@
 import express, { Router, type IRouter, type Request, type Response } from "express";
 import { z } from "zod";
 import { AGENCY_RECORD_KINDS, agencyRecordStore, type AgencyRecordKey } from "../lib/agencyRecordStore";
+import { agencyStore } from "../lib/agencyStore";
 import { recordAuditEvent } from "../lib/auditStore";
+import { notificationStore } from "../lib/notificationStore";
 import { evidenceStorage } from "../lib/evidenceStorage";
 import { isAdminRole, signPayload, verifyPayloadSignature, type AuthClaims } from "../lib/auth";
 import { logger } from "../lib/logger";
@@ -55,19 +57,65 @@ router.get("/agency-records/:kind", async (req, res) => {
   }
 });
 
+/**
+ * A referral is owned by the agency that sends it and shared with the one that
+ * receives it. Works out where a save belongs: an existing referral keeps its
+ * two agencies whoever saves it; a new one must be sent from the caller's own
+ * agency to another agency that is switched on. Returns null when refused.
+ */
+async function referralTarget(
+  key: AgencyRecordKey,
+  payload: Record<string, unknown>,
+): Promise<{ key: AgencyRecordKey; sharedWith?: string } | null> {
+  const from = String(payload["fromAgency"] ?? "").toLowerCase();
+  const to = String(payload["toAgency"] ?? "").toLowerCase();
+  const existing = await agencyRecordStore.locate("referral", key.id, key.agency);
+  if (existing) {
+    return from === existing.agency && to === existing.sharedWith ? { key: { ...key, agency: existing.agency } } : null;
+  }
+  const receiver = to && to !== from && to !== "admin" ? await agencyStore.findById(to) : undefined;
+  return from === key.agency && receiver?.isActive ? { key, sharedWith: to } : null;
+}
+
 router.put("/agency-records/:kind/:id", async (req, res) => {
   const auth = requireCapability(req, res, "record:write");
   if (!auth) return;
-  const key = ownKey(req, res, auth);
-  if (!key) return;
+  const own = ownKey(req, res, auth);
+  if (!own) return;
   const body = SaveSchema.safeParse(req.body ?? {});
-  if (!body.success || body.data.payload["id"] !== key.id) {
+  if (!body.success || body.data.payload["id"] !== own.id) {
     res.status(400).json({ error: "Body must be { payload } and payload.id must match the record id." });
     return;
   }
   try {
+    const target = own.kind === "referral" ? await referralTarget(own, body.data.payload) : { key: own };
+    if (!target) {
+      res.status(400).json({ error: "A referral goes from your own agency to another active agency, and neither can change." });
+      return;
+    }
+    const { key, sharedWith } = target;
     const before = uploadedFileNames(key, (await agencyRecordStore.get(key))?.payload);
-    const record = await agencyRecordStore.save(key, body.data.payload, auth.sub);
+    const record = await agencyRecordStore.save(key, body.data.payload, auth.sub, sharedWith);
+    if (sharedWith) {
+      // A new referral: tell the receiving agency and record who sent it.
+      await notificationStore.create({
+        type: "agency_referral_received",
+        audience: "agency",
+        agency: sharedWith,
+        title: "New referral",
+        message: `${key.agency.toUpperCase()} referred a record to your agency.`,
+        priority: "normal",
+        sourceAgency: key.agency,
+      });
+      recordAuditEvent({
+        type: "referral",
+        title: "Referral created",
+        detail: `${key.id} referred from ${key.agency} to ${sharedWith}`,
+        actorUserId: auth.sub,
+        actorAgency: auth.agency,
+        targetId: key.id,
+      });
+    }
     // Erase photos the record no longer refers to (removed or replaced).
     const kept = new Set(uploadedFileNames(key, record.payload));
     for (const name of before) {

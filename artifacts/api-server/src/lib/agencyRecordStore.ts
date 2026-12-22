@@ -1,9 +1,12 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, or } from "drizzle-orm";
 import { agencyRecords, getDb, isDbConfigured, type Database } from "@workspace/db";
 import { logger } from "./logger";
 
-/** The kinds of officer-filed record the app shares across an agency's devices. */
-export const AGENCY_RECORD_KINDS = ["incident", "crime_report", "inspection"] as const;
+/**
+ * The kinds of officer-filed record the app shares across an agency's devices.
+ * A referral is also shared with the agency it is sent to.
+ */
+export const AGENCY_RECORD_KINDS = ["incident", "crime_report", "inspection", "referral"] as const;
 export type AgencyRecordKind = (typeof AGENCY_RECORD_KINDS)[number];
 
 export interface AgencyRecord {
@@ -23,16 +26,28 @@ export interface AgencyRecordKey {
 }
 
 export interface AgencyRecordStore {
-  /** Every record of this kind for the agency, including deleted markers. */
+  /** Every record of this kind the agency owns or has been sent, including deleted markers. */
   list(agency: string, kind: AgencyRecordKind): Promise<AgencyRecord[]>;
   get(key: AgencyRecordKey): Promise<AgencyRecord | null>;
-  /** Create or replace. A deleted record is not brought back; the marker is returned. */
-  save(key: AgencyRecordKey, payload: Record<string, unknown>, userId: string): Promise<AgencyRecord>;
+  /** Who owns the record with this id that `agency` owns or has been sent, and who it is shared with. */
+  locate(kind: AgencyRecordKind, id: string, agency: string): Promise<{ agency: string; sharedWith: string | null } | null>;
+  /**
+   * Create or replace. A deleted record is not brought back; the marker is
+   * returned. `sharedWith` is set when the record is first saved and never changes.
+   */
+  save(key: AgencyRecordKey, payload: Record<string, unknown>, userId: string, sharedWith?: string): Promise<AgencyRecord>;
   /** Mark deleted and erase the payload (also for a record the server never saw). */
   remove(key: AgencyRecordKey, userId: string): Promise<AgencyRecord>;
 }
 
-type Row = { id: string; payload: Record<string, unknown>; createdBy: string; updatedAt: Date; deletedAt: Date | null };
+type Row = {
+  id: string;
+  payload: Record<string, unknown>;
+  sharedWith: string | null;
+  createdBy: string;
+  updatedAt: Date;
+  deletedAt: Date | null;
+};
 
 function toRecord(row: Row): AgencyRecord {
   return {
@@ -52,7 +67,16 @@ class InMemoryAgencyRecordStore implements AgencyRecordStore {
   }
 
   async list(agency: string, kind: AgencyRecordKind) {
-    return [...this.rows.values()].filter((r) => r.agency === agency && r.kind === kind).map(toRecord);
+    return [...this.rows.values()]
+      .filter((r) => r.kind === kind && (r.agency === agency || r.sharedWith === agency))
+      .map(toRecord);
+  }
+
+  async locate(kind: AgencyRecordKind, id: string, agency: string) {
+    const row = [...this.rows.values()].find(
+      (r) => r.kind === kind && r.id === id && (r.agency === agency || r.sharedWith === agency),
+    );
+    return row ? { agency: row.agency, sharedWith: row.sharedWith } : null;
   }
 
   async get(key: AgencyRecordKey) {
@@ -60,19 +84,33 @@ class InMemoryAgencyRecordStore implements AgencyRecordStore {
     return row ? toRecord(row) : null;
   }
 
-  async save(key: AgencyRecordKey, payload: Record<string, unknown>, userId: string) {
+  async save(key: AgencyRecordKey, payload: Record<string, unknown>, userId: string, sharedWith?: string) {
     const mapKey = InMemoryAgencyRecordStore.mapKey(key);
     const existing = this.rows.get(mapKey);
     if (existing?.deletedAt) return toRecord(existing);
-    const row = { ...key, payload, createdBy: existing?.createdBy ?? userId, updatedAt: new Date(), deletedAt: null };
+    const row = {
+      ...key,
+      payload,
+      sharedWith: existing ? existing.sharedWith : sharedWith ?? null,
+      createdBy: existing?.createdBy ?? userId,
+      updatedAt: new Date(),
+      deletedAt: null,
+    };
     this.rows.set(mapKey, row);
     return toRecord(row);
   }
 
   async remove(key: AgencyRecordKey, userId: string) {
     const mapKey = InMemoryAgencyRecordStore.mapKey(key);
-    const createdBy = this.rows.get(mapKey)?.createdBy ?? userId;
-    const row = { ...key, payload: {}, createdBy, updatedAt: new Date(), deletedAt: new Date() };
+    const existing = this.rows.get(mapKey);
+    const row = {
+      ...key,
+      payload: {},
+      sharedWith: existing?.sharedWith ?? null,
+      createdBy: existing?.createdBy ?? userId,
+      updatedAt: new Date(),
+      deletedAt: new Date(),
+    };
     this.rows.set(mapKey, row);
     return toRecord(row);
   }
@@ -93,8 +131,21 @@ class DrizzleAgencyRecordStore implements AgencyRecordStore {
     const rows = await this.db
       .select()
       .from(agencyRecords)
-      .where(and(eq(agencyRecords.agency, agency), eq(agencyRecords.kind, kind)));
+      .where(and(eq(agencyRecords.kind, kind), or(eq(agencyRecords.agency, agency), eq(agencyRecords.sharedWith, agency))));
     return rows.map(toRecord);
+  }
+
+  async locate(kind: AgencyRecordKind, id: string, agency: string) {
+    const [row] = await this.db
+      .select({ agency: agencyRecords.agency, sharedWith: agencyRecords.sharedWith })
+      .from(agencyRecords)
+      .where(and(
+        eq(agencyRecords.kind, kind),
+        eq(agencyRecords.id, id),
+        or(eq(agencyRecords.agency, agency), eq(agencyRecords.sharedWith, agency)),
+      ))
+      .limit(1);
+    return row ?? null;
   }
 
   async get(key: AgencyRecordKey) {
@@ -102,11 +153,19 @@ class DrizzleAgencyRecordStore implements AgencyRecordStore {
     return row ? toRecord(row) : null;
   }
 
-  async save(key: AgencyRecordKey, payload: Record<string, unknown>, userId: string) {
+  async save(key: AgencyRecordKey, payload: Record<string, unknown>, userId: string, sharedWith?: string) {
     const now = new Date();
+    // An existing record is updated in place: the receiver of a referral may
+    // update it, but row-level security lets only the owner insert.
+    const [updated] = await this.db
+      .update(agencyRecords)
+      .set({ payload, updatedBy: userId, updatedAt: now })
+      .where(and(DrizzleAgencyRecordStore.where(key), isNull(agencyRecords.deletedAt)))
+      .returning();
+    if (updated) return toRecord(updated);
     const [saved] = await this.db
       .insert(agencyRecords)
-      .values({ ...key, payload, createdBy: userId, updatedBy: userId, updatedAt: now })
+      .values({ ...key, payload, sharedWith: sharedWith ?? null, createdBy: userId, updatedBy: userId, updatedAt: now })
       .onConflictDoUpdate({
         target: [agencyRecords.agency, agencyRecords.kind, agencyRecords.id],
         set: { payload, updatedBy: userId, updatedAt: now },

@@ -1,6 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import type { AgencyType } from "@/context/AuthContext";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useAuth, type AgencyType } from "@/context/AuthContext";
+import { useAgencyRecordSync } from "@/hooks/useAgencyRecordSync";
+import { demoAccountsEnabled } from "@/services/apiConfig";
 import { normalizePlate } from "@/lib/plate";
 import {
   createReferralOnApi,
@@ -16,10 +18,10 @@ import {
  * agency, sending a lightweight snapshot plus a thread of notes. This mirrors
  * real inter-agency protocol and keeps each agency's data store private.
  *
- * Backend-shaped: this is a single shared collection keyed by from/to agency.
- * When migrated to a server it becomes a `referrals` table with row-level
- * visibility (a user sees rows where to_agency = their agency, or from_agency
- * = their agency for the outbox).
+ * Referrals are stored on the server and synced to the devices of the two
+ * agencies involved: the sender and the receiver both see the referral, its
+ * status and its notes; no other agency does. The device keeps a working copy
+ * so referrals can be read and written offline.
  */
 
 const STORAGE_KEY = "@shared_referrals_v1";
@@ -323,21 +325,33 @@ export function useReferrals() {
 
 export function ReferralProvider({ children }: { children: React.ReactNode }) {
   const [referrals, setReferrals] = useState<Referral[]>([]);
+  const referralsRef = useRef(referrals);
+  referralsRef.current = referrals;
+  const { user } = useAuth();
+  const { saved } = useAgencyRecordSync<Referral>("referral", user?.agency ?? "", referrals, (merge) =>
+    setReferrals((current) => {
+      const next = merge(current);
+      void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      return next;
+    }),
+  );
 
   useEffect(() => {
+    // Sample referrals are demo data: never shown in a release build.
+    const seeds = demoAccountsEnabled() ? SEED_REFERRALS : [];
+    const seedIds = new Set(SEED_REFERRALS.map((s) => s.id));
     AsyncStorage.getItem(STORAGE_KEY).then((val) => {
-      if (val) {
-        try {
-          const stored: Referral[] = JSON.parse(val);
-          const ids = new Set(stored.map((r) => r.id));
-          setReferrals([...stored, ...SEED_REFERRALS.filter((s) => !ids.has(s.id))]);
-        } catch {
-          setReferrals(SEED_REFERRALS);
-        }
-      } else {
-        setReferrals(SEED_REFERRALS);
-        void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(SEED_REFERRALS));
+      let stored: Referral[] = [];
+      try {
+        stored = val ? (JSON.parse(val) as Referral[]).filter((r) => !seedIds.has(r.id) || seeds.length > 0) : [];
+      } catch {
+        stored = [];
       }
+      const ids = new Set(stored.map((r) => r.id));
+      setReferrals((current) => {
+        const known = new Set(current.map((r) => r.id));
+        return [...current, ...[...stored, ...seeds.filter((s) => !ids.has(s.id))].filter((r) => !known.has(r.id))];
+      });
     });
   }, []);
 
@@ -350,7 +364,7 @@ export function ReferralProvider({ children }: { children: React.ReactNode }) {
     async (input: AddReferralInput): Promise<Referral> => {
       const createdAt = new Date().toISOString();
       const referral: Referral = {
-        id: `ref-${Date.now()}`,
+        id: `ref-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         fromAgency: input.fromAgency,
         toAgency: input.toAgency,
         recordType: input.recordType,
@@ -388,52 +402,49 @@ export function ReferralProvider({ children }: { children: React.ReactNode }) {
         void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
         return next;
       });
+      saved(referral);
       return referral;
     },
-    []
+    [saved]
+  );
+
+  /** Change one referral on this device and send the change to the server. */
+  const change = useCallback(
+    (id: string, update: (referral: Referral) => Referral) => {
+      const target = referralsRef.current.find((r) => r.id === id);
+      if (!target) return;
+      const updated = update(target);
+      setReferrals((prev) => {
+        const next = prev.map((r) => (r.id === id ? updated : r));
+        void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        return next;
+      });
+      saved(updated);
+    },
+    [saved]
   );
 
   const updateReferralStatus = useCallback(
     async (id: string, status: ReferralStatus) => {
-      setReferrals((prev) => {
-        const target = prev.find((r) => r.id === id);
-        if (target?.serverReferralId) {
-          void updateReferralStatusOnApi(target.serverReferralId, status);
-        }
-        const next = prev.map((r) => (r.id === id ? { ...r, status } : r));
-        void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-        return next;
-      });
+      const serverReferralId = referralsRef.current.find((r) => r.id === id)?.serverReferralId;
+      if (serverReferralId) void updateReferralStatusOnApi(serverReferralId, status);
+      change(id, (r) => ({ ...r, status }));
     },
-    []
+    [change]
   );
 
   const addReferralNote = useCallback(
     async (id: string, text: string, authorName: string, agency: AgencyType) => {
       if (!text.trim()) return;
-      setReferrals((prev) => {
-        const next = prev.map((r) =>
-          r.id === id
-            ? {
-                ...r,
-                notes: [
-                  ...r.notes,
-                  {
-                    id: `rn-${Date.now()}`,
-                    text: text.trim(),
-                    authorName,
-                    agency,
-                    createdAt: new Date().toISOString(),
-                  },
-                ],
-              }
-            : r
-        );
-        void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-        return next;
-      });
+      change(id, (r) => ({
+        ...r,
+        notes: [
+          ...r.notes,
+          { id: `rn-${Date.now()}`, text: text.trim(), authorName, agency, createdAt: new Date().toISOString() },
+        ],
+      }));
     },
-    []
+    [change]
   );
 
   const getReferral = useCallback((id: string) => referrals.find((r) => r.id === id), [referrals]);

@@ -630,6 +630,8 @@ export const agencyRecords = pgTable(
     kind: text("kind").notNull(),
     id: text("id").notNull(),
     payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+    /** A second agency that can read and update the record (the receiver of a referral). */
+    sharedWith: text("shared_with"),
     createdBy: text("created_by").notNull(),
     updatedBy: text("updated_by").notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
