@@ -15,7 +15,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import { useIncidents } from "@/context/IncidentContext";
 
-const { width } = Dimensions.get("window");
+// Matches the phone-width column the app keeps in a desktop browser (app/_layout.tsx).
+const width = Math.min(Dimensions.get("window").width, 520);
 const BAR_MAX_WIDTH = width - 80;
 
 function HorizontalBar({ value, max, color, label }: { value: number; max: number; color: string; label: string }) {

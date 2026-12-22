@@ -15,7 +15,8 @@ import { useCrimeReports } from "@/context/CrimeReportContext";
 import { useColors } from "@/hooks/useColors";
 
 const PRIMARY = "#1A3A6C";
-const { width } = Dimensions.get("window");
+// Matches the phone-width column the app keeps in a desktop browser (app/_layout.tsx).
+const width = Math.min(Dimensions.get("window").width, 520);
 const BAR_MAX_WIDTH = width - 120;
 const TREND_HEIGHT = 80;
 

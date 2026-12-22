@@ -33,6 +33,10 @@ SplashScreen.preventAutoHideAsync();
 
 const queryClient = new QueryClient();
 
+// The app is designed for a phone. In a desktop browser it stays a centred,
+// phone-width column instead of stretching across the whole window.
+const WEB_COLUMN = { flex: 1, width: "100%", maxWidth: 520, alignSelf: "center" } as const;
+
 function RootLayoutNav() {
   const router = useRouter();
 
@@ -104,6 +108,16 @@ export default function RootLayout() {
     Inter_700Bold,
   });
 
+  // The space beside the column in a desktop browser.
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    document.body.style.backgroundColor = "#0b1220";
+    // Pop-ups are drawn outside the column, so they get the same width limit.
+    const style = document.createElement("style");
+    style.textContent = '[aria-modal="true"]{max-width:520px;margin-left:auto;margin-right:auto}';
+    document.head.appendChild(style);
+  }, []);
+
   useEffect(() => {
     if (fontsLoaded || fontError) {
       SplashScreen.hideAsync();
@@ -125,7 +139,7 @@ export default function RootLayout() {
                       <InspectionProvider>
                         <PatrolProvider>
                           <ReferralProvider>
-                            <GestureHandlerRootView style={{ flex: 1 }}>
+                            <GestureHandlerRootView style={WEB_COLUMN}>
                               <KeyboardProvider>
                                 <RootLayoutNav />
                               </KeyboardProvider>
