@@ -4058,8 +4058,7 @@ export type StartDutySessionMutationResult = NonNullable<
   Awaited<ReturnType<typeof startDutySession>>
 >;
 export type StartDutySessionMutationBody =
-  | BodyType<StartDutySessionBody>
-  | undefined;
+  BodyType<StartDutySessionBody> | undefined;
 export type StartDutySessionMutationError = ErrorType<void>;
 
 /**
@@ -4147,8 +4146,7 @@ export type EndDutySessionMutationResult = NonNullable<
   Awaited<ReturnType<typeof endDutySession>>
 >;
 export type EndDutySessionMutationBody =
-  | BodyType<EndDutySessionBody>
-  | undefined;
+  BodyType<EndDutySessionBody> | undefined;
 export type EndDutySessionMutationError = ErrorType<unknown>;
 
 /**
