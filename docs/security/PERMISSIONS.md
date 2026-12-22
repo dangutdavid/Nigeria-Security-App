@@ -30,6 +30,9 @@ Additional gates:
 | `report:assign` |  | ✓ | ✓ | ✓ | ✓ |
 | `report:reassign` |  |  |  | ✓ | ✓ |
 | `agency:dashboard` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `record:view_agency` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `record:write` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `record:delete` |  | ✓ | ✓ |  | ✓ |
 | `agency:manage` |  |  |  | ✓ | ✓ |
 | `user:manage` |  |  |  | ✓ | ✓ |
 | `audit:read` |  |  |  | ✓ | ✓ |
@@ -39,6 +42,10 @@ Additional gates:
 Citizens hold no session. They submit and track reports anonymously, and can
 reach only their own report through its reference plus their device's private
 submission key.
+
+One exception sits outside the matrix: the officer who filed a record may delete
+it (the server remembers who first saved each record), matching the app, where
+a reporting officer can remove their own case.
 
 ## Changing a permission
 

@@ -273,6 +273,7 @@ class DrizzleNotificationStore implements NotificationStore {
   }
 
   async markAllRead(filter: NotificationFilterInput): Promise<number> {
+    await grantReferenceLookup(filter);
     const rows = await this.db
       .update(citizenNotifications)
       .set({ readAt: new Date() })

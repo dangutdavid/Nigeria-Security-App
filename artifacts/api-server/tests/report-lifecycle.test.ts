@@ -84,6 +84,15 @@ describe("citizen report lifecycle", () => {
     expect(count.status).toBe(200);
     expect(count.body.count).toBeGreaterThanOrEqual(2);
 
+    // The same reference lets them mark those notifications read, and only those.
+    const wrong = await request(app).patch("/api/notifications/read-all").send({ audience: "citizen", reportReference: "CIR-FRS-2026-NOSUCH" });
+    expect(wrong.body.updated).toBe(0);
+    const marked = await request(app).patch("/api/notifications/read-all").send({ audience: "citizen", reportReference: reference });
+    expect(marked.status).toBe(200);
+    expect(marked.body.updated).toBe(count.body.count);
+    const after = await request(app).post("/api/notifications/unread-count").send({ audience: "citizen", reportReference: reference });
+    expect(after.body.count).toBe(0);
+
     // A reference nobody was given returns nothing.
     const other = await request(app).get("/api/notifications?audience=citizen&reportReference=CIR-FRS-2026-NOSUCH");
     expect(other.body.notifications).toEqual([]);

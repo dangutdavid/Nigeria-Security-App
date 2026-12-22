@@ -2,7 +2,6 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import React, { useEffect, useState } from "react";
 import {
-  Alert,
   Modal,
   Platform,
   ScrollView,
@@ -23,6 +22,7 @@ import {
 } from "@/context/ReferralContext";
 import { useColors } from "@/hooks/useColors";
 import { usePermissions } from "@/lib/permissions";
+import { notify } from "@/utils/confirm";
 
 interface ReferModalProps {
   visible: boolean;
@@ -78,10 +78,10 @@ export function ReferModal({
       const toName = getAgencyById(target)?.fullName ?? "the agency";
       onReferred?.(created);
       onClose();
-      Alert.alert("Referral sent", `This record has been referred to ${toName}.`);
+      notify("Referral sent", `This record has been referred to ${toName}.`);
     } catch {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert("Could not send", "Something went wrong creating the referral.");
+      notify("Could not send", "Something went wrong creating the referral.");
     } finally {
       setSubmitting(false);
     }

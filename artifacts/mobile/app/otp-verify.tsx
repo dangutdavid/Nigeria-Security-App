@@ -3,7 +3,6 @@ import * as Haptics from "expo-haptics";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   StyleSheet,
@@ -15,6 +14,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
+import { notify } from "@/utils/confirm";
 
 export default function OtpVerifyScreen() {
   const colors = useColors();
@@ -95,12 +95,12 @@ export default function OtpVerifyScreen() {
       setResendCooldown(60);
       setDigits(["", "", "", "", "", ""]);
       setError("");
-      Alert.alert(
+      notify(
         "New Code Sent",
         `A new 6-digit code has been sent.\n\n(Demo mode — your code is: ${code})`
       );
     } else {
-      Alert.alert("Error", "Could not resend code. Please try again.");
+      notify("Error", "Could not resend code. Please try again.");
     }
   }
 

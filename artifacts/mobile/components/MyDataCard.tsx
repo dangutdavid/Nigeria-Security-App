@@ -1,8 +1,8 @@
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Share, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { confirmAction } from "@/utils/confirm";
+import { ActivityIndicator, Share, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { confirmAction, notify } from "@/utils/confirm";
 import { useColors } from "@/hooks/useColors";
 import { shouldUseApi } from "@/services/apiConfig";
 import { findReportKey, type MyReportKey } from "@/services/myReportKeys";
@@ -34,7 +34,7 @@ export function MyDataCard({ reference }: { reference: string }) {
     setBusy("export");
     const res = await exportMyReport(key.reference, key.clientId);
     setBusy(null);
-    if (!res.ok) return Alert.alert("Download failed", res.error);
+    if (!res.ok) return notify("Download failed", res.error);
     await Share.share({ title: `Report ${key.reference} — my data`, message: JSON.stringify(res.data, null, 2) });
   }
 
@@ -49,8 +49,8 @@ export function MyDataCard({ reference }: { reference: string }) {
         setBusy("erase");
         const res = await requestMyReportErasure(key.reference, key.clientId);
         setBusy(null);
-        if (res.ok) Alert.alert("Request received", `Request ID: ${res.data.requestId}. Keep it for your records.`);
-        else Alert.alert("Request failed", res.error);
+        if (res.ok) notify("Request received", `Request ID: ${res.data.requestId}. Keep it for your records.`);
+        else notify("Request failed", res.error);
       },
     });
   }

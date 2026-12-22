@@ -3,7 +3,6 @@ import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   StyleSheet,
@@ -15,6 +14,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
+import { notify } from "@/utils/confirm";
 
 export default function ChangePinScreen() {
   const colors = useColors();
@@ -36,19 +36,19 @@ export default function ChangePinScreen() {
 
   async function handleChange() {
     if (!currentPin || !newPin || !confirmPin) {
-      Alert.alert("Required", "Please fill in all fields.");
+      notify("Required", "Please fill in all fields.");
       return;
     }
     if (newPin.length < 4) {
-      Alert.alert("Too Short", "New PIN must be at least 4 digits.");
+      notify("Too Short", "New PIN must be at least 4 digits.");
       return;
     }
     if (newPin !== confirmPin) {
-      Alert.alert("Mismatch", "New PIN and confirmation do not match.");
+      notify("Mismatch", "New PIN and confirmation do not match.");
       return;
     }
     if (newPin === currentPin) {
-      Alert.alert("Same PIN", "Your new PIN must be different from the current PIN.");
+      notify("Same PIN", "Your new PIN must be different from the current PIN.");
       return;
     }
 
@@ -63,16 +63,14 @@ export default function ChangePinScreen() {
     if (!pinAccepted) {
       setSaving(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert("Incorrect PIN", "Your current PIN is incorrect.");
+      notify("Incorrect PIN", "Your current PIN is incorrect.");
       return;
     }
 
     await resetPin(user?.id ?? "", newPin);
     setSaving(false);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    Alert.alert("Success", "Your PIN has been changed successfully.", [
-      { text: "OK", onPress: () => router.back() },
-    ]);
+    notify("Success", "Your PIN has been changed successfully.", () => router.back());
   }
 
   return (

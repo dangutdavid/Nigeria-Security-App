@@ -3,7 +3,6 @@ import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -20,6 +19,7 @@ import { useColors } from "@/hooks/useColors";
 import { usePatrol } from "@/context/PatrolContext";
 import { useIncidents } from "@/context/IncidentContext";
 import { PlateFlagBanner } from "@/components/PlateFlagBanner";
+import { notify } from "@/utils/confirm";
 
 const RECENT_KEY = "@frsc_recent_plates";
 
@@ -117,7 +117,7 @@ export default function VehicleLookupScreen() {
     });
     setLogged(true);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    Alert.alert("Logged", "Vehicle check added to your patrol log.");
+    notify("Logged", "Vehicle check added to your patrol log.");
   }
 
   const vehicle = result !== "not_found" ? result : null;

@@ -3,7 +3,6 @@ import * as Haptics from "expo-haptics";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -16,7 +15,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAgency } from "@/context/AgencyContext";
 import { useAuth, UserRole, UserStatus } from "@/context/AuthContext";
-import { confirmAction } from "@/utils/confirm";
+import { confirmAction, notify } from "@/utils/confirm";
 import { useColors } from "@/hooks/useColors";
 import { assignableRoles } from "@/lib/permissions";
 import * as userRepo from "@/services/userRepository";
@@ -150,7 +149,7 @@ export default function UserFormScreen() {
   async function handleSave() {
     const err = validate();
     if (err) {
-      Alert.alert("Validation Error", err);
+      notify("Validation Error", err);
       return;
     }
     setSaving(true);
@@ -192,7 +191,7 @@ export default function UserFormScreen() {
         router.back();
       }
     } catch {
-      Alert.alert("Error", "Could not save user. Please try again.");
+      notify("Error", "Could not save user. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -201,7 +200,7 @@ export default function UserFormScreen() {
   function handleDelete() {
     if (!editTarget) return;
     if (editTarget.id === currentUser?.id) {
-      Alert.alert("Not Allowed", "You cannot delete your own account.");
+      notify("Not Allowed", "You cannot delete your own account.");
       return;
     }
     confirmAction({
@@ -220,14 +219,14 @@ export default function UserFormScreen() {
   async function handleResetPin() {
     if (!editTarget) return;
     if (!newPin || newPin.length < 4) {
-      Alert.alert("Error", "New PIN must be at least 4 digits.");
+      notify("Error", "New PIN must be at least 4 digits.");
       return;
     }
     await userRepo.resetPin(editTarget.id, newPin, adapter);
     setNewPin("");
     setShowResetPin(false);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    Alert.alert("Success", "PIN has been reset.");
+    notify("Success", "PIN has been reset.");
   }
 
   const canDelete =

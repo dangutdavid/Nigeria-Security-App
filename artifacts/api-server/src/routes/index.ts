@@ -13,6 +13,7 @@ import agenciesRouter from "./agencies";
 import evidenceRouter from "./evidence";
 import auditRouter from "./audit";
 import opsRouter from "./ops";
+import agencyRecordsRouter from "./agency-records";
 import mvpRouter from "./mvp";
 
 const router: IRouter = Router();
@@ -46,6 +47,8 @@ router.use(auditRouter);
 // Operational-model routes (units, case types, duty sessions, DB referrals) —
 // mounted before the MVP router so DB-backed /referrals wins when configured.
 router.use(opsRouter);
+// Officer-filed records shared across an agency's devices.
+router.use(agencyRecordsRouter);
 
 // SECURITY: the legacy MVP router derives the actor from client-supplied
 // `x-agency` / `x-user-role` / `x-user-id` headers and bypasses token auth

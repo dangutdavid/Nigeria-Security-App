@@ -3,7 +3,6 @@ import * as Haptics from "expo-haptics";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useState } from "react";
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   StyleSheet,
@@ -15,6 +14,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
+import { notify } from "@/utils/confirm";
 
 export default function ResetPinScreen() {
   const colors = useColors();
@@ -36,15 +36,15 @@ export default function ResetPinScreen() {
 
   async function handleReset() {
     if (!newPin) {
-      Alert.alert("Required", "Please enter a new PIN.");
+      notify("Required", "Please enter a new PIN.");
       return;
     }
     if (newPin.length < 4) {
-      Alert.alert("Too Short", "PIN must be at least 4 digits.");
+      notify("Too Short", "PIN must be at least 4 digits.");
       return;
     }
     if (newPin !== confirmPin) {
-      Alert.alert("Mismatch", "PINs do not match.");
+      notify("Mismatch", "PINs do not match.");
       return;
     }
     setSaving(true);
@@ -53,16 +53,17 @@ export default function ResetPinScreen() {
 
     if (ok) {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      Alert.alert(
+      notify(
         "PIN Reset Successful",
         "Your PIN has been updated. You can now sign in with your new PIN.",
-        [{ text: "Sign In", onPress: () => router.replace("/") }]
+        () => router.replace("/"),
+        "Sign In"
       );
     } else {
-      Alert.alert(
+      notify(
         "Session Expired",
         "Your OTP session has expired. Please start over.",
-        [{ text: "OK", onPress: () => router.replace("/forgot-pin") }]
+        () => router.replace("/forgot-pin")
       );
     }
   }

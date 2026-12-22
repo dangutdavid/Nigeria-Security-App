@@ -4,7 +4,6 @@ import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import React, { useMemo, useState } from "react";
 import {
-  Alert,
   Linking,
   ScrollView,
   Share,
@@ -16,6 +15,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useColors } from "@/hooks/useColors";
+import { notify } from "@/utils/confirm";
 
 type ContactType = "hotline" | "ambulance" | "road" | "disaster";
 
@@ -125,7 +125,7 @@ export default function EmergencyScreen() {
       await Linking.openURL(url);
       return;
     }
-    Alert.alert("Calling is unavailable", `Dial ${number} from your phone.`);
+    notify("Calling is unavailable", `Dial ${number} from your phone.`);
   }
 
   async function copyNumber(contact: EmergencyContact) {

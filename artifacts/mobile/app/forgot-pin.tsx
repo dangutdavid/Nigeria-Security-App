@@ -3,7 +3,6 @@ import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -16,6 +15,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
+import { confirmAction } from "@/utils/confirm";
 
 export default function ForgotPinScreen() {
   const colors = useColors();
@@ -59,22 +59,20 @@ export default function ForgotPinScreen() {
 
     // In a real system the OTP would be sent via email.
     // Since this is offline-first, we display it in an alert to simulate delivery.
-    Alert.alert(
-      "OTP Sent",
-      `A 6-digit code has been sent to ${email.trim()}.\n\n` +
+    confirmAction({
+      title: "OTP Sent",
+      message:
+        `A 6-digit code has been sent to ${email.trim()}.\n\n` +
         `(Demo mode — your code is: ${code})`,
-      [
-        {
-          text: "Enter Code",
-          onPress: () =>
-            router.push({
-              pathname: "/otp-verify",
-              params: { badge: badge.trim().toUpperCase(), email: email.trim() },
-            }),
-        },
-        { text: "Back to Sign In", style: "cancel", onPress: () => router.replace("/") },
-      ]
-    );
+      confirmText: "Enter Code",
+      cancelText: "Back to Sign In",
+      onConfirm: () =>
+        router.push({
+          pathname: "/otp-verify",
+          params: { badge: badge.trim().toUpperCase(), email: email.trim() },
+        }),
+      onCancel: () => router.replace("/"),
+    });
   }
 
   return (

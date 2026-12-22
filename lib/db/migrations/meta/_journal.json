@@ -43,6 +43,20 @@
       "when": 1791360946611,
       "tag": "0005_auth_mfa",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797961806010,
+      "tag": "0006_citizen_mark_read",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797962265262,
+      "tag": "0007_agency_records",
+      "breakpoints": true
     }
   ]
 }

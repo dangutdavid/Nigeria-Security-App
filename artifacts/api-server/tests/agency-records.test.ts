@@ -1,0 +1,93 @@
+import { describe, expect, it } from "vitest";
+import request from "supertest";
+import { app, loginAs } from "./helpers";
+
+const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
+const uid = () => `INC-T${Math.random().toString(36).slice(2, 10)}`;
+
+async function listIds(token: string, kind = "incident", query = "") {
+  const res = await request(app).get(`/api/agency-records/${kind}${query}`).set(bearer(token));
+  expect(res.status).toBe(200);
+  return res.body.records as Array<{ id: string; deleted: boolean; payload: Record<string, unknown> }>;
+}
+
+describe("agency records (officer-filed records shared across devices)", () => {
+  it("shares a record within the agency and hides it from other agencies", async () => {
+    const officer = await loginAs("FO-001");
+    const supervisor = await loginAs("SV-042");
+    const police = await loginAs("NPF-001");
+    const admin = await loginAs("ADMIN-001");
+    const id = uid();
+
+    const saved = await request(app)
+      .put(`/api/agency-records/incident/${id}`)
+      .set(bearer(officer))
+      .send({ payload: { id, title: "Crash at Kubwa", status: "submitted" } });
+    expect(saved.status).toBe(200);
+    expect(saved.body.record).toMatchObject({ id, deleted: false });
+
+    // A colleague on another device sees it, and can update it.
+    expect((await listIds(supervisor)).find((r) => r.id === id)?.payload["title"]).toBe("Crash at Kubwa");
+    await request(app)
+      .put(`/api/agency-records/incident/${id}`)
+      .set(bearer(supervisor))
+      .send({ payload: { id, title: "Crash at Kubwa", status: "assigned" } })
+      .expect(200);
+    expect((await listIds(officer)).find((r) => r.id === id)?.payload["status"]).toBe("assigned");
+
+    // Another agency neither sees it nor can reach it by asking for FRSC.
+    expect((await listIds(police)).some((r) => r.id === id)).toBe(false);
+    const cross = await request(app).get("/api/agency-records/incident?agency=frsc").set(bearer(police));
+    expect(cross.status).toBe(403);
+
+    // The same id saved by police is a separate, police-owned record.
+    await request(app)
+      .put(`/api/agency-records/incident/${id}`)
+      .set(bearer(police))
+      .send({ payload: { id, title: "Police copy" } })
+      .expect(200);
+    expect((await listIds(officer)).find((r) => r.id === id)?.payload["title"]).toBe("Crash at Kubwa");
+
+    // Kinds are separate lists; admins can read an agency's records.
+    expect((await listIds(officer, "crime_report")).some((r) => r.id === id)).toBe(false);
+    expect((await listIds(admin, "incident", "?agency=frsc")).some((r) => r.id === id)).toBe(true);
+  });
+
+  it("rejects anonymous callers and malformed requests", async () => {
+    const officer = await loginAs("FO-001");
+    expect((await request(app).get("/api/agency-records/incident")).status).toBe(401);
+    expect((await request(app).put("/api/agency-records/incident/X").send({ payload: { id: "X" } })).status).toBe(401);
+    expect((await request(app).get("/api/agency-records/unknown").set(bearer(officer))).status).toBe(400);
+    const mismatch = await request(app)
+      .put("/api/agency-records/incident/A-1")
+      .set(bearer(officer))
+      .send({ payload: { id: "B-2" } });
+    expect(mismatch.status).toBe(400);
+  });
+
+  it("lets supervisors and the filing officer delete, and makes deletion final", async () => {
+    const officer = await loginAs("FO-001");
+    const supervisor = await loginAs("SV-042");
+    const put = (token: string, id: string, payload: Record<string, unknown>) =>
+      request(app).put(`/api/agency-records/incident/${id}`).set(bearer(token)).send({ payload: { id, ...payload } });
+
+    // Filed by someone else: an officer cannot delete it, a supervisor can.
+    const theirs = uid();
+    await put(supervisor, theirs, { title: "filed by the supervisor" }).expect(200);
+    expect((await request(app).delete(`/api/agency-records/incident/${theirs}`).set(bearer(officer))).status).toBe(403);
+    const removed = await request(app).delete(`/api/agency-records/incident/${theirs}`).set(bearer(supervisor));
+    expect(removed.status).toBe(200);
+    expect(removed.body.record).toMatchObject({ id: theirs, deleted: true, payload: {} });
+
+    // A late save from a device that had not heard about the deletion does not bring it back.
+    const late = await put(officer, theirs, { title: "stale edit" });
+    expect(late.status).toBe(200);
+    expect(late.body.record.deleted).toBe(true);
+    expect((await listIds(officer)).find((r) => r.id === theirs)).toMatchObject({ deleted: true, payload: {} });
+
+    // The officer who filed a record may delete their own.
+    const mine = uid();
+    await put(officer, mine, { title: "filed by the officer" }).expect(200);
+    expect((await request(app).delete(`/api/agency-records/incident/${mine}`).set(bearer(officer))).status).toBe(200);
+  });
+});

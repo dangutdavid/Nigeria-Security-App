@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Network from "expo-network";
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import { useAgencyRecordSync } from "@/hooks/useAgencyRecordSync";
 import { submitCitizenReport } from "@/services/reportRepository";
 import type { CitizenEmergencyLevel, CitizenIncidentType } from "@/services/citizenIncidentApi";
 
@@ -544,6 +545,18 @@ export function IncidentProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
+  const { saved, removed } = useAgencyRecordSync<Incident>("incident", "frsc", incidents, (merge) =>
+    setIncidents((current) => {
+      // pendingSync is this device's own upload queue flag; keep ours, not a colleague's.
+      const queued = new Set(current.filter((i) => i.pendingSync).map((i) => i.id));
+      const next = merge(current).map((i) =>
+        i.pendingSync === queued.has(i.id) ? i : { ...i, pendingSync: queued.has(i.id) },
+      );
+      void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      return next;
+    }),
+  );
+
   async function persist(next: Incident[]) {
     setIncidents(next);
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -552,21 +565,22 @@ export function IncidentProvider({ children }: { children: React.ReactNode }) {
   }
 
   async function addIncident(incident: Incident) {
-    const next = [
-      { ...incident, pendingSync: isOffline || incident.pendingSync, probableCauses: incident.probableCauses ?? [] },
-      ...incidents,
-    ];
-    await persist(next);
+    const added = { ...incident, pendingSync: isOffline || incident.pendingSync, probableCauses: incident.probableCauses ?? [] };
+    await persist([added, ...incidents]);
+    saved(added);
   }
 
   async function updateIncident(id: string, updates: Partial<Incident>) {
     const next = incidents.map((incident) => (incident.id === id ? { ...incident, ...updates } : incident));
     await persist(next);
+    const updated = next.find((incident) => incident.id === id);
+    if (updated) saved(updated);
   }
 
   async function deleteIncident(id: string) {
     const next = incidents.filter((incident) => incident.id !== id);
     await persist(next);
+    removed(id);
   }
 
   function getIncident(id: string) {

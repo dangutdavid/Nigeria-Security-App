@@ -46,3 +46,26 @@ export function confirmAction({
     },
   ]);
 }
+
+/**
+ * Cross-platform one-button notice ("Saved", a validation error, ...).
+ *
+ * `Alert.alert` does nothing on web, so the browser's `window.alert` is used
+ * there. `onDismiss` runs after the user acknowledges the notice.
+ */
+export function notify(
+  title: string,
+  message = "",
+  onDismiss?: () => void,
+  buttonText = "OK",
+): void {
+  if (Platform.OS === "web") {
+    if (typeof window !== "undefined") {
+      window.alert(message ? `${title}\n\n${message}` : title);
+    }
+    onDismiss?.();
+    return;
+  }
+
+  Alert.alert(title, message, [{ text: buttonText, onPress: onDismiss }]);
+}

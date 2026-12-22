@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import pg from "pg";
 import { sql } from "drizzle-orm";
-import { citizenReports, getDb, runAsSystem, withDbContext, auditEvents } from "@workspace/db";
+import { agencyRecords, citizenReports, getDb, runAsSystem, withDbContext, auditEvents } from "@workspace/db";
 
 /**
  * Proves isolation is enforced by POSTGRES, not the API: these tests bypass
@@ -52,6 +52,26 @@ describe.skipIf(!dbMode)("Postgres row-level security", () => {
       () => countReports(sql`${citizenReports.reference} = 'CIR-RLS-POL-0001'`));
     expect(frscSeesPolice).toBe(0);
     expect(policeSeesPolice).toBe(1);
+  });
+
+  it("officer-filed records are confined to their agency, for reads and writes", async () => {
+    const row = { kind: "incident", id: "INC-RLS-1", payload: { id: "INC-RLS-1" }, createdBy: "u", updatedBy: "u" };
+    const frsc = { role: "officer", agency: "frsc", userId: "u-frsc" } as const;
+    const police = { role: "officer", agency: "police", userId: "u-pol" } as const;
+    const count = () => getDb()!.select({ n: sql<number>`count(*)::int` }).from(agencyRecords)
+      .where(sql`${agencyRecords.id} = 'INC-RLS-1'`).then((r) => r[0]!.n);
+
+    await withDbContext(frsc, () => getDb()!.insert(agencyRecords).values({ agency: "frsc", ...row }).onConflictDoNothing());
+    expect(await withDbContext(frsc, count)).toBe(1);
+    expect(await withDbContext(police, count)).toBe(0);
+    expect(await withDbContext({ role: "anonymous" }, count)).toBe(0);
+
+    // Police can neither file a record under FRSC nor alter the FRSC one.
+    const forged = withDbContext(police, () => getDb()!.insert(agencyRecords).values({ agency: "frsc", ...row, id: "INC-RLS-2" }));
+    expect(await rejectionText(forged)).toMatch(/row-level security/);
+    const touched = await withDbContext(police, () => getDb()!.update(agencyRecords).set({ payload: {} })
+      .where(sql`${agencyRecords.id} = 'INC-RLS-1'`).returning({ id: agencyRecords.id }));
+    expect(touched).toEqual([]);
   });
 
   it("an officer cannot move a report out of their agency (reassignment is admin-only)", async () => {

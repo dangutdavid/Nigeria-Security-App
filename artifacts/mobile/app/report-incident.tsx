@@ -7,7 +7,6 @@ import { useRouter } from "expo-router";
 import React, { useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -32,6 +31,7 @@ import {
 } from "@/services/citizenIncidentApi";
 import { submitCitizenReport } from "@/services/reportRepository";
 import { uploadReportPhoto } from "@/services/evidenceRepository";
+import { notify } from "@/utils/confirm";
 
 // Broad, citizen-friendly categories shown first; the detailed type grid is
 // filtered by the chosen category so a stressed reporter never faces all
@@ -198,7 +198,7 @@ export default function CitizenIncidentReportScreen() {
       : await ImagePicker.requestMediaLibraryPermissionsAsync();
 
     if (permission.status !== "granted") {
-      Alert.alert("Permission needed", "Please allow photo access to attach an image.");
+      notify("Permission needed", "Please allow photo access to attach an image.");
       return;
     }
 
@@ -260,7 +260,7 @@ export default function CitizenIncidentReportScreen() {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setReceipt(result);
     } catch {
-      Alert.alert("Submission failed", "Your incident report could not be submitted. Please try again.");
+      notify("Submission failed", "Your incident report could not be submitted. Please try again.");
     } finally {
       setSubmitting(false);
     }

@@ -5,7 +5,6 @@ import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useState } from "react";
 import {
-  Alert,
   Image,
   KeyboardAvoidingView,
   Linking,
@@ -23,7 +22,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useAuth } from "@/context/AuthContext";
-import { confirmAction } from "@/utils/confirm";
+import { confirmAction, notify } from "@/utils/confirm";
 import {
   EvidenceItem,
   Incident,
@@ -411,7 +410,7 @@ function VehiclesTab({
 
   function saveEdit() {
     if (!ePlate.trim() && !eMake.trim() && !eModel.trim()) {
-      Alert.alert("Enter at least one vehicle detail");
+      notify("Enter at least one vehicle detail");
       return;
     }
     setVehicles((prev: Vehicle[]) =>
@@ -427,7 +426,7 @@ function VehiclesTab({
 
   function doAdd() {
     if (!plate.trim() && !make.trim() && !model.trim()) {
-      Alert.alert("Enter at least one vehicle detail");
+      notify("Enter at least one vehicle detail");
       return;
     }
     setVehicles((prev: Vehicle[]) => [
@@ -529,7 +528,7 @@ function PersonsTab({
 
   function saveEdit() {
     if (!eName.trim() && !eAge.trim()) {
-      Alert.alert("Enter at least a name or age");
+      notify("Enter at least a name or age");
       return;
     }
     setVictims((prev: Victim[]) =>
@@ -545,7 +544,7 @@ function PersonsTab({
 
   function doAdd() {
     if (!name.trim() && !age.trim()) {
-      Alert.alert("Enter at least a name or age");
+      notify("Enter at least a name or age");
       return;
     }
     setVictims((prev: Victim[]) => [
@@ -652,7 +651,7 @@ function SingleEvidencePicker({
   async function pickFromLibrary() {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert("Permission needed", "Allow access to your photo library to attach evidence photos.");
+      notify("Permission needed", "Allow access to your photo library to attach evidence photos.");
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -668,7 +667,7 @@ function SingleEvidencePicker({
   async function pickFromCamera() {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert("Permission needed", "Allow camera access to capture evidence photos.");
+      notify("Permission needed", "Allow camera access to capture evidence photos.");
       return;
     }
     const result = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.85 });
@@ -717,7 +716,7 @@ function EvidenceTab({
 
   function saveEdit() {
     if (!eUri.trim()) {
-      Alert.alert("No file or URL selected", "Pick a photo or paste a URL first.");
+      notify("No file or URL selected", "Pick a photo or paste a URL first.");
       return;
     }
     setEvidence((prev: EvidenceItem[]) =>
@@ -734,7 +733,7 @@ function EvidenceTab({
   async function pickFromCamera() {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert("Permission needed", "Allow camera access to capture evidence photos.");
+      notify("Permission needed", "Allow camera access to capture evidence photos.");
       return;
     }
     const result = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.85 });
@@ -746,7 +745,7 @@ function EvidenceTab({
   async function pickFromLibrary() {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert("Permission needed", "Allow access to your photo library to attach evidence photos.");
+      notify("Permission needed", "Allow access to your photo library to attach evidence photos.");
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -769,7 +768,7 @@ function EvidenceTab({
 
   function attachAll() {
     if (staged.length === 0) {
-      Alert.alert("Nothing staged", "Take a photo, choose from your library, or paste a URL first.");
+      notify("Nothing staged", "Take a photo, choose from your library, or paste a URL first.");
       return;
     }
     const prefix = batchLabel.trim();
@@ -1148,7 +1147,7 @@ export default function CaseDetailScreen() {
     await updateIncident(id as string, { ...updates, timeline: [...inc.timeline, entry] });
     setShowEditModal(false);
     await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    Alert.alert("Saved", "Incident record updated.");
+    notify("Saved", "Incident record updated.");
   }
 
   function confirmDelete() {
@@ -1239,7 +1238,7 @@ export default function CaseDetailScreen() {
               onPress={async () => {
                 await Clipboard.setStringAsync(inc.id);
                 await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                Alert.alert("Copied", `Case ID ${inc.id} copied to clipboard.`);
+                notify("Copied", `Case ID ${inc.id} copied to clipboard.`);
               }}
               hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
             >

@@ -3,7 +3,6 @@ import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
-  Alert,
   FlatList,
   KeyboardAvoidingView,
   Modal,
@@ -21,6 +20,7 @@ import { AGENCIES } from "@/context/AgencyContext";
 import { useAuth } from "@/context/AuthContext";
 import { usePatrol, PatrolEncounter } from "@/context/PatrolContext";
 import { useColors } from "@/hooks/useColors";
+import { notify } from "@/utils/confirm";
 
 const ROUTE_OPTIONS = [
   "Abuja–Lokoja Expressway",
@@ -158,7 +158,7 @@ export default function PatrolLogScreen() {
 
   async function handleAddEncounter() {
     if (!encounterDesc.trim()) {
-      Alert.alert("Required", "Please enter a description.");
+      notify("Required", "Please enter a description.");
       return;
     }
     await addEncounter({

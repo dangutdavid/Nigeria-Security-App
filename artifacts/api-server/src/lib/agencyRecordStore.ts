@@ -1,0 +1,146 @@
+import { and, eq, isNull } from "drizzle-orm";
+import { agencyRecords, getDb, isDbConfigured, type Database } from "@workspace/db";
+import { logger } from "./logger";
+
+/** The kinds of officer-filed record the app shares across an agency's devices. */
+export const AGENCY_RECORD_KINDS = ["incident", "crime_report", "inspection"] as const;
+export type AgencyRecordKind = (typeof AGENCY_RECORD_KINDS)[number];
+
+export interface AgencyRecord {
+  id: string;
+  payload: Record<string, unknown>;
+  updatedAt: string;
+  /** Server user id of whoever first saved the record. */
+  createdBy: string;
+  /** True once deleted; the payload is then empty. Deletion is final. */
+  deleted: boolean;
+}
+
+export interface AgencyRecordKey {
+  agency: string;
+  kind: AgencyRecordKind;
+  id: string;
+}
+
+export interface AgencyRecordStore {
+  /** Every record of this kind for the agency, including deleted markers. */
+  list(agency: string, kind: AgencyRecordKind): Promise<AgencyRecord[]>;
+  get(key: AgencyRecordKey): Promise<AgencyRecord | null>;
+  /** Create or replace. A deleted record is not brought back; the marker is returned. */
+  save(key: AgencyRecordKey, payload: Record<string, unknown>, userId: string): Promise<AgencyRecord>;
+  /** Mark deleted and erase the payload (also for a record the server never saw). */
+  remove(key: AgencyRecordKey, userId: string): Promise<AgencyRecord>;
+}
+
+type Row = { id: string; payload: Record<string, unknown>; createdBy: string; updatedAt: Date; deletedAt: Date | null };
+
+function toRecord(row: Row): AgencyRecord {
+  return {
+    id: row.id,
+    payload: row.payload,
+    createdBy: row.createdBy,
+    updatedAt: row.updatedAt.toISOString(),
+    deleted: row.deletedAt !== null,
+  };
+}
+
+class InMemoryAgencyRecordStore implements AgencyRecordStore {
+  private readonly rows = new Map<string, Row & { agency: string; kind: string }>();
+
+  private static mapKey(key: AgencyRecordKey): string {
+    return JSON.stringify([key.agency, key.kind, key.id]);
+  }
+
+  async list(agency: string, kind: AgencyRecordKind) {
+    return [...this.rows.values()].filter((r) => r.agency === agency && r.kind === kind).map(toRecord);
+  }
+
+  async get(key: AgencyRecordKey) {
+    const row = this.rows.get(InMemoryAgencyRecordStore.mapKey(key));
+    return row ? toRecord(row) : null;
+  }
+
+  async save(key: AgencyRecordKey, payload: Record<string, unknown>, userId: string) {
+    const mapKey = InMemoryAgencyRecordStore.mapKey(key);
+    const existing = this.rows.get(mapKey);
+    if (existing?.deletedAt) return toRecord(existing);
+    const row = { ...key, payload, createdBy: existing?.createdBy ?? userId, updatedAt: new Date(), deletedAt: null };
+    this.rows.set(mapKey, row);
+    return toRecord(row);
+  }
+
+  async remove(key: AgencyRecordKey, userId: string) {
+    const mapKey = InMemoryAgencyRecordStore.mapKey(key);
+    const createdBy = this.rows.get(mapKey)?.createdBy ?? userId;
+    const row = { ...key, payload: {}, createdBy, updatedAt: new Date(), deletedAt: new Date() };
+    this.rows.set(mapKey, row);
+    return toRecord(row);
+  }
+}
+
+class DrizzleAgencyRecordStore implements AgencyRecordStore {
+  constructor(private readonly db: Database) {}
+
+  private static where(key: AgencyRecordKey) {
+    return and(
+      eq(agencyRecords.agency, key.agency),
+      eq(agencyRecords.kind, key.kind),
+      eq(agencyRecords.id, key.id),
+    );
+  }
+
+  async list(agency: string, kind: AgencyRecordKind) {
+    const rows = await this.db
+      .select()
+      .from(agencyRecords)
+      .where(and(eq(agencyRecords.agency, agency), eq(agencyRecords.kind, kind)));
+    return rows.map(toRecord);
+  }
+
+  async get(key: AgencyRecordKey) {
+    const [row] = await this.db.select().from(agencyRecords).where(DrizzleAgencyRecordStore.where(key)).limit(1);
+    return row ? toRecord(row) : null;
+  }
+
+  async save(key: AgencyRecordKey, payload: Record<string, unknown>, userId: string) {
+    const now = new Date();
+    const [saved] = await this.db
+      .insert(agencyRecords)
+      .values({ ...key, payload, createdBy: userId, updatedBy: userId, updatedAt: now })
+      .onConflictDoUpdate({
+        target: [agencyRecords.agency, agencyRecords.kind, agencyRecords.id],
+        set: { payload, updatedBy: userId, updatedAt: now },
+        setWhere: isNull(agencyRecords.deletedAt),
+      })
+      .returning();
+    if (saved) return toRecord(saved);
+    // Nothing written: the record was deleted earlier. Return that marker.
+    const deleted = await this.get(key);
+    if (!deleted) throw new Error("Agency record could not be saved.");
+    return deleted;
+  }
+
+  async remove(key: AgencyRecordKey, userId: string) {
+    const now = new Date();
+    const tombstone = { payload: {}, updatedBy: userId, updatedAt: now, deletedAt: now };
+    const [row] = await this.db
+      .insert(agencyRecords)
+      .values({ ...key, createdBy: userId, ...tombstone })
+      .onConflictDoUpdate({
+        target: [agencyRecords.agency, agencyRecords.kind, agencyRecords.id],
+        set: tombstone,
+      })
+      .returning();
+    if (!row) throw new Error("Agency record could not be deleted.");
+    return toRecord(row);
+  }
+}
+
+function createAgencyRecordStore(): AgencyRecordStore {
+  const db = getDb();
+  if (db && isDbConfigured()) return new DrizzleAgencyRecordStore(db);
+  logger.warn("Agency record store: in-memory fallback (set DATABASE_URL to persist officer records)");
+  return new InMemoryAgencyRecordStore();
+}
+
+export const agencyRecordStore: AgencyRecordStore = createAgencyRecordStore();

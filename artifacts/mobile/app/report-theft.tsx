@@ -7,7 +7,6 @@ import { useRouter } from "expo-router";
 import React, { useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -21,6 +20,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import { useTheftReports } from "@/context/TheftReportContext";
+import { notify } from "@/utils/confirm";
 
 const COLORS_LIST = [
   "Black", "White", "Silver", "Grey", "Blue", "Red",
@@ -65,7 +65,7 @@ export default function ReportTheftScreen() {
     try {
       const granted = await requestLocationPermission();
       if (!granted) {
-        Alert.alert("Location needed", "Please enable location permissions to auto-detect your location.");
+        notify("Location needed", "Please enable location permissions to auto-detect your location.");
         setLocating(false);
         return;
       }
@@ -82,7 +82,7 @@ export default function ReportTheftScreen() {
         setLocation(parts.join(", "));
       }
     } catch {
-      Alert.alert("Location error", "Could not detect your location. Please type it manually.");
+      notify("Location error", "Could not detect your location. Please type it manually.");
     } finally {
       setLocating(false);
     }
@@ -91,7 +91,7 @@ export default function ReportTheftScreen() {
   async function pickPhoto() {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== "granted") {
-      Alert.alert("Permission needed", "Please allow access to photos to attach an image.");
+      notify("Permission needed", "Please allow access to photos to attach an image.");
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -108,7 +108,7 @@ export default function ReportTheftScreen() {
   async function takePhoto() {
     const { status } = await ImagePicker.requestCameraPermissionsAsync();
     if (status !== "granted") {
-      Alert.alert("Permission needed", "Please allow camera access to take a photo.");
+      notify("Permission needed", "Please allow camera access to take a photo.");
       return;
     }
     const result = await ImagePicker.launchCameraAsync({
@@ -122,15 +122,15 @@ export default function ReportTheftScreen() {
   }
 
   function validateStep1() {
-    if (!plate.trim()) { Alert.alert("Required", "Please enter the vehicle registration number."); return false; }
-    if (!make.trim()) { Alert.alert("Required", "Please select the vehicle make."); return false; }
-    if (!color.trim()) { Alert.alert("Required", "Please select the vehicle colour."); return false; }
+    if (!plate.trim()) { notify("Required", "Please enter the vehicle registration number."); return false; }
+    if (!make.trim()) { notify("Required", "Please select the vehicle make."); return false; }
+    if (!color.trim()) { notify("Required", "Please select the vehicle colour."); return false; }
     return true;
   }
 
   function validateStep2() {
-    if (!location.trim()) { Alert.alert("Required", "Please enter or detect the location of the theft."); return false; }
-    if (!description.trim()) { Alert.alert("Required", "Please provide a brief description."); return false; }
+    if (!location.trim()) { notify("Required", "Please enter or detect the location of the theft."); return false; }
+    if (!description.trim()) { notify("Required", "Please provide a brief description."); return false; }
     return true;
   }
 
@@ -157,7 +157,7 @@ export default function ReportTheftScreen() {
       setSubmittedReport({ plate: report.plate, id: report.id });
       setSubmitted(true);
     } catch {
-      Alert.alert("Error", "Could not submit your report. Please try again.");
+      notify("Error", "Could not submit your report. Please try again.");
     } finally {
       setSubmitting(false);
     }

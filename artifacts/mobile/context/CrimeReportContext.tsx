@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { useAgencyRecordSync } from "@/hooks/useAgencyRecordSync";
 
 export type CrimeType =
   | "vehicle_theft"
@@ -267,6 +268,13 @@ function makeCaseNumber(state: string) {
 
 export function CrimeReportProvider({ children }: { children: React.ReactNode }) {
   const [reports, setReports] = useState<CrimeReport[]>([]);
+  const { saved } = useAgencyRecordSync<CrimeReport>("crime_report", "police", reports, (merge) =>
+    setReports((current) => {
+      const next = merge(current);
+      void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      return next;
+    }),
+  );
 
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY).then((val) => {
@@ -298,8 +306,9 @@ export function CrimeReportProvider({ children }: { children: React.ReactNode })
       void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       return next;
     });
+    saved(report);
     return report;
-  }, []);
+  }, [saved]);
 
   const updateReport = useCallback(async (id: string, updates: Partial<CrimeReport>) => {
     setReports((prev) => {
@@ -307,7 +316,9 @@ export function CrimeReportProvider({ children }: { children: React.ReactNode })
       void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       return next;
     });
-  }, []);
+    const current = reports.find((r) => r.id === id);
+    if (current) saved({ ...current, ...updates });
+  }, [reports, saved]);
 
   const getReport = useCallback((id: string) => reports.find((r) => r.id === id), [reports]);
 

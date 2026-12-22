@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { useAgencyRecordSync } from "@/hooks/useAgencyRecordSync";
 
 export type InspectionResult = "pass" | "fail" | "conditional";
 export type ItemStatus = "pass" | "fail" | "na";
@@ -295,6 +296,13 @@ function makeCertNumber(station: string) {
 
 export function InspectionProvider({ children }: { children: React.ReactNode }) {
   const [inspections, setInspections] = useState<InspectionReport[]>([]);
+  const { saved } = useAgencyRecordSync<InspectionReport>("inspection", "vio", inspections, (merge) =>
+    setInspections((current) => {
+      const next = merge(current);
+      void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      return next;
+    }),
+  );
 
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY).then((val) => {
@@ -326,8 +334,9 @@ export function InspectionProvider({ children }: { children: React.ReactNode }) 
       void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       return next;
     });
+    saved(report);
     return report;
-  }, []);
+  }, [saved]);
 
   const updateInspection = useCallback(async (id: string, updates: Partial<InspectionReport>) => {
     setInspections((prev) => {
@@ -335,7 +344,9 @@ export function InspectionProvider({ children }: { children: React.ReactNode }) 
       void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       return next;
     });
-  }, []);
+    const current = inspections.find((r) => r.id === id);
+    if (current) saved({ ...current, ...updates });
+  }, [inspections, saved]);
 
   const getInspection = useCallback((id: string) => inspections.find((r) => r.id === id), [inspections]);
 

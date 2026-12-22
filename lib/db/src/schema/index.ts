@@ -1,4 +1,5 @@
 import {
+  primaryKey,
   boolean,
   doublePrecision,
   index,
@@ -614,3 +615,29 @@ export const authMfa = pgTable("auth_mfa", {
   enrolledAt: timestamp("enrolled_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Records officers file in the app (FRSC incidents, police crime reports, VIO
+ * inspections), shared across an agency's devices. The app owns the record
+ * shape, so it is stored as a JSON document keyed by the app's own id.
+ * A deleted record keeps a row with `deletedAt` set and an empty payload so
+ * other devices learn about the deletion.
+ */
+export const agencyRecords = pgTable(
+  "agency_records",
+  {
+    agency: text("agency").notNull(),
+    kind: text("kind").notNull(),
+    id: text("id").notNull(),
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+    createdBy: text("created_by").notNull(),
+    updatedBy: text("updated_by").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.agency, table.kind, table.id] }),
+  }),
+);

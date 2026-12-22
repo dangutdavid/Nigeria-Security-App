@@ -3,7 +3,6 @@ import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import {
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -22,6 +21,7 @@ import {
   useInspections,
 } from "@/context/InspectionContext";
 import { useColors } from "@/hooks/useColors";
+import { notify } from "@/utils/confirm";
 
 const PRIMARY = "#7B3F00";
 
@@ -82,7 +82,7 @@ export default function NewInspectionScreen() {
   }
 
   async function handleSubmit() {
-    if (!plate.trim()) { Alert.alert("Missing", "Please enter the plate number."); return; }
+    if (!plate.trim()) { notify("Missing", "Please enter the plate number."); return; }
     setSaving(true);
     const items = buildItems();
     const result = determineResult(items);

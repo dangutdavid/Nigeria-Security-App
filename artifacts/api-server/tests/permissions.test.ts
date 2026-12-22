@@ -21,6 +21,7 @@ const PROBES: Array<[Capability, "get", string]> = [
   ["report:view_agency", "get", "/api/agencies/frsc/reports"],
   ["user:manage", "get", "/api/admin/users"],
   ["audit:read", "get", "/api/audit-logs"],
+  ["record:view_agency", "get", "/api/agency-records/incident"],
 ];
 
 describe("permission matrix is the single source of truth", () => {

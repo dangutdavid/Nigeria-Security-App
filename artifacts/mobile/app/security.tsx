@@ -5,7 +5,6 @@ import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Linking,
   Platform,
   ScrollView,
@@ -30,6 +29,7 @@ import {
   startTotpSetup,
   type MfaStatus,
 } from "@/services/mfaRepository";
+import { notify } from "@/utils/confirm";
 
 type Flow =
   | { kind: "none" }
@@ -146,7 +146,7 @@ export default function SecurityScreen() {
     const res = await regenerateRecoveryCodes();
     setBusy(false);
     if (res.ok) setRecoveryCodes(res.data.recoveryCodes);
-    else Alert.alert("Recovery codes", res.error);
+    else notify("Recovery codes", res.error);
   }
 
   const card = [styles.card, { backgroundColor: colors.card, borderColor: colors.border }];
@@ -232,7 +232,7 @@ export default function SecurityScreen() {
                   <QrCode value={flow.uri} size={200} />
                 </View>
                 <View style={styles.row}>
-                  <TouchableOpacity style={[styles.secondaryBtn, { borderColor: colors.primary, flex: 1 }]} onPress={() => Linking.openURL(flow.uri).catch(() => Alert.alert("No authenticator app", "Install an authenticator app, or enter the key manually."))}>
+                  <TouchableOpacity style={[styles.secondaryBtn, { borderColor: colors.primary, flex: 1 }]} onPress={() => Linking.openURL(flow.uri).catch(() => notify("No authenticator app", "Install an authenticator app, or enter the key manually."))}>
                     <Text style={[styles.secondaryText, { color: colors.primary }]}>Open in app</Text>
                   </TouchableOpacity>
                   <TouchableOpacity style={[styles.secondaryBtn, { borderColor: colors.primary, flex: 1 }]} onPress={() => Clipboard.setStringAsync(flow.secret)}>

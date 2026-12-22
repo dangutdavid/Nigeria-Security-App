@@ -5,7 +5,6 @@ import * as Location from "expo-location";
 import { useRouter } from "expo-router";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Alert,
   Animated,
   Image,
   Platform,
@@ -31,6 +30,7 @@ import {
 } from "@/context/IncidentContext";
 import { useColors } from "@/hooks/useColors";
 import { NIGERIA_STATE_LGAS } from "@/data/nigeriaLGAs";
+import { notify } from "@/utils/confirm";
 
 type Step = 1 | 2 | 3 | 4;
 const TOTAL_STEPS = 4;
@@ -233,7 +233,7 @@ export default function ReportScreen() {
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== "granted") {
-        Alert.alert("Location denied", "Enable location permission to detect the incident area.");
+        notify("Location denied", "Enable location permission to detect the incident area.");
         return;
       }
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
@@ -246,20 +246,20 @@ export default function ReportScreen() {
       }
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch {
-      Alert.alert("GPS error", "Could not detect your location.");
+      notify("GPS error", "Could not detect your location.");
     }
   }
 
   async function pickPhoto(useCamera: boolean) {
     if (Platform.OS === "web") {
-      Alert.alert("Not available", useCamera ? "Camera is not supported on web." : "Photo library is not supported on web.");
+      notify("Not available", useCamera ? "Camera is not supported on web." : "Photo library is not supported on web.");
       return;
     }
     const permission = useCamera
       ? await ImagePicker.requestCameraPermissionsAsync()
       : await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (permission.status !== "granted") {
-      Alert.alert("Permission denied", "Please allow access to attach evidence photos.");
+      notify("Permission denied", "Please allow access to attach evidence photos.");
       return;
     }
     if (useCamera) {
@@ -318,8 +318,8 @@ export default function ReportScreen() {
   function nextStep() {
     if (!canContinue()) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      if (step === 1) Alert.alert("Required", "Please select an incident type and severity before continuing.");
-      else if (step === 2) Alert.alert("Required", "Please enter a location, LGA, and state before continuing.");
+      if (step === 1) notify("Required", "Please select an incident type and severity before continuing.");
+      else if (step === 2) notify("Required", "Please enter a location, LGA, and state before continuing.");
       return;
     }
     if (step < TOTAL_STEPS) setStep((s) => (s + 1) as Step);
