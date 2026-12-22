@@ -111,7 +111,7 @@ export default function RootLayout() {
   // The space beside the column in a desktop browser.
   useEffect(() => {
     if (typeof document === "undefined") return;
-    document.body.style.backgroundColor = "#0b1220";
+    document.body.style.backgroundColor = "#0A1628";
     // Pop-ups are drawn outside the column, so they get the same width limit.
     const style = document.createElement("style");
     style.textContent = '[aria-modal="true"]{max-width:520px;margin-left:auto;margin-right:auto}';
