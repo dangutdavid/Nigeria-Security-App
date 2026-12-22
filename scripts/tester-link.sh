@@ -4,6 +4,9 @@
 # this computer is on and this script's processes are running.
 #
 #   scripts/tester-link.sh start   # build, serve, open the tunnel, print the address
+#   scripts/tester-link.sh publish # the same, then publish to Cloudflare Workers: an
+#                                  # address that stays the same between restarts.
+#                                  # Needs a Cloudflare account: npx wrangler login
 #   scripts/tester-link.sh stop
 #   scripts/tester-link.sh status
 #
@@ -20,6 +23,7 @@ PATH="$STATE/bin:$PATH"
 
 running() { [ -f "$STATE/$1.pid" ] && kill -0 "$(cat "$STATE/$1.pid")" 2>/dev/null; }
 stop_one() { if running "$1"; then kill "$(cat "$STATE/$1.pid")" 2>/dev/null || true; fi; rm -f "$STATE/$1.pid"; }
+PROJECT=${TESTER_PROJECT:-field-ops-test}
 address() { grep -o 'https://[a-z0-9.-]*\.trycloudflare\.com' "$STATE/tester-tunnel.log" 2>/dev/null | head -1; }
 
 case "${1:-}" in
@@ -39,7 +43,37 @@ case "${1:-}" in
     for _ in $(seq 1 30); do [ -n "$(address)" ] && break; sleep 1; done
     [ -n "$(address)" ] && echo "Tester address: $(address)" || { echo "The tunnel did not start. See .dev-stack/tester-tunnel.log"; exit 1; }
     ;;
+  publish)
+    "$0" start
+    # Published as a Cloudflare Worker: it serves the app's files and passes
+    # /api to this computer through the tunnel.
+    W="$STATE/tester-worker"; mkdir -p "$W"
+    cat >"$W/worker.js" <<WORKER
+const API = "$(address)";
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
+      return fetch(new Request(API + url.pathname + url.search, request));
+    }
+    return env.ASSETS.fetch(request);
+  },
+};
+WORKER
+    cat >"$W/wrangler.jsonc" <<CONFIG
+{
+  "name": "$PROJECT",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "assets": { "directory": "../tester-web", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/api", "/api/*"] }
+}
+CONFIG
+    export NVM_DIR="$HOME/.nvm"; [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh" && nvm use 22 >/dev/null
+    (cd "$W" && WRANGLER_HIDE_BANNER=true npx --yes wrangler@latest deploy >"$STATE/tester-publish.log" 2>&1) || { echo "Publishing failed. See .dev-stack/tester-publish.log"; exit 1; }
+    echo "Published: $(grep -o 'https://[a-z0-9.-]*workers\.dev' "$STATE/tester-publish.log" | head -1)"
+    ;;
   stop) stop_one tester-tunnel; stop_one tester-server; echo "Tester link stopped." ;;
   status) if running tester-tunnel && running tester-server; then echo "Running: $(address)"; else echo "Not running."; fi ;;
-  *) echo "Usage: scripts/tester-link.sh start|stop|status"; exit 1 ;;
+  *) echo "Usage: scripts/tester-link.sh start|publish|stop|status"; exit 1 ;;
 esac
