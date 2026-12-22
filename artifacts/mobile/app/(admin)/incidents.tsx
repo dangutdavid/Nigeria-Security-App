@@ -146,11 +146,13 @@ export default function AdminIncidentsScreen() {
 }
 
 function FilterRow({ values, active, setActive, label, colors }: { values: string[]; active: string; setActive: (v: string) => void; label: (v: string) => string; colors: ReturnType<typeof useColors> }) {
-  return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>{values.map((v) => <TouchableOpacity key={v} onPress={() => setActive(v)} style={[styles.filter, { backgroundColor: active === v ? "#344054" : colors.card, borderColor: active === v ? "#344054" : colors.border }]}><Text style={[styles.filterText, { color: active === v ? "#fff" : colors.text }]}>{label(v)}</Text></TouchableOpacity>)}</ScrollView>;
+  return <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterRow} contentContainerStyle={styles.filters}>{values.map((v) => <TouchableOpacity key={v} onPress={() => setActive(v)} style={[styles.filter, { backgroundColor: active === v ? "#344054" : colors.card, borderColor: active === v ? "#344054" : colors.border }]}><Text style={[styles.filterText, { color: active === v ? "#fff" : colors.text }]}>{label(v)}</Text></TouchableOpacity>)}</ScrollView>;
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  // Keeps each filter row at its own height; without this the rows stretch or squash with the list.
+  filterRow: { flexGrow: 0, flexShrink: 0 },
   header: { backgroundColor: "#344054", padding: 18 },
   headerTitle: { color: "#fff", fontSize: 24, fontFamily: "Inter_700Bold" },
   headerSub: { color: "rgba(255,255,255,0.8)", marginTop: 4, fontSize: 13, fontFamily: "Inter_500Medium" },
