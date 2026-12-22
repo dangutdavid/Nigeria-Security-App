@@ -82,7 +82,7 @@ export const EvidenceInputSchema = z.object({
   uri: z.string().min(1),
   checksum: z.string().min(8).optional(),
   capturedAt: z.string().datetime().optional(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const CitizenReportInputSchema = z.object({
@@ -186,7 +186,7 @@ export const CitizenReportSubmissionSchema = z.object({
   // Optional contact / evidence metadata, stored as-is when provided.
   contactName: z.string().optional(),
   contactPhone: z.string().optional(),
-  evidence: z.array(z.record(z.unknown())).optional(),
+  evidence: z.array(z.record(z.string(), z.unknown())).optional(),
   // Client-generated idempotency key: resubmitting with the same clientId
   // returns the existing report instead of creating a duplicate.
   clientId: z.string().min(8).max(80).optional(),
@@ -321,7 +321,7 @@ export const NotificationCreateSchema = z.object({
   route: z.string().optional(),
   priority: NotificationPrioritySchema.optional(),
   sourceAgency: z.string().optional(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const NotificationFilterSchema = z.object({
@@ -397,7 +397,7 @@ export const SyncOperationSchema = z.object({
     "assign_case",
     "create_referral",
   ]),
-  payload: z.record(z.unknown()),
+  payload: z.record(z.string(), z.unknown()),
   capturedAt: z.string().datetime(),
 });
 
@@ -421,7 +421,7 @@ export const TenantConfigSchema = z.object({
       documentTemplate: z.string(),
     }),
   ),
-  permissions: z.record(z.array(z.string())),
+  permissions: z.record(z.string(), z.array(z.string())),
 });
 
 export type AgencyType = z.infer<typeof AgencyTypeSchema>;

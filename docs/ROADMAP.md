@@ -92,8 +92,8 @@ external pentest-style pass.
    - `decode-uri-component` (via React Navigation): slow parsing of a very
      large malformed deep link on the device; the fixed release is ESM-only and
      breaks `query-string`.
-   - `zod` (server): fixed only in zod 4. Mitigated by the 100 kB request body
-     limit (`tests/request-body.test.ts`); **migrating to zod 4 is open work.**
+   - `zod`: no longer accepted. The workspace moved to zod 4, which carries the
+     fix; the 100 kB request body limit (`tests/request-body.test.ts`) stays.
 
 **Exit criteria:** external pentest-style pass of every route in ARCHITECTURE.md's
 route table finds no authorization bypass; all Phase 2 items have regression tests.

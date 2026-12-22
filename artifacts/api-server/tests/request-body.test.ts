@@ -9,7 +9,7 @@ import { app } from "./helpers";
 describe("request body handling", () => {
   it("rejects a JSON body over the size limit with 413", async () => {
     // The limit also bounds how many array elements one request can make the
-    // validators walk, which is the mitigation for GHSA-mrhx-c7xc-m3w5 (zod).
+    // validators walk.
     const res = await request(app)
       .post("/api/citizen-reports")
       .send({ description: "x".repeat(200 * 1024) });

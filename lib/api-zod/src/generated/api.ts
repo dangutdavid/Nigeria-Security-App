@@ -43,7 +43,7 @@ export const LoginResponse = zod.object({
     id: zod.string(),
     name: zod.string(),
     badgeNumber: zod.string(),
-    email: zod.string().email(),
+    email: zod.email(),
     phone: zod.string().optional(),
     role: zod.enum([
       "citizen",
@@ -138,7 +138,7 @@ export const GetCurrentUserResponse = zod.object({
     id: zod.string(),
     name: zod.string(),
     badgeNumber: zod.string(),
-    email: zod.string().email(),
+    email: zod.email(),
     phone: zod.string().optional(),
     role: zod.enum([
       "citizen",
@@ -245,7 +245,7 @@ export const SubmitCitizenReportBody = zod.object({
     .object({
       fullName: zod.string().optional(),
       phone: zod.string(),
-      email: zod.string().email().optional(),
+      email: zod.email().optional(),
     })
     .optional(),
   vehicle: zod
@@ -411,7 +411,7 @@ export const SubmitCitizenReportResponse = zod.object({
           .object({
             fullName: zod.string().optional(),
             phone: zod.string(),
-            email: zod.string().email().optional(),
+            email: zod.email().optional(),
           })
           .optional(),
         vehicle: zod
@@ -634,7 +634,7 @@ export const TrackCitizenReportResponse = zod.object({
           .object({
             fullName: zod.string().optional(),
             phone: zod.string(),
-            email: zod.string().email().optional(),
+            email: zod.email().optional(),
           })
           .optional(),
         vehicle: zod
@@ -1211,7 +1211,7 @@ export const GetReportDetailResponse = zod
         .object({
           fullName: zod.string().optional(),
           phone: zod.string(),
-          email: zod.string().email().optional(),
+          email: zod.email().optional(),
         })
         .optional(),
       vehicle: zod
@@ -1429,7 +1429,7 @@ export const UpdateReportStatusResponse = zod
         .object({
           fullName: zod.string().optional(),
           phone: zod.string(),
-          email: zod.string().email().optional(),
+          email: zod.email().optional(),
         })
         .optional(),
       vehicle: zod
@@ -1650,7 +1650,7 @@ export const ReassignReportResponse = zod
         .object({
           fullName: zod.string().optional(),
           phone: zod.string(),
-          email: zod.string().email().optional(),
+          email: zod.email().optional(),
         })
         .optional(),
       vehicle: zod
