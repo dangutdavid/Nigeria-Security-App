@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import request from "supertest";
+import { runAsSystem } from "@workspace/db";
+import { runRetention } from "../src/jobs/retention";
 import { app, loginAs } from "./helpers";
 
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
@@ -110,5 +112,24 @@ describe("stolen vehicle registry", () => {
     expect(missing.status).toBe(404);
     const empty = await request(app).patch(`/api/stolen-vehicles/${uid()}`).set(bearer(police)).send({});
     expect(empty.status).toBe(400);
+  });
+
+  it("forgets who reported a vehicle a year after the report is closed, and keeps it for open ones", async () => {
+    const police = await loginAs("NPF-001");
+    const [closedId, openId] = [uid(), uid()];
+    await request(app).post("/api/stolen-vehicles").send(report(closedId)).expect(201);
+    await request(app).post("/api/stolen-vehicles").send(report(openId)).expect(201);
+    await request(app).patch(`/api/stolen-vehicles/${closedId}`).set(bearer(police)).send({ status: "recovered" }).expect(200);
+
+    const twoYearsLater = new Date(Date.now() + 2 * 365 * 86_400_000);
+    const result = await runAsSystem(() => runRetention(twoYearsLater));
+    expect(result.stolenVehicleContactsCleared).toBeGreaterThanOrEqual(1);
+
+    const seen = await list(police);
+    const closed = seen.find((v) => v.id === closedId);
+    expect(closed).toMatchObject({ plate: "ABC-123-XY", status: "recovered" });
+    expect(closed?.reporterName ?? null).toBeNull();
+    expect(closed?.contactPhone ?? null).toBeNull();
+    expect(seen.find((v) => v.id === openId)).toMatchObject({ reporterName: "Ngozi A.", contactPhone: "08030000000" });
   });
 });

@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, or } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, lt, ne, or } from "drizzle-orm";
 import { getDb, isDbConfigured, setScopedLookup, stolenVehicles, type Database } from "@workspace/db";
 import { logger } from "./logger";
 
@@ -46,6 +46,8 @@ export interface StolenVehicleStore {
   ): Promise<StolenVehicle | null>;
   /** Removes the reporter's personal details from reports tied to an erased citizen report. */
   clearPersonalData(citizenReportReference: string): Promise<void>;
+  /** Removes the reporter's name and phone from reports closed (recovered or false alarm) before `before`. */
+  clearClosedContacts(before: Date): Promise<number>;
 }
 
 type Row = typeof stolenVehicles.$inferSelect;
@@ -132,6 +134,16 @@ class InMemoryStolenVehicleStore implements StolenVehicleStore {
       this.rows.set(id, { ...row, reporterName: null, contactPhone: null, description: "", updatedAt: new Date() });
     }
   }
+
+  async clearClosedContacts(before: Date) {
+    let cleared = 0;
+    for (const [id, row] of this.rows) {
+      if (row.status === "active" || row.updatedAt >= before || (!row.reporterName && !row.contactPhone)) continue;
+      this.rows.set(id, { ...row, reporterName: null, contactPhone: null });
+      cleared += 1;
+    }
+    return cleared;
+  }
 }
 
 class DrizzleStolenVehicleStore implements StolenVehicleStore {
@@ -171,6 +183,21 @@ class DrizzleStolenVehicleStore implements StolenVehicleStore {
       .update(stolenVehicles)
       .set({ reporterName: null, contactPhone: null, description: "", updatedAt: new Date() })
       .where(eq(stolenVehicles.citizenReportReference, citizenReportReference));
+  }
+
+  async clearClosedContacts(before: Date) {
+    const cleared = await this.db
+      .update(stolenVehicles)
+      .set({ reporterName: null, contactPhone: null })
+      .where(
+        and(
+          ne(stolenVehicles.status, "active"),
+          lt(stolenVehicles.updatedAt, before),
+          or(isNotNull(stolenVehicles.reporterName), isNotNull(stolenVehicles.contactPhone)),
+        ),
+      )
+      .returning({ id: stolenVehicles.id });
+    return cleared.length;
   }
 }
 
