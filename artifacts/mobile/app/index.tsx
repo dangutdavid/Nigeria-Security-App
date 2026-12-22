@@ -18,20 +18,22 @@ import { useAgency } from "@/context/AgencyContext";
 import { AgencyEmblem, AgencyEmblemId } from "@/components/AgencyEmblem";
 import { useColors } from "@/hooks/useColors";
 
-// Ordered citizen-first: the urgent actions (report, emergency lines, track)
-// lead; secondary tools follow.
+// Ordered citizen-first. The two `primary` actions (report, emergency) are
+// drawn as large filled tiles; the rest follow in a two-column grid.
 const PUBLIC_ACTIONS = [
   {
     icon: "edit-3" as const,
     label: "Report Incident",
     route: "/report-incident",
     color: "#0F4C81",
+    primary: true,
   },
   {
     icon: "life-buoy" as const,
     label: "Emergency Contacts",
     route: "/emergency",
     color: "#D35400",
+    primary: true,
   },
   {
     icon: "search" as const,
@@ -144,7 +146,7 @@ export default function AgencySelectScreen() {
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.platformIconWrap}>
-            <Feather name="shield" size={36} color="#fff" />
+            <Feather name="shield" size={28} color="#fff" />
           </View>
           <Text style={styles.appName}>Safety & Security</Text>
           <Text style={styles.appSub}>
@@ -158,7 +160,17 @@ export default function AgencySelectScreen() {
           <Text style={styles.sectionLabel}>NEED HELP? PUBLIC ACCESS</Text>
         </View>
         <View style={styles.publicRow}>
-          {PUBLIC_ACTIONS.map((a) => (
+          {PUBLIC_ACTIONS.map((a) => "primary" in a ? (
+            <TouchableOpacity
+              key={a.route}
+              style={[styles.primaryBtn, { backgroundColor: a.color }]}
+              onPress={() => handlePublic(a.route)}
+              activeOpacity={0.85}
+            >
+              <Feather name={a.icon} size={24} color="#fff" />
+              <Text style={styles.primaryLabel}>{a.label}</Text>
+            </TouchableOpacity>
+          ) : (
             <TouchableOpacity
               key={a.route}
               style={[styles.publicBtn, { borderColor: a.color + "55" }]}
@@ -168,12 +180,11 @@ export default function AgencySelectScreen() {
               <View
                 style={[styles.publicIcon, { backgroundColor: a.color + "22" }]}
               >
-                <Feather name={a.icon} size={20} color={a.color} />
+                <Feather name={a.icon} size={16} color={a.color} />
               </View>
               <Text style={[styles.publicLabel, { color: "#e8e8e8" }]}>
                 {a.label}
               </Text>
-              <Feather name="chevron-right" size={14} color={a.color} />
             </TouchableOpacity>
           ))}
         </View>
@@ -191,6 +202,8 @@ export default function AgencySelectScreen() {
           <Text style={styles.agencyCount}>{activeAgencies.length} active agencies</Text>
         </View>
         <View style={styles.agencySelector}>
+          {/* Search only earns its space once the list is long. */}
+          {activeAgencies.length > 5 ? (
           <View style={styles.agencySearch}>
             <Feather name="search" size={16} color="rgba(255,255,255,0.55)" />
             <TextInput
@@ -207,6 +220,7 @@ export default function AgencySelectScreen() {
               </TouchableOpacity>
             ) : null}
           </View>
+          ) : null}
 
           <View style={styles.agencyList}>
             {filteredAgencies.map((agency) => {
@@ -249,13 +263,6 @@ export default function AgencySelectScreen() {
 
           {activeAgency ? (
             <View style={[styles.selectedAgencyPanel, { borderColor: activeAgency.primaryColor + "66" }]}>
-              <View style={styles.selectedAgencyTop}>
-                <AgencyEmblem agency={activeAgency.id as AgencyEmblemId} size={50} color={activeAgency.primaryColor} label={activeAgency.shortName} />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.selectedAgencyName}>{activeAgency.shortName}</Text>
-                  <Text style={styles.selectedAgencyFull}>{activeAgency.fullName}</Text>
-                </View>
-              </View>
               <Text style={styles.selectedAgencyDesc}>{activeAgency.description}</Text>
               <TouchableOpacity
                 style={[styles.agencyLoginBtn, { backgroundColor: activeAgency.primaryColor }]}
@@ -280,12 +287,12 @@ export default function AgencySelectScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   scroll: { paddingHorizontal: 20 },
-  header: { alignItems: "center", marginBottom: 32 },
+  header: { alignItems: "center", marginBottom: 20 },
   platformIconWrap: {
-    width: 72,
-    height: 72,
-    borderRadius: 20,
-    marginBottom: 14,
+    width: 56,
+    height: 56,
+    borderRadius: 16,
+    marginBottom: 10,
     backgroundColor: "rgba(255,255,255,0.12)",
     alignItems: "center",
     justifyContent: "center",
@@ -383,13 +390,6 @@ const styles = StyleSheet.create({
     gap: 12,
     backgroundColor: "rgba(255,255,255,0.075)",
   },
-  selectedAgencyTop: {
-    flexDirection: "row",
-    gap: 12,
-    alignItems: "center",
-  },
-  selectedAgencyName: { fontSize: 20, fontFamily: "Inter_700Bold", color: "#fff" },
-  selectedAgencyFull: { fontSize: 12, fontFamily: "Inter_500Medium", color: "rgba(255,255,255,0.7)", marginTop: 2 },
   selectedAgencyDesc: {
     fontSize: 12,
     fontFamily: "Inter_500Medium",
@@ -426,24 +426,37 @@ const styles = StyleSheet.create({
     color: "rgba(255,255,255,0.4)",
     letterSpacing: 1,
   },
-  publicRow: { gap: 10, marginBottom: 32 },
+  // Two tiles a row, so all ten actions fit on one phone screen.
+  publicRow: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 24 },
   publicBtn: {
+    flexBasis: "47%",
+    flexGrow: 1,
+    minHeight: 58,
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 8,
     backgroundColor: "rgba(255,255,255,0.06)",
     borderWidth: 1,
     borderRadius: 14,
-    padding: 14,
+    padding: 10,
   },
+  primaryBtn: {
+    flexBasis: "47%",
+    flexGrow: 1,
+    minHeight: 92,
+    borderRadius: 16,
+    padding: 14,
+    justifyContent: "space-between",
+  },
+  primaryLabel: { fontSize: 15, lineHeight: 19, fontFamily: "Inter_700Bold", color: "#fff" },
   publicIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+    width: 30,
+    height: 30,
+    borderRadius: 9,
     alignItems: "center",
     justifyContent: "center",
   },
-  publicLabel: { flex: 1, fontSize: 14, fontFamily: "Inter_500Medium" },
+  publicLabel: { flex: 1, fontSize: 13, lineHeight: 17, fontFamily: "Inter_500Medium" },
   footer: {
     textAlign: "center",
     fontSize: 11,
