@@ -42,12 +42,17 @@ export interface AgencyUpdateInput {
   isActive?: boolean;
 }
 
-/** Built-in agencies mirroring the mobile DEFAULT_AGENCIES registry. */
+/**
+ * Built-in agencies mirroring the mobile DEFAULT_AGENCIES registry. The
+ * platform launches with FRSC and the Police; VIO and Civil Defence ship
+ * switched off, and an admin switches them on from the Agencies screen when
+ * they are needed. This only sets the starting state of a new database.
+ */
 export const BUILT_IN_AGENCIES: AgencyRecord[] = [
   { id: "frsc", name: "FRSC", shortName: "FRSC", fullName: "Federal Road Safety Corps", primaryColor: "#1B5E3B", secondaryColor: "#2E7D52", badgePrefix: "FO/SV/CMD", description: "Road traffic management, crash response & safety enforcement", icon: "shield", isActive: true },
   { id: "police", name: "Nigeria Police", shortName: "NPF", fullName: "Nigeria Police Force", primaryColor: "#1A3A6C", secondaryColor: "#254E9C", badgePrefix: "NPF", description: "Crime investigation, law enforcement & public security", icon: "star", isActive: true },
-  { id: "vio", name: "VIO", shortName: "VIO", fullName: "Vehicle Inspection Officers", primaryColor: "#7B3F00", secondaryColor: "#A0522D", badgePrefix: "VIO", description: "Vehicle roadworthiness inspection & certification", icon: "clipboard", isActive: true },
-  { id: "civil_defence", name: "Civil Defence", shortName: "NSCDC", fullName: "Nigeria Security and Civil Defence Corps", primaryColor: "#234E2A", secondaryColor: "#3F7D3A", badgePrefix: "NSCDC", description: "Civil protection, rescue support & infrastructure security", icon: "shield", isActive: true },
+  { id: "vio", name: "VIO", shortName: "VIO", fullName: "Vehicle Inspection Officers", primaryColor: "#7B3F00", secondaryColor: "#A0522D", badgePrefix: "VIO", description: "Vehicle roadworthiness inspection & certification", icon: "clipboard", isActive: false },
+  { id: "civil_defence", name: "Civil Defence", shortName: "NSCDC", fullName: "Nigeria Security and Civil Defence Corps", primaryColor: "#234E2A", secondaryColor: "#3F7D3A", badgePrefix: "NSCDC", description: "Civil protection, rescue support & infrastructure security", icon: "shield", isActive: false },
   { id: "admin", name: "Admin", shortName: "ADMIN", fullName: "Security Platform Administration", primaryColor: "#344054", secondaryColor: "#667085", badgePrefix: "ADMIN", description: "Cross-agency oversight, users & system operations", icon: "settings", isActive: true },
 ];
 
@@ -243,4 +248,16 @@ export async function initAgencies(): Promise<void> {
   } catch (err) {
     logger.error({ err }, "Agency seeding failed");
   }
+}
+
+/** Which active agency takes a citizen report meant for one that is switched off. */
+const STAND_IN_AGENCY: Record<string, string> = { vio: "frsc" };
+
+export async function isAgencyActive(id: string): Promise<boolean> {
+  return (await agencyStore.findById(id))?.isActive !== false;
+}
+
+/** The agency itself while it is active, otherwise the one that stands in for it. */
+export async function routableAgency(id: string): Promise<string> {
+  return (await isAgencyActive(id)) ? id : (STAND_IN_AGENCY[id.toLowerCase()] ?? "police");
 }

@@ -46,7 +46,9 @@ export function ReferModal({
   const { user } = useAuth();
   const { addReferral } = useReferrals();
   const { referableAgencies } = usePermissions();
-  const { getAgencyById } = useAgency();
+  const { getAgencyById, agencies } = useAgency();
+  // A switched-off agency has nobody signed in to receive a referral.
+  const targets = referableAgencies.filter((id) => agencies.find((agency) => agency.id === id)?.isActive !== false);
 
   const [target, setTarget] = useState<string | null>(null);
   const [note, setNote] = useState("");
@@ -125,7 +127,7 @@ export function ReferModal({
 
             <Text style={[styles.label, { color: colors.mutedForeground }]}>SEND TO</Text>
             <View style={styles.agencyRow}>
-              {referableAgencies.map((id) => {
+              {targets.map((id) => {
                 const ag = getAgencyById(id);
                 const active = target === id;
                 const color = ag?.primaryColor ?? colors.primary;

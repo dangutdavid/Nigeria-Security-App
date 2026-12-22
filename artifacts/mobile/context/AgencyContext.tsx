@@ -70,7 +70,7 @@ export const DEFAULT_AGENCIES: AgencyConfig[] = [
     description: "Vehicle roadworthiness inspection & certification",
     icon: "clipboard",
     tabRoute: "/(vio)",
-    isActive: true,
+    isActive: false,
   },
   {
     id: "civil_defence",
@@ -83,7 +83,7 @@ export const DEFAULT_AGENCIES: AgencyConfig[] = [
     description: "Civil protection, rescue support & infrastructure security",
     icon: "shield",
     tabRoute: "/(civil-defence)",
-    isActive: true,
+    isActive: false,
   },
   {
     id: "admin",

@@ -8,7 +8,7 @@ import { mfaStore } from "../src/lib/mfaStore";
 
 /**
  * Two-factor authentication end to end. Uses accounts no other test file logs
- * into (FO-022 / FO-037 / NSCDC-SV) and wipes their enrolment afterwards, so
+ * into (FO-022 / FO-037 / NPF-042) and wipes their enrolment afterwards, so
  * the database-mode run (one shared DB) stays order-independent.
  */
 const USERS = { totp: ["FO-022", "5678"], sms: ["FO-037", "5678"] } as const;
@@ -119,7 +119,7 @@ describe("enforcement by role (MFA_ENFORCED_ROLES)", () => {
     vi.stubEnv("MFA_ENFORCED_ROLES", "supervisor");
     const enforcedApp = onLoopback((await import("../src/app")).default);
 
-    const res = await login("NSCDC-SV", "1234", enforcedApp);
+    const res = await login("NPF-042", "1234", enforcedApp);
     expect(res.status).toBe(200);
     expect(res.body.mfaEnrollmentRequired).toBe(true);
     expect(res.body.capabilities).toEqual([]);
@@ -136,7 +136,7 @@ describe("enforcement by role (MFA_ENFORCED_ROLES)", () => {
     expect(confirm.status).toBe(200);
     expect(confirm.body.token).toBeTruthy(); // upgraded to a full session
 
-    const allowed = await request(enforcedApp).get("/api/agencies/civil_defence/reports").set({ Authorization: `Bearer ${confirm.body.token}` });
+    const allowed = await request(enforcedApp).get("/api/agencies/police/reports").set({ Authorization: `Bearer ${confirm.body.token}` });
     expect(allowed.status).toBe(200);
 
     // The old restricted token was revoked on upgrade.

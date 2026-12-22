@@ -6,6 +6,7 @@ import {
   currentAgency,
   toReportPayload,
 } from "../lib/citizenReportStore";
+import { routableAgency } from "../lib/agencyStore";
 import { notifyReportSubmitted } from "../lib/notificationStore";
 import { envInt, rateLimit } from "../lib/rateLimit";
 import { logger } from "../lib/logger";
@@ -34,7 +35,9 @@ router.post("/citizen-reports", submitLimiter, async (req, res) => {
     return;
   }
   try {
-    const report = await citizenReportStore.create(result.data);
+    // A report meant for an agency that is switched off goes to its stand-in.
+    const suggestedAgency = (await routableAgency(result.data.suggestedAgency)) as typeof result.data.suggestedAgency;
+    const report = await citizenReportStore.create({ ...result.data, suggestedAgency });
     await notifyReportSubmitted(report);
     res.status(201).json({
       report: toReportPayload(report),

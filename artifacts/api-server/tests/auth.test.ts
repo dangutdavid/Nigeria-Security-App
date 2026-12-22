@@ -109,7 +109,7 @@ describe("changing your own PIN", () => {
 
   it("needs a session, the right current PIN, and a different new PIN", async () => {
     expect((await change(null, { currentPin: "1234", newPin: "5678" })).status).toBe(401);
-    const token = await loginAs("VIO-001");
+    const token = await loginAs("NPF-CMD");
     const wrong = await change(token, { currentPin: "0000", newPin: "5678" });
     expect(wrong.status).toBe(422);
     expect(wrong.body.code).toBe("incorrect_pin");
@@ -118,9 +118,9 @@ describe("changing your own PIN", () => {
   });
 
   it.skipIf(dbMode)("reports that demo accounts have no stored PIN to change", async () => {
-    const res = await change(await loginAs("VIO-001"), { currentPin: "1234", newPin: "5678" });
+    const res = await change(await loginAs("NPF-CMD"), { currentPin: "1234", newPin: "5678" });
     expect(res.status).toBe(409);
-    expect((await request(app).post("/api/auth/login").send({ badgeNumber: "VIO-001", pin: "1234" })).status).toBe(200);
+    expect((await request(app).post("/api/auth/login").send({ badgeNumber: "NPF-CMD", pin: "1234" })).status).toBe(200);
   });
 
   it.skipIf(!dbMode)("replaces the PIN: the old one stops working and the new one signs in", async () => {

@@ -12,6 +12,7 @@ import {
   signToken,
   verifyToken,
 } from "../lib/auth";
+import { isAgencyActive } from "../lib/agencyStore";
 import { recordAuditEvent } from "../lib/auditStore";
 import { createChallenge, getMfaStatusForLogin } from "../lib/mfa";
 import { clearLoginFailures, isLockedOut, lockoutMinutes, recordLoginFailure } from "../lib/accountLockout";
@@ -79,6 +80,18 @@ router.post("/auth/login", loginLimiter, async (req, res) => {
   }
   const { user } = outcome;
   await clearLoginFailures(result.data.badgeNumber);
+  if (!(await isAgencyActive(user.agency))) {
+    recordAuditEvent({
+      type: "auth",
+      title: "Login refused",
+      detail: `${user.badgeNumber}: agency ${user.agency} is switched off`,
+      actorUserId: user.id,
+      actorAgency: user.agency,
+      severity: "warning",
+    });
+    res.status(403).json({ error: "This agency is not active on the platform.", code: "agency_inactive" });
+    return;
+  }
   recordAuditEvent({
     type: "auth",
     title: "Login",

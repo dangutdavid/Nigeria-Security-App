@@ -6,7 +6,9 @@ import { app } from "./helpers";
  * With the server as the login authority, every demo account the mobile app
  * advertises on its login screens must authenticate server-side — otherwise
  * the login screen lies (regression: CMD-007/SV-042 were app-local only and
- * 401'd once the server verdict became binding).
+ * 401'd once the server verdict became binding). VIO and Civil Defence are
+ * switched off by default, so their accounts are not advertised; see
+ * agency-activation.test.ts.
  */
 const ROSTER: Array<[badge: string, pin: string, agency: string, role: string]> = [
   ["FO-001", "1234", "frsc", "officer"],
@@ -17,12 +19,6 @@ const ROSTER: Array<[badge: string, pin: string, agency: string, role: string]> 
   ["NPF-001", "1234", "police", "officer"],
   ["NPF-042", "1234", "police", "supervisor"],
   ["NPF-CMD", "1234", "police", "commander"],
-  ["VIO-001", "1234", "vio", "officer"],
-  ["VIO-SV2", "1234", "vio", "supervisor"],
-  ["VIO-CMD", "1234", "vio", "commander"],
-  ["NSCDC-001", "1234", "civil_defence", "officer"],
-  ["NSCDC-SV", "1234", "civil_defence", "supervisor"],
-  ["NSCDC-CMD", "1234", "civil_defence", "commander"],
   ["ADMIN-001", "1234", "admin", "admin"],
   ["SUPER-001", "1234", "admin", "super_admin"],
 ];

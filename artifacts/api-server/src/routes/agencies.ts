@@ -83,6 +83,10 @@ router.patch("/agencies/:agency", async (req, res) => {
     res.status(400).json({ error: "Validation failed", issues: parsed.error.flatten() });
     return;
   }
+  if (req.params.agency.toLowerCase() === "admin" && parsed.data.isActive === false) {
+    res.status(400).json({ error: "The administration agency cannot be switched off." });
+    return;
+  }
   try {
     const record = await agencyStore.update(req.params.agency, parsed.data);
     if (!record) {

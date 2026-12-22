@@ -57,10 +57,10 @@ describe("citizen data-subject rights", () => {
 
 describe("staff right of access", () => {
   it("exports the signed-in user's own account and activity", async () => {
-    const token = await loginAs("VIO-001");
+    const token = await loginAs("NPF-CMD");
     const res = await request(app).get("/api/auth/me/data-export").set("Authorization", `Bearer ${token}`);
     expect(res.status).toBe(200);
-    expect(res.body.account.badgeNumber).toBe("VIO-001");
+    expect(res.body.account.badgeNumber).toBe("NPF-CMD");
     expect(Array.isArray(res.body.activity)).toBe(true);
     expect(res.body.twoStepVerification).toBeTruthy();
     expect(JSON.stringify(res.body)).not.toMatch(/pinHash|pin_hash/);

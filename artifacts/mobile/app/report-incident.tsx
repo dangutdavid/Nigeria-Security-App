@@ -19,6 +19,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useAgency } from "@/context/AgencyContext";
 import { useColors } from "@/hooks/useColors";
 import {
   BuiltInCitizenAgencyRoute,
@@ -149,10 +150,18 @@ export default function CitizenIncidentReportScreen() {
 
   const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
 
+  // An agency that is switched off takes no reports: its incident types go to
+  // the agency standing in for it (the server applies the same rule).
+  const { agencies } = useAgency();
+  const isOff = (agency: string) => agencies.find((item) => item.id === agency)?.isActive === false;
+  const routable = (Object.keys(AGENCY_LABELS) as BuiltInCitizenAgencyRoute[]).filter((agency) => !isOff(agency));
+
   const suggestedAgency = useMemo<BuiltInCitizenAgencyRoute | "">(() => {
     if (agencyOverride) return agencyOverride;
-    return INCIDENT_TYPES.find((type) => type.value === incidentType)?.agency ?? "";
-  }, [agencyOverride, incidentType]);
+    const agency = INCIDENT_TYPES.find((type) => type.value === incidentType)?.agency ?? "";
+    if (!agency || !isOff(agency)) return agency;
+    return agency === "vio" ? "frsc" : "police";
+  }, [agencyOverride, incidentType, agencies]);
 
   async function captureLocation() {
     setLocating(true);
@@ -497,7 +506,7 @@ export default function CitizenIncidentReportScreen() {
             </View>
           </View>
           <View style={styles.agencyRow}>
-            {(Object.keys(AGENCY_LABELS) as BuiltInCitizenAgencyRoute[]).map((agency) => {
+            {routable.map((agency) => {
               const active = suggestedAgency === agency;
               return (
                 <TouchableOpacity
