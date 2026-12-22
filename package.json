@@ -14,7 +14,7 @@
   "private": true,
   "devDependencies": {
     "@eslint/js": "^9",
-    "eslint": "^9",
+    "eslint": "^10",
     "eslint-plugin-security": "^3",
     "globals": "^15",
     "prettier": "^3.10.3",
