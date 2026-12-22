@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
+import { demoAccountsEnabled } from "@/services/apiConfig";
 import { createAuditEvent } from "@/services/auditLogService";
 import { createNotification, priorityFromEmergency } from "@/services/notificationService";
 
@@ -705,7 +706,7 @@ export async function seedCitizenReportsForAgencyMock(
 ): Promise<CitizenIncidentReceipt[]> {
   const reports = await readCitizenIncidentReports();
   const existing = reports.filter((report) => report.suggestedAgency === agency.id);
-  if (existing.length > 0) return existing;
+  if (existing.length > 0 || !demoAccountsEnabled()) return existing;
 
   const now = new Date();
   const prefix = makeAgencyReferencePrefix(agency.shortName || agency.id);

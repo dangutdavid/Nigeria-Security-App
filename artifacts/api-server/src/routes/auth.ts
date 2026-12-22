@@ -235,7 +235,9 @@ router.post("/auth/otp/request", otpLimiter, async (req, res) => {
     res.json({ result: "sent", code });
     return;
   }
-  res.json({ result: "sent" });
+  // No device is registered to this badge, so nobody would receive the code.
+  // Say so, instead of leaving the officer waiting; an administrator resets the PIN.
+  res.json({ result: delivered === "push" ? "sent" : "no_device" });
 });
 
 // POST /api/auth/otp/verify — check the code; success grants a one-shot,

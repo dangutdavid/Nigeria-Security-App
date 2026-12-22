@@ -18,6 +18,7 @@ import {
   formatCitizenIncidentStatus,
   seedCitizenReportsForAgencyMock,
 } from "@/services/citizenIncidentApi";
+import { demoAccountsEnabled } from "@/services/apiConfig";
 import { listReports, updateReportStatus } from "@/services/reportRepository";
 
 const BUILT_IN_AGENCIES = new Set(["frsc", "police", "vio", "civil_defence", "admin"]);
@@ -233,7 +234,7 @@ export default function AgencyWorkspaceScreen() {
                 <Feather name="chevron-right" size={18} color={colors.mutedForeground} />
               </TouchableOpacity>
             ) : null}
-            <TouchableOpacity style={[styles.toolRow, { borderColor: colors.border }]} onPress={generateDemoReports} disabled={seeding} activeOpacity={0.84}>
+            {demoAccountsEnabled() && <TouchableOpacity style={[styles.toolRow, { borderColor: colors.border }]} onPress={generateDemoReports} disabled={seeding} activeOpacity={0.84}>
               <View style={[styles.toolIcon, { backgroundColor: accent + "18" }]}>
                 <Feather name="database" size={17} color={accent} />
               </View>
@@ -242,7 +243,7 @@ export default function AgencyWorkspaceScreen() {
                 <Text style={[styles.toolSub, { color: colors.mutedForeground }]}>Keep this agency populated for testing case queues, metrics, and status actions.</Text>
               </View>
               <Feather name={seeding ? "loader" : "chevron-right"} size={18} color={colors.mutedForeground} />
-            </TouchableOpacity>
+            </TouchableOpacity>}
             <TouchableOpacity style={[styles.toolRow, { borderColor: colors.border }]} onPress={() => router.push("/notifications" as any)} activeOpacity={0.84}>
               <View style={[styles.toolIcon, { backgroundColor: "#0F4C8118" }]}>
                 <Feather name="bell" size={17} color="#0F4C81" />

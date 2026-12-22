@@ -50,7 +50,7 @@ export interface AgencyDemoSeedInput {
  * "mfa_enrollment_required": signed in, but the role needs 2FA set up first (enrol-only session).
  */
 export type LoginResult = "ok" | "invalid" | "inactive" | "suspended" | "mfa_required" | "mfa_enrollment_required" | "offline";
-export type OtpResult = "sent" | "not_found" | "email_mismatch";
+export type OtpResult = "sent" | "not_found" | "email_mismatch" | "no_device";
 export type OtpVerifyResult = "ok" | "invalid" | "expired";
 
 interface PendingOtp {
@@ -128,7 +128,7 @@ const AuthContext = createContext<AuthContextType>({
   markMfaEnrolled: () => {},
 });
 
-const SEED_RECORDS: UserRecord[] = [
+const SAMPLE_RECORDS: UserRecord[] = [
   // ── FRSC ───────────────────────────────────────────────
   {
     pin: "1234",
@@ -295,6 +295,10 @@ const SEED_RECORDS: UserRecord[] = [
     },
   },
 ];
+
+// Sample officers exist only where demo sign-in is allowed; a release build
+// lists the real users the server returns.
+const SEED_RECORDS: UserRecord[] = demoAccountsEnabled() ? SAMPLE_RECORDS : [];
 
 const AUTH_STORAGE_KEY = "@frsc_auth_user";
 const USERS_STORAGE_KEY = "@frsc_users";
@@ -691,6 +695,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   async function ensureAgencyDemoUsers(agency: AgencyDemoSeedInput): Promise<User[]> {
+    if (!demoAccountsEnabled()) return [];
     const currentRecords = await readStoredUserRecords(records);
     const agencyId = agency.id;
     const existing = currentRecords.filter((r) => r.user.agency === agencyId);

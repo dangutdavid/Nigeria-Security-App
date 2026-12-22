@@ -125,7 +125,7 @@ paths:
                 properties:
                   result:
                     type: string
-                    enum: [sent, not_found, email_mismatch]
+                    enum: [sent, not_found, email_mismatch, no_device]
                   code:
                     type: string
                     description: Demo-mode only — never present in production

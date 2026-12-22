@@ -57,6 +57,12 @@ export default function ForgotPinScreen() {
       return;
     }
 
+    if (result === "no_device") {
+      setError("No device is registered to this badge to receive a code. Ask your agency administrator to reset your PIN.");
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      return;
+    }
+
     // The server sends the code as a notification to the officer's own
     // registered device. Demo and development servers also return it here.
     confirmAction({

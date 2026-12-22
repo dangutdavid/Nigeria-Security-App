@@ -567,6 +567,7 @@ export const RequestPinResetOtp200Result = {
   sent: "sent",
   not_found: "not_found",
   email_mismatch: "email_mismatch",
+  no_device: "no_device",
 } as const;
 
 export type RequestPinResetOtp200 = {

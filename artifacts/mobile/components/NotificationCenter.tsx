@@ -113,7 +113,7 @@ export function NotificationCenter({ bottomPadding = 28 }: { bottomPadding?: num
         <Feather name="bell" size={30} color="#fff" />
         <Text style={styles.heroTitle}>Notification Centre</Text>
         <Text style={styles.heroSub}>
-          {user ? "Agency and operational alerts stored locally for this demo." : "Search your report reference to see citizen notifications."}
+          {user ? "Alerts for you and your agency." : "Search your report reference to see citizen notifications."}
         </Text>
       </View>
 

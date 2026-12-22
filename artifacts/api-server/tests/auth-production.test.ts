@@ -43,6 +43,13 @@ describe("demo credentials are gated out of production", () => {
     expect(res.body.token).toBeTruthy();
   });
 
+  it("tells an officer with no registered device that a reset code cannot reach them", async () => {
+    const app = await freshApp({ ...prodEnv, ALLOW_DEMO_USERS: "true" });
+    const res = await request(app).post("/api/auth/otp/request").send({ badgeNumber: "FO-001" });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ result: "no_device" });
+  });
+
   it("still allows demo login outside production (dev/test default)", async () => {
     const app = await freshApp({ NODE_ENV: "test" });
     const res = await request(app).post("/api/auth/login").send({ badgeNumber: "FO-001", pin: "1234" });

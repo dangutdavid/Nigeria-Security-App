@@ -99,7 +99,7 @@ export const RequestPinResetOtpBody = zod.object({
 });
 
 export const RequestPinResetOtpResponse = zod.object({
-  result: zod.enum(["sent", "not_found", "email_mismatch"]),
+  result: zod.enum(["sent", "not_found", "email_mismatch", "no_device"]),
   code: zod
     .string()
     .optional()

@@ -208,7 +208,7 @@ export default function AdminAgenciesScreen() {
             <Stat label="Open" value={row.open} />
             <Stat label="Resolved" value={row.resolved} />
             <Stat label="High priority" value={row.high} />
-            <Stat label="Demo users" value={row.activeUsers} />
+            <Stat label="Active users" value={row.activeUsers} />
           </View>
           <View style={[styles.cardFooter, { borderTopColor: colors.border }]}>
             <TouchableOpacity
