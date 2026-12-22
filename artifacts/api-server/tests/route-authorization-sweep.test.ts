@@ -78,6 +78,7 @@ const PUBLIC: RouteCheck[] = [
   { method: "get", path: "/api/agencies", anon: [200] },
   { method: "get", path: "/api/citizen-reports/track/CIR-DOES-NOT-EXIST", anon: [404] },
   { method: "get", path: "/api/stolen-vehicles", anon: [200] },
+  { method: "get", path: "/api/road-alerts", anon: [200] },
 ];
 
 describe("route authorization sweep", () => {

@@ -56,7 +56,7 @@ export interface NearbyTheftAlert extends TheftReport {
   minutesElapsed: number;
 }
 
-function haversineMiles(
+export function haversineMiles(
   lat1: number,
   lon1: number,
   lat2: number,

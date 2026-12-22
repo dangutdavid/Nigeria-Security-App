@@ -263,6 +263,14 @@ Both use the ordinary `POST /api/citizen-reports` endpoint with their own incide
   security hides it from the agency the officer belongs to. Administrators see it under
   All Incidents and may hand it to an agency by reassigning it.
 
+### Public road alerts
+
+`GET /api/road-alerts` (public) lists areas where crashes and road hazards were reported
+in the last 30 days. The server reads the reports as system and publishes only counts per
+area: positions rounded to two decimal places (about one kilometre), the LGA and state,
+and the date of the latest report. No description, reference or reporter detail is
+included. The result is cached for five minutes (`ROAD_ALERTS_CACHE_MS`).
+
 ### Evidence downloads (signed URLs)
 
 Agency users never get raw file paths. They request

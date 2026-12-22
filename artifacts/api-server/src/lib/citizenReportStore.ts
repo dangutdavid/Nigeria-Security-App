@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import {
   citizenReports,
   getDb,
@@ -71,6 +71,8 @@ export interface CitizenReportStore {
   findByReference(reference: string): Promise<CitizenReportRecord | undefined>;
   findByIdOrReference(idOrReference: string): Promise<CitizenReportRecord | undefined>;
   list(): Promise<CitizenReportRecord[]>;
+  /** Road reports (crashes, hazards, obstructions, dangerous driving) submitted since `since`. */
+  listRoadReportsSince(since: Date): Promise<CitizenReportRecord[]>;
   listByAgency(agency: string): Promise<CitizenReportRecord[]>;
   updateStatus(
     idOrReference: string,
@@ -157,6 +159,9 @@ const STATUS_MESSAGES: Record<ReportStatus, string> = {
 export function citizenStatusMessage(status: ReportStatus): string {
   return STATUS_MESSAGES[status] ?? "Your report is being processed.";
 }
+
+/** Report types that describe a danger on the road, used for public road alerts. */
+export const ROAD_REPORT_TYPES: string[] = ["road_crash", "road_hazard", "traffic_obstruction", "dangerous_driving"];
 
 /** The agency that currently owns the report (post-reassignment if any). */
 export function currentAgency(report: CitizenReportRecord): string {
@@ -338,6 +343,12 @@ class InMemoryCitizenReportStore implements CitizenReportStore {
     return [...this.reports];
   }
 
+  async listRoadReportsSince(since: Date): Promise<CitizenReportRecord[]> {
+    return this.reports.filter(
+      (report) => ROAD_REPORT_TYPES.includes(report.incidentType) && new Date(report.submittedAt) >= since,
+    );
+  }
+
   async listByAgency(agency: string): Promise<CitizenReportRecord[]> {
     const target = agency.trim().toLowerCase();
     return this.reports.filter((report) => currentAgency(report).toLowerCase() === target);
@@ -500,6 +511,14 @@ class DrizzleCitizenReportStore implements CitizenReportStore {
 
   async list(): Promise<CitizenReportRecord[]> {
     const rows = await this.db.select().from(citizenReports).orderBy(desc(citizenReports.submittedAt));
+    return rows.map(mapRow);
+  }
+
+  async listRoadReportsSince(since: Date): Promise<CitizenReportRecord[]> {
+    const rows = await this.db
+      .select()
+      .from(citizenReports)
+      .where(and(inArray(citizenReports.incidentType, ROAD_REPORT_TYPES), gte(citizenReports.submittedAt, since)));
     return rows.map(mapRow);
   }
 
