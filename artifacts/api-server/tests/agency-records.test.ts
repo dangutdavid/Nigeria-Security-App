@@ -114,6 +114,10 @@ describe("agency records (officer-filed records shared across devices)", () => {
     // A colleague gets a link, and the link returns the photo without a token.
     const link = await request(app).get(`/api/agency-records/incident/${id}/files/ev_1.jpg/url`).set(bearer(supervisor));
     expect(link.status).toBe(200);
+    // Opening evidence leaves an audit entry naming the record and the photo.
+    const admin = await loginAs("ADMIN-001");
+    const trail = await request(app).get("/api/audit-logs?limit=200").set(bearer(admin));
+    expect(JSON.stringify(trail.body)).toContain(`incident ${id}: ev_1.jpg`);
     const download = await request(app).get(`/api${link.body.path}`).buffer(true).parse((res, done) => {
       const chunks: Buffer[] = [];
       res.on("data", (c: Buffer) => chunks.push(c));

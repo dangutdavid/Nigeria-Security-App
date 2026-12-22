@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MetricCard } from "@/components/MetricCard";
 import { NotificationAccessCard } from "@/components/NotificationAccessCard";
+import { useAgency } from "@/context/AgencyContext";
 import { useReferrals } from "@/context/ReferralContext";
 import { useColors } from "@/hooks/useColors";
 import { CitizenIncidentReceipt } from "@/services/citizenIncidentApi";
@@ -16,24 +17,24 @@ export default function AdminDashboard() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { referrals } = useReferrals();
+  const { agencies } = useAgency();
   const [reports, setReports] = useState<CitizenIncidentReceipt[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const load = useCallback(async () => setReports(await listReports()), []);
   useFocusEffect(useCallback(() => { void load(); }, [load]));
   const metrics = useMemo(() => {
-    const byAgency = (agency: string) => reports.filter((r) => r.suggestedAgency === agency).length;
     return {
       total: reports.length,
-      frsc: byAgency("frsc"),
-      police: byAgency("police"),
-      vio: byAgency("vio"),
-      nscdc: byAgency("civil_defence"),
+      // One row per agency that is switched on (administration handles no reports).
+      byAgency: agencies
+        .filter((agency) => agency.id !== "admin" && agency.isActive !== false)
+        .map((agency) => [agency.shortName, reports.filter((r) => r.suggestedAgency === agency.id).length] as const),
       high: reports.filter((r) => r.emergencyLevel === "high" || r.emergencyLevel === "critical").length,
       triage: reports.filter((r) => r.status === "submitted").length,
       progress: reports.filter((r) => r.status === "in_progress" || r.status === "assigned").length,
       resolved: reports.filter((r) => r.status === "resolved" || r.status === "closed").length,
     };
-  }, [reports]);
+  }, [reports, agencies]);
   async function refresh() { setRefreshing(true); await load(); setRefreshing(false); }
   return (
     <ScrollView style={[styles.root, { backgroundColor: colors.background }]} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 110 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}>
@@ -44,7 +45,7 @@ export default function AdminDashboard() {
       <View style={styles.row}><MetricCard label="Resolved / closed" value={metrics.resolved} icon="check-circle" color="#27AE60" bgColor="#E8F8EE" /><MetricCard label="Referrals" value={referrals.length} icon="git-pull-request" color="#2C7BE5" bgColor="#2C7BE518" /></View>
       <View style={[styles.agencyCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <Text style={[styles.sectionTitle, { color: colors.text }]}>Reports by agency</Text>
-        {[["FRSC", metrics.frsc], ["Police", metrics.police], ["VIO", metrics.vio], ["NSCDC", metrics.nscdc]].map(([label, value]) => <View key={label} style={styles.agencyRow}><Text style={[styles.agencyLabel, { color: colors.mutedForeground }]}>{label}</Text><Text style={[styles.agencyValue, { color: colors.text }]}>{value}</Text></View>)}
+        {metrics.byAgency.map(([label, value]) => <View key={label} style={styles.agencyRow}><Text style={[styles.agencyLabel, { color: colors.mutedForeground }]}>{label}</Text><Text style={[styles.agencyValue, { color: colors.text }]}>{value}</Text></View>)}
       </View>
       <View style={styles.quickRow}>
         <TouchableOpacity style={styles.primaryBtn} onPress={() => router.push("/(admin)/incidents" as any)}><Feather name="file-text" size={17} color="#fff" /><Text style={styles.primaryText}>All incidents</Text></TouchableOpacity>

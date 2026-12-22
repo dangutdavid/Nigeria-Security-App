@@ -431,7 +431,7 @@ export function TheftReportProvider({
                 r.latitude,
                 r.longitude,
               )
-            : 999;
+            : 0; // no position recorded: it cannot be ruled out as nearby, so show it
         return {
           ...r,
           distanceMiles: dist,

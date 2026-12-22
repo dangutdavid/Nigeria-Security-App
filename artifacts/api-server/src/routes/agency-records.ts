@@ -204,6 +204,15 @@ router.get("/agency-records/:kind/:id/files/:name/url", (req, res) => {
   const key = { ...own, agency: (isAdminRole(auth.role) && requested ? requested : auth.agency).toLowerCase() };
   const exp = Date.now() + FILE_LINK_TTL_MS;
   const location = [key.agency, key.kind, key.id, name.data].map(encodeURIComponent).join("/");
+  // Evidence access is recorded: who opened which photo, and when.
+  recordAuditEvent({
+    type: "agency_record",
+    title: "Record photo opened",
+    detail: `${key.kind} ${key.id}: ${name.data} (${key.agency})`,
+    actorUserId: auth.sub,
+    actorAgency: auth.agency,
+    targetId: key.id,
+  });
   res.json({
     path: `/agency-record-files/${location}?exp=${exp}&sig=${fileSignature(key, name.data, exp)}`,
     expiresAt: new Date(exp).toISOString(),

@@ -29,7 +29,7 @@ const SECTIONS: Array<{ title: string; body: string[] }> = [
   {
     title: "Why we use it",
     body: [
-      "To route your report to the responsible agency (FRSC, Police, VIO or NSCDC) and to respond to it. This is a public-safety task carried out under law.",
+      "To route your report to the responsible agency (such as FRSC or the Police) and to respond to it. This is a public-safety task carried out under law.",
       "To keep services secure and to produce anonymous statistics, such as crash hotspots.",
     ],
   },

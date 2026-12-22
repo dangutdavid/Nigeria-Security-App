@@ -129,6 +129,12 @@ router.post("/auth/refresh", async (req, res) => {
     res.status(401).json({ error: "A valid session token is required to refresh." });
     return;
   }
+  // A session does not outlive its agency being switched off.
+  if (!(await isAgencyActive(claims.agency))) {
+    await revokeToken(claims);
+    res.status(401).json({ error: "This agency is not active on the platform.", code: "agency_inactive" });
+    return;
+  }
   const token = signToken({
     id: claims.sub,
     name: claims.name,

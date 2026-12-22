@@ -67,6 +67,17 @@ describe("agency activation", () => {
     expect(await routedAgency("vio", "vehicle_issue")).toBe("vio");
   });
 
+  it("ends an open session when its agency is switched off", async () => {
+    await setActive("vio", true);
+    const token = (await login("VIO-001")).body.token as string;
+    await setActive("vio", false);
+    const refreshed = await request(app).post("/api/auth/refresh").set("Authorization", `Bearer ${token}`);
+    expect(refreshed.status).toBe(401);
+    expect(refreshed.body.code).toBe("agency_inactive");
+    // The token was revoked, so it no longer opens anything.
+    expect((await request(app).get("/api/auth/me").set("Authorization", `Bearer ${token}`)).status).toBe(401);
+  });
+
   it("never lets the administration agency be switched off", async () => {
     const admin = await loginAs("ADMIN-001");
     const res = await request(app).patch("/api/agencies/admin").set("Authorization", `Bearer ${admin}`).send({ isActive: false });
