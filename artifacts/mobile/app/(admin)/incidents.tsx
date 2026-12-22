@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAgency } from "@/context/AgencyContext";
 import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
+import { confirmAction } from "@/utils/confirm";
 import {
   CitizenIncidentReceipt,
   CitizenIncidentStatus,
@@ -41,12 +42,14 @@ export default function AdminIncidentsScreen() {
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   const agencyFilters = useMemo(
-    () => ["all", ...agencies.filter((item) => item.id !== "admin" && item.isActive !== false).map((item) => item.id)],
+    // "admin" holds complaints about officers, which no agency may read.
+    () => ["all", ...agencies.filter((item) => item.id !== "admin" && item.isActive !== false).map((item) => item.id), "admin"],
     [agencies],
   );
 
   function agencyLabel(id: string) {
     if (id === "all") return "All agencies";
+    if (id === "admin") return "Officer complaints";
     return getAgencyById(id)?.shortName ?? formatCitizenAgencyLabel(id);
   }
 
@@ -68,7 +71,19 @@ export default function AdminIncidentsScreen() {
     if (updated) setSelected(updated);
   }
 
-  async function reassign(report: CitizenIncidentReceipt, nextAgency: string) {
+  function reassign(report: CitizenIncidentReceipt, nextAgency: string) {
+    if (report.suggestedAgency !== "admin" || nextAgency === "admin") return void doReassign(report, nextAgency);
+    // A complaint about an officer is private to administrators until one of them hands it over.
+    confirmAction({
+      title: `Hand this complaint to ${agencyLabel(nextAgency)}?`,
+      message: "Officers of that agency will be able to read it, including any contact number the citizen gave.",
+      confirmText: "Hand over",
+      destructive: true,
+      onConfirm: () => void doReassign(report, nextAgency),
+    });
+  }
+
+  async function doReassign(report: CitizenIncidentReceipt, nextAgency: string) {
     const updated = await reassignReport({ reference: report.reference, agency: nextAgency, actorName: user?.name ?? "Admin" });
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     await load();
@@ -107,7 +122,7 @@ export default function AdminIncidentsScreen() {
           <ScrollView style={[styles.modal, { backgroundColor: colors.background }]} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
             <View style={styles.modalHeader}><TouchableOpacity onPress={() => setSelected(null)}><Feather name="x" size={22} color="#fff" /></TouchableOpacity><Text style={styles.modalTitle}>{selected.reference}</Text></View>
             <View style={[styles.detail, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Text style={[styles.detailTitle, { color: colors.text }]}>Incident detail</Text>
+              <Text style={[styles.detailTitle, { color: colors.text }]}>{selected.incidentType.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase())}</Text>
               <Text style={[styles.detailText, { color: colors.text }]}>{selected.description}</Text>
               <Text style={[styles.detailSub, { color: colors.mutedForeground }]}>{selected.location}</Text>
               <Text style={[styles.detailSub, { color: colors.mutedForeground }]}>Agency: {agencyLabel(selected.suggestedAgency)} · Status: {formatCitizenIncidentStatus(selected.status)}</Text>

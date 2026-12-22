@@ -37,12 +37,15 @@ router.post("/citizen-reports", submitLimiter, async (req, res) => {
   try {
     // A report meant for an agency that is switched off goes to its stand-in.
     const suggestedAgency = (await routableAgency(result.data.suggestedAgency)) as typeof result.data.suggestedAgency;
-    const report = await citizenReportStore.create({ ...result.data, suggestedAgency });
+    // A complaint about an officer is held by the oversight (admin) desk, so
+    // officers of the agency complained about cannot read it.
+    const heldBy = result.data.incidentType === "officer_conduct" ? "admin" : undefined;
+    const report = await citizenReportStore.create({ ...result.data, suggestedAgency }, heldBy);
     await notifyReportSubmitted(report);
     res.status(201).json({
       report: toReportPayload(report),
       reference: report.reference,
-      routedAgency: report.suggestedAgency,
+      routedAgency: currentAgency(report),
     });
   } catch (error) {
     fail(res, error);

@@ -66,7 +66,8 @@ export interface AgencyDashboardMetrics {
  * interface — route handlers do not change.
  */
 export interface CitizenReportStore {
-  create(input: CitizenReportSubmission): Promise<CitizenReportRecord>;
+  /** `assignedAgency` places the new report with a desk other than the one suggested. */
+  create(input: CitizenReportSubmission, assignedAgency?: string): Promise<CitizenReportRecord>;
   findByReference(reference: string): Promise<CitizenReportRecord | undefined>;
   findByIdOrReference(idOrReference: string): Promise<CitizenReportRecord | undefined>;
   list(): Promise<CitizenReportRecord[]>;
@@ -126,6 +127,7 @@ const AGENCY_LABELS: Record<string, string> = {
   dss: "DSS",
   fire_service: "Fire Service",
   custom: "Agency",
+  admin: "Oversight Unit",
 };
 
 function agencyLabel(agency: string): string {
@@ -286,7 +288,7 @@ function reassignTimelineEntry(
 class InMemoryCitizenReportStore implements CitizenReportStore {
   private reports: CitizenReportRecord[] = [];
 
-  async create(input: CitizenReportSubmission): Promise<CitizenReportRecord> {
+  async create(input: CitizenReportSubmission, assignedAgency?: string): Promise<CitizenReportRecord> {
     // Idempotency: a retry carrying the same clientId returns the original.
     if (input.clientId) {
       const existing = this.reports.find((r) => r.clientId === input.clientId);
@@ -311,6 +313,7 @@ class InMemoryCitizenReportStore implements CitizenReportStore {
       vehicleRegistration: input.vehicleRegistration ?? input.vehicleRegistrationNumber,
       emergencyLevel: input.emergencyLevel,
       suggestedAgency: input.suggestedAgency,
+      assignedAgency,
       status: "submitted",
       submittedAt,
       timeline: initialTimeline(submittedAt),
@@ -413,7 +416,7 @@ function mapRow(row: typeof citizenReports.$inferSelect): CitizenReportRecord {
 class DrizzleCitizenReportStore implements CitizenReportStore {
   constructor(private readonly db: Database) {}
 
-  async create(input: CitizenReportSubmission): Promise<CitizenReportRecord> {
+  async create(input: CitizenReportSubmission, assignedAgency?: string): Promise<CitizenReportRecord> {
     // Idempotency: a retry carrying the same clientId returns the original
     // report instead of creating a duplicate (unique index on client_id).
     if (input.clientId) {
@@ -445,6 +448,7 @@ class DrizzleCitizenReportStore implements CitizenReportStore {
             description: input.description,
             emergencyLevel: input.emergencyLevel,
             suggestedAgency: input.suggestedAgency,
+            assignedAgency: assignedAgency ?? null,
             status: "submitted",
             location: input.location,
             latitude: input.latitude ?? null,

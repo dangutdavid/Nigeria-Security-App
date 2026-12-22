@@ -375,6 +375,7 @@ const AGENCY_LABELS: Record<string, string> = {
   civil_defence: "NSCDC",
   dss: "DSS",
   fire_service: "Fire Service",
+  admin: "the Oversight Unit",
 };
 
 const AGENCY_ROUTES: Record<string, string> = {
@@ -382,6 +383,7 @@ const AGENCY_ROUTES: Record<string, string> = {
   police: "/(police)/crime-reports",
   vio: "/(vio)/inspections",
   civil_defence: "/(civil-defence)/incidents",
+  admin: "/(admin)/incidents",
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -400,6 +402,11 @@ function agencyLabel(agency: string): string {
 
 function agencyRoute(agency: string): string {
   return AGENCY_ROUTES[agency] ?? "/(tabs)/cases";
+}
+
+/** Reports held by the oversight desk notify administrators, not an agency. */
+function staffAudience(agency: string): "agency" | "admin" {
+  return agency === "admin" ? "admin" : "agency";
 }
 
 function priorityFromEmergency(level: string): NotificationRecord["priority"] {
@@ -425,7 +432,7 @@ export async function notifyReportSubmitted(report: CitizenReportRecord): Promis
   });
   await notificationStore.create({
     type: "agency_referral_received",
-    audience: "agency",
+    audience: staffAudience(agency),
     agency,
     title: "New citizen report",
     message: `${report.reference} was routed to ${agencyLabel(agency)} (${report.incidentType.replace(/_/g, " ")}).`,
@@ -437,7 +444,7 @@ export async function notifyReportSubmitted(report: CitizenReportRecord): Promis
   if (report.emergencyLevel === "high" || report.emergencyLevel === "critical") {
     await notificationStore.create({
       type: "nearby_high_priority_alert",
-      audience: "agency",
+      audience: staffAudience(agency),
       agency,
       title: "High-priority citizen alert",
       message: `${report.reference} is marked ${report.emergencyLevel.toUpperCase()} at ${report.location}.`,
@@ -467,7 +474,7 @@ export async function notifyStatusChanged(report: CitizenReportRecord, actorName
   });
   await notificationStore.create({
     type: report.status === "assigned" ? "case_assigned" : "status_changed",
-    audience: "agency",
+    audience: staffAudience(agency),
     agency,
     title: report.status === "assigned" ? "Case assigned" : "Case status changed",
     message: `${report.reference} was marked ${label} by ${actor}.`,

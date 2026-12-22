@@ -58,6 +58,8 @@ const INCIDENT_TYPE_LABELS: Record<CitizenIncidentType, string> = {
   commercial_vehicle_safety_issue: "Commercial Vehicle Safety Issue",
   vehicle_documentation_concern: "Vehicle Documentation Concern",
   medical: "Medical Emergency",
+  emergency_alert: "Emergency Alert",
+  officer_conduct: "Complaint About an Officer",
   other: "Other",
 };
 

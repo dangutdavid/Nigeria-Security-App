@@ -1,0 +1,235 @@
+import { Feather } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+import React, { useMemo, useRef, useState } from "react";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { useAgency } from "@/context/AgencyContext";
+import { useColors } from "@/hooks/useColors";
+import { rememberReportKey } from "@/services/myReportKeys";
+import { submitReportOnline } from "@/services/reportRepository";
+import { notify } from "@/utils/confirm";
+
+const ACCENT = "#5B4B8A";
+
+/**
+ * A citizen's complaint about an officer's conduct. It is sent to the
+ * platform's oversight desk, not to the officer's own agency.
+ */
+export default function ReportOfficerScreen() {
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const { agencies } = useAgency();
+  const options = useMemo(
+    () => agencies.filter((agency) => agency.id !== "admin" && agency.isActive !== false),
+    [agencies],
+  );
+
+  const [agency, setAgency] = useState("");
+  const [officer, setOfficer] = useState("");
+  const [place, setPlace] = useState("");
+  const [when, setWhen] = useState("");
+  const [details, setDetails] = useState("");
+  const [phone, setPhone] = useState("");
+  const [sending, setSending] = useState(false);
+  const [reference, setReference] = useState<string | null>(null);
+  // One key per complaint, so sending again after a dropped connection does not file it twice.
+  const clientId = useRef(`conduct-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
+
+  async function submit() {
+    const chosen = options.find((item) => item.id === agency);
+    if (!chosen) return notify("Choose the agency", "Select the agency the officer belongs to.");
+    if (!place.trim()) return notify("Where did it happen?", "Enter the place, road or checkpoint.");
+    if (details.trim().length < 10) return notify("Tell us what happened", "Describe what the officer did or said.");
+
+    const lines = [
+      `Complaint about an officer of ${chosen.name}.`,
+      officer.trim() && `Officer (name, badge or vehicle): ${officer.trim()}`,
+      when.trim() && `When: ${when.trim()}`,
+      `What happened: ${details.trim()}`,
+      phone.trim() ? `Contact number: ${phone.trim()}` : "No contact number given.",
+    ].filter(Boolean);
+
+    setSending(true);
+    const receipt = await submitReportOnline({
+      clientId: clientId.current,
+      incidentType: "officer_conduct",
+      description: lines.join("\n"),
+      location: place.trim(),
+      locationSource: "manual",
+      emergencyLevel: "medium",
+      suggestedAgency: chosen.id,
+    });
+    setSending(false);
+    if (!receipt) {
+      return notify("Complaint not sent", "The complaint could not be sent. Check your connection and try again.");
+    }
+    void rememberReportKey(receipt.reference, clientId.current);
+    setReference(receipt.reference);
+  }
+
+  const input = [styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.card }];
+
+  return (
+    <KeyboardAvoidingView
+      style={[styles.root, { backgroundColor: colors.background }]}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 14, paddingBottom: insets.bottom + 28 }]}
+        keyboardShouldPersistTaps="handled"
+      >
+        <TouchableOpacity
+          style={[styles.back, { backgroundColor: colors.card, borderColor: colors.border }]}
+          onPress={() => router.back()}
+          accessibilityLabel="Back"
+        >
+          <Feather name="arrow-left" size={20} color={colors.text} />
+        </TouchableOpacity>
+
+        <Text style={[styles.title, { color: colors.text }]}>Report an officer</Text>
+        <Text style={[styles.sub, { color: colors.mutedForeground }]}>
+          Use this for bribery, extortion, harassment or other misconduct. Your complaint goes to the oversight
+          desk. Officers of the agency you name cannot see it.
+        </Text>
+
+        {reference ? (
+          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Feather name="check-circle" size={26} color="#2E7D52" />
+            <Text style={[styles.label, { color: colors.text }]}>Complaint received</Text>
+            <Text style={[styles.reference, { color: colors.text }]} selectable>
+              {reference}
+            </Text>
+            <Text style={[styles.sub, { color: colors.mutedForeground }]}>
+              Keep this reference. You can follow progress under Track Report.
+            </Text>
+            <TouchableOpacity style={styles.button} onPress={() => router.replace("/track-report")}>
+              <Text style={styles.buttonText}>Track Report</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <>
+            <Text style={[styles.label, { color: colors.text }]}>Officer's agency</Text>
+            <View style={styles.chips}>
+              {options.map((item) => {
+                const active = item.id === agency;
+                return (
+                  <TouchableOpacity
+                    key={item.id}
+                    style={[
+                      styles.chip,
+                      { borderColor: active ? ACCENT : colors.border, backgroundColor: active ? ACCENT : colors.card },
+                    ]}
+                    onPress={() => setAgency(item.id)}
+                  >
+                    <Text style={[styles.chipText, { color: active ? "#fff" : colors.text }]}>{item.name}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <Text style={[styles.label, { color: colors.text }]}>Officer's name, badge or vehicle number (if known)</Text>
+            <TextInput style={input} value={officer} onChangeText={setOfficer} maxLength={120} />
+
+            <Text style={[styles.label, { color: colors.text }]}>Where it happened</Text>
+            <TextInput
+              style={input}
+              value={place}
+              onChangeText={setPlace}
+              placeholder="Road, checkpoint, station or landmark"
+              placeholderTextColor={colors.mutedForeground}
+              maxLength={200}
+            />
+
+            <Text style={[styles.label, { color: colors.text }]}>Date and time (if known)</Text>
+            <TextInput
+              style={input}
+              value={when}
+              onChangeText={setWhen}
+              placeholder="For example: today, about 3 pm"
+              placeholderTextColor={colors.mutedForeground}
+              maxLength={80}
+            />
+
+            <Text style={[styles.label, { color: colors.text }]}>What happened</Text>
+            <TextInput
+              style={[input, styles.multiline]}
+              value={details}
+              onChangeText={setDetails}
+              multiline
+              maxLength={1500}
+              textAlignVertical="top"
+            />
+
+            <Text style={[styles.label, { color: colors.text }]}>Your phone number (optional)</Text>
+            <TextInput
+              style={input}
+              value={phone}
+              onChangeText={setPhone}
+              placeholder="Leave empty to stay anonymous"
+              placeholderTextColor={colors.mutedForeground}
+              keyboardType="phone-pad"
+              maxLength={20}
+            />
+
+            <TouchableOpacity
+              style={[styles.button, sending && { opacity: 0.6 }]}
+              onPress={() => void submit()}
+              disabled={sending}
+            >
+              <Text style={styles.buttonText}>{sending ? "Sending…" : "Send complaint"}</Text>
+            </TouchableOpacity>
+          </>
+        )}
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  content: { paddingHorizontal: 18, gap: 10 },
+  back: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  title: { fontSize: 24, fontFamily: "Inter_700Bold", marginTop: 6 },
+  sub: { fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 20 },
+  label: { fontSize: 14, fontFamily: "Inter_600SemiBold", marginTop: 8 },
+  input: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 15,
+    fontFamily: "Inter_400Regular",
+  },
+  multiline: { minHeight: 120 },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  chip: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11 },
+  chipText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  card: { borderWidth: 1, borderRadius: 16, padding: 16, gap: 8, marginTop: 8 },
+  reference: { fontSize: 20, fontFamily: "Inter_700Bold" },
+  button: {
+    backgroundColor: ACCENT,
+    borderRadius: 14,
+    paddingVertical: 15,
+    alignItems: "center",
+    marginTop: 12,
+  },
+  buttonText: { fontSize: 16, fontFamily: "Inter_700Bold", color: "#fff" },
+});

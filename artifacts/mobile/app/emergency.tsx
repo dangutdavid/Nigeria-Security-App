@@ -1,21 +1,25 @@
 import { Feather } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
+import * as Location from "expo-location";
 import { useRouter } from "expo-router";
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   Linking,
   ScrollView,
   Share,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useColors } from "@/hooks/useColors";
-import { notify } from "@/utils/confirm";
+import { rememberReportKey } from "@/services/myReportKeys";
+import { submitReportOnline } from "@/services/reportRepository";
+import { confirmAction, notify } from "@/utils/confirm";
 
 type ContactType = "hotline" | "ambulance" | "road" | "disaster";
 
@@ -117,6 +121,66 @@ export default function EmergencyScreen() {
     [],
   );
 
+  const [alertPhone, setAlertPhone] = useState("");
+  const [alertSending, setAlertSending] = useState(false);
+  const [alertReference, setAlertReference] = useState<string | null>(null);
+  // One key per alert, so a retry after a dropped connection is not a second alert.
+  const alertKey = useRef("");
+
+  function notSent(reason: string) {
+    notify("Alert not sent", `${reason} Call 112 now.`, () => void callNumber("112"), "Call 112");
+  }
+
+  async function sendAlert() {
+    setAlertSending(true);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== "granted") {
+        notSent("The alert needs your location and location access is off.");
+        return;
+      }
+      const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      const position = `${coords.latitude.toFixed(5)}, ${coords.longitude.toFixed(5)}`;
+      const phone = alertPhone.trim();
+      if (!alertKey.current) alertKey.current = `sos-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      const receipt = await submitReportOnline({
+        clientId: alertKey.current,
+        incidentType: "emergency_alert",
+        description: `Emergency alert sent from the app.${phone ? ` Callback number: ${phone}` : " No callback number given."}`,
+        location: `GPS ${position}`,
+        latitude: coords.latitude,
+        longitude: coords.longitude,
+        accuracy: coords.accuracy ?? undefined,
+        locationSource: "gps",
+        emergencyLevel: "critical",
+        suggestedAgency: "police",
+      });
+      if (!receipt) {
+        notSent("The alert could not reach the Police.");
+        return;
+      }
+      void rememberReportKey(receipt.reference, alertKey.current);
+      alertKey.current = "";
+      setAlertReference(receipt.reference);
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch {
+      notSent("Your location could not be read.");
+    } finally {
+      setAlertSending(false);
+    }
+  }
+
+  function confirmAlert() {
+    confirmAction({
+      title: "Send an emergency alert?",
+      message:
+        "Your current location goes to the Police as an emergency. Send it only if you need help now. A false alert takes help away from someone else.",
+      confirmText: "Send alert",
+      destructive: true,
+      onConfirm: () => void sendAlert(),
+    });
+  }
+
   async function callNumber(number: string) {
     await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
     const url = `tel:${number.replace(/[^+\d]/g, "")}`;
@@ -202,6 +266,56 @@ export default function EmergencyScreen() {
               </TouchableOpacity>
             ))}
           </View>
+        </View>
+
+        <View
+          style={[
+            styles.alertCard,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+        >
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
+            Cannot talk? Send an alert
+          </Text>
+          <Text style={[styles.sectionSub, { color: colors.mutedForeground }]}>
+            Sends your location to the Police as an emergency. If you can
+            speak, calling 112 is faster.
+          </Text>
+          {alertReference ? (
+            <View style={styles.alertSent}>
+              <Feather name="check-circle" size={20} color="#2E7D52" />
+              <Text style={[styles.alertSentText, { color: colors.text }]}>
+                Alert sent to the Police. Reference {alertReference}. Stay
+                where you are if it is safe.
+              </Text>
+            </View>
+          ) : (
+            <>
+              <TextInput
+                value={alertPhone}
+                onChangeText={setAlertPhone}
+                placeholder="Phone number to call you back (optional)"
+                placeholderTextColor={colors.mutedForeground}
+                keyboardType="phone-pad"
+                maxLength={20}
+                style={[
+                  styles.alertInput,
+                  { borderColor: colors.border, color: colors.text },
+                ]}
+              />
+              <TouchableOpacity
+                style={[styles.alertButton, alertSending && { opacity: 0.6 }]}
+                onPress={confirmAlert}
+                disabled={alertSending}
+                activeOpacity={0.85}
+              >
+                <Feather name="alert-octagon" size={20} color="#fff" />
+                <Text style={styles.alertButtonText}>
+                  {alertSending ? "Sending alert…" : "Send emergency alert"}
+                </Text>
+              </TouchableOpacity>
+            </>
+          )}
         </View>
 
         <View style={styles.sectionHeader}>
@@ -400,6 +514,27 @@ const styles = StyleSheet.create({
     lineHeight: 21,
   },
   criticalRow: { flexDirection: "row", gap: 10, marginTop: 12 },
+  alertCard: { borderRadius: 20, borderWidth: 1, padding: 16, gap: 10 },
+  alertInput: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 15,
+    fontFamily: "Inter_400Regular",
+  },
+  alertButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    backgroundColor: "#C0392B",
+    borderRadius: 14,
+    paddingVertical: 16,
+  },
+  alertButtonText: { fontSize: 16, fontFamily: "Inter_700Bold", color: "#fff" },
+  alertSent: { flexDirection: "row", gap: 10, alignItems: "flex-start" },
+  alertSentText: { flex: 1, fontSize: 14, fontFamily: "Inter_500Medium", lineHeight: 20 },
   criticalPill: {
     flex: 1,
     backgroundColor: "rgba(255,255,255,0.16)",

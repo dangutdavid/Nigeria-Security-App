@@ -252,6 +252,17 @@ sequenceDiagram
     A-->>C: status + timeline (reflects reassignments)
 ```
 
+### Emergency alerts and complaints about officers
+
+Both use the ordinary `POST /api/citizen-reports` endpoint with their own incident type:
+
+- `emergency_alert`: sent from the Emergency screen after a confirmation. It carries the
+  phone's GPS position, is marked critical and goes to the Police. The app never keeps it
+  on the device as a fallback: if it cannot be sent, the person is told to call 112.
+- `officer_conduct`: the server assigns it to the `admin` agency at creation, so row-level
+  security hides it from the agency the officer belongs to. Administrators see it under
+  All Incidents and may hand it to an agency by reassigning it.
+
 ### Evidence downloads (signed URLs)
 
 Agency users never get raw file paths. They request

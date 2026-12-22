@@ -1276,6 +1276,8 @@ components:
         - disaster
         - civil_emergency
         - infrastructure_risk
+        - emergency_alert
+        - officer_conduct
         - custom
     LocationSource:
       type: string

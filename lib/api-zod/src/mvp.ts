@@ -151,6 +151,9 @@ export const CitizenIncidentTypeSchema = z.enum([
   "commercial_vehicle_safety_issue",
   "vehicle_documentation_concern",
   "medical",
+  // One-tap emergency alert (location only) and a complaint about an officer.
+  "emergency_alert",
+  "officer_conduct",
   "other",
 ]);
 

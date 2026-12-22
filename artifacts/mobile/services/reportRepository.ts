@@ -93,6 +93,24 @@ export async function submitCitizenReport(
   return submitCitizenIncidentMock(input);
 }
 
+/**
+ * Submit a report that must reach the server to count: an emergency alert or a
+ * complaint about an officer. Unlike submitCitizenReport there is no on-device
+ * fallback, so the caller can tell the person plainly when it was not sent.
+ */
+export async function submitReportOnline(
+  input: CitizenIncidentSubmission,
+): Promise<CitizenIncidentReceipt | null> {
+  const api = await mobileApiFetch<{ report?: CitizenIncidentReceipt }, CitizenIncidentSubmission>({
+    method: "POST",
+    path: "/citizen-reports",
+    body: input,
+  });
+  if (api.ok && api.data.report) return api.data.report;
+  if (!api.ok) logFallback("submitReportOnline", api.error);
+  return null;
+}
+
 export async function trackCitizenReportByReference(
   reference: string,
 ): Promise<CitizenIncidentReceipt | null> {

@@ -33,6 +33,8 @@ export type CitizenIncidentType =
   | "commercial_vehicle_safety_issue"
   | "vehicle_documentation_concern"
   | "medical"
+  | "emergency_alert"
+  | "officer_conduct"
   | "other";
 
 export type CitizenEmergencyLevel = "low" | "medium" | "high" | "critical";
@@ -1073,6 +1075,7 @@ export function formatCitizenAgencyLabel(agency: string): string {
     civil_defence: "Civil Defence / NSCDC",
     dss: "DSS",
     fire_service: "Fire Service",
+    admin: "Oversight Unit",
   };
   return labels[agency] ?? agency.replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase());
 }

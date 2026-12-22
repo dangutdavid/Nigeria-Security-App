@@ -32,5 +32,7 @@ export const IncidentType = {
   disaster: "disaster",
   civil_emergency: "civil_emergency",
   infrastructure_risk: "infrastructure_risk",
+  emergency_alert: "emergency_alert",
+  officer_conduct: "officer_conduct",
   custom: "custom",
 } as const;

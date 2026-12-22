@@ -52,6 +52,12 @@ const PUBLIC_ACTIONS = [
     color: "#8B4513",
   },
   {
+    icon: "shield-off" as const,
+    label: "Report an Officer",
+    route: "/report-officer",
+    color: "#5B4B8A",
+  },
+  {
     icon: "message-circle" as const,
     label: "Ask Assistant",
     route: "/assistant",
