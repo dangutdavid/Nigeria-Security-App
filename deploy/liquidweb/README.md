@@ -106,6 +106,18 @@ The API refuses to start in production if any of these are wrong:
 - `AUTH_SECRET` is missing.
 - `DATA_ENCRYPTION_KEY` is missing.
 
+### First sign-in
+
+A new database has no users. Set `BOOTSTRAP_ADMIN_BADGE` and
+`BOOTSTRAP_ADMIN_PIN` (6-12 characters) in `secrets/api.env` before the first
+start: the API then creates one super admin, but only while no administrator
+exists. Sign in with that badge and PIN, set up two-step verification when
+asked, change the PIN, and create the real accounts from the Users screen.
+Then delete both lines from `secrets/api.env` and restart the API.
+
+Only FRSC and the Police are switched on at first. Switch another agency on
+from the admin Agencies screen when it is needed.
+
 ## 6. Schedule backups and retention
 
 ```sh

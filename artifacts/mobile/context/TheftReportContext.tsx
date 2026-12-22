@@ -91,7 +91,7 @@ export function formatMinutesAgo(reportedAt: string): string {
   return `${Math.floor(h / 24)}d ago`;
 }
 
-const SEED_REPORTS: TheftReport[] = [
+const SAMPLE_REPORTS: TheftReport[] = [
   {
     id: "theft-seed-1",
     plate: "AGL 234 KJ",
@@ -230,6 +230,9 @@ const SEED_REPORTS: TheftReport[] = [
     status: "recovered",
   },
 ];
+
+/** Sample data for demos and development only: a release build starts empty. */
+const SEED_REPORTS: TheftReport[] = demoAccountsEnabled() ? SAMPLE_REPORTS : [];
 
 interface TheftReportContextType {
   reports: TheftReport[];

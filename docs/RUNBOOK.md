@@ -107,6 +107,7 @@ Every response carries `X-Request-Id`.
 - [ ] `EVIDENCE_S3_BUCKET` set (private bucket)
 - [ ] `CORS_ALLOWED_ORIGINS` set to the exact web origins (or empty = native-only)
 - [ ] `ALLOW_DEMO_USERS` **unset** (or `false`) — demo logins must 401
+- [ ] First run only: `BOOTSTRAP_ADMIN_BADGE` / `BOOTSTRAP_ADMIN_PIN` set, first administrator signed in, PIN changed, then both removed
 - [ ] `METRICS_TOKEN` set; scraper configured with it
 - [ ] `SENTRY_DSN` set; release tagged (`SENTRY_RELEASE`)
 - [ ] `ANTHROPIC_API_KEY`/`GEMINI_API_KEY` set server-side only

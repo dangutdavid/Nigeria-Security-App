@@ -1,3 +1,4 @@
+import { demoAccountsEnabled } from "@/services/apiConfig";
 export type VehicleCategory = "private" | "commercial" | "government" | "motorcycle";
 export type VehicleStatus = "valid" | "expired" | "suspended" | "stolen";
 
@@ -356,7 +357,12 @@ export const VEHICLE_DB: VehicleRecord[] = [
   },
 ];
 
+/**
+ * The records above are samples for demos and development. No national
+ * registration database is connected, so a release build finds nothing here.
+ */
 export function lookupVehicle(plate: string): VehicleRecord | null {
+  if (!demoAccountsEnabled()) return null;
   const normalized = plate.replace(/\s+/g, " ").trim().toUpperCase();
   return (
     VEHICLE_DB.find(

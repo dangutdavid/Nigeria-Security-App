@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { demoAccountsEnabled } from "@/services/apiConfig";
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useAgencyRecordSync } from "@/hooks/useAgencyRecordSync";
 
@@ -93,7 +94,7 @@ function makeFailItems(failIdx: number[]): InspectionItem[] {
   );
 }
 
-const SEED_INSPECTIONS: InspectionReport[] = [
+const SAMPLE_INSPECTIONS: InspectionReport[] = [
   {
     id: "ins-001",
     certNumber: "VIO/ABJ/2026/00441",
@@ -268,6 +269,9 @@ const SEED_INSPECTIONS: InspectionReport[] = [
     station: "Ogun VIO Centre",
   },
 ];
+
+/** Sample data for demos and development only: a release build starts empty. */
+const SEED_INSPECTIONS: InspectionReport[] = demoAccountsEnabled() ? SAMPLE_INSPECTIONS : [];
 
 interface InspectionContextType {
   inspections: InspectionReport[];

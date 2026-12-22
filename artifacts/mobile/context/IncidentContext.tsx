@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { demoAccountsEnabled } from "@/services/apiConfig";
 import * as Network from "expo-network";
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useAgencyRecordSync } from "@/hooks/useAgencyRecordSync";
@@ -206,7 +207,7 @@ const IncidentContext = createContext<IncidentContextType>({
 const STORAGE_KEY = "@frsc_incidents_v2";
 const STORAGE_RESET_KEY = "@frsc_incidents_v2_reset";
 
-const SEED_INCIDENTS: Incident[] = [
+const SAMPLE_INCIDENTS: Incident[] = [
   {
     id: "INC-2024-001",
     type: "crash",
@@ -482,6 +483,9 @@ const SEED_INCIDENTS: Incident[] = [
     pendingSync: false,
   },
 ];
+
+/** Sample data for demos and development only: a release build starts empty. */
+const SEED_INCIDENTS: Incident[] = demoAccountsEnabled() ? SAMPLE_INCIDENTS : [];
 
 /** Ids of the bundled sample incidents, used to badge them as demo data. */
 const SEED_INCIDENT_IDS: ReadonlySet<string> = new Set(SEED_INCIDENTS.map((i) => i.id));

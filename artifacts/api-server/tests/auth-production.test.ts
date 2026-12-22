@@ -48,4 +48,43 @@ describe("demo credentials are gated out of production", () => {
     const res = await request(app).post("/api/auth/login").send({ badgeNumber: "FO-001", pin: "1234" });
     expect(res.status).toBe(200);
   });
+
+  describe("first administrator", () => {
+    const dbMode = Boolean(process.env.DATABASE_URL);
+    const bootstrap = { BOOTSTRAP_ADMIN_BADGE: "root-001", BOOTSTRAP_ADMIN_PIN: "73915528" };
+    const login = (app: ReturnType<typeof onLoopback>, pin: string) =>
+      request(app).post("/api/auth/login").send({ badgeNumber: "ROOT-001", pin });
+
+    it.skipIf(!dbMode)("is created when no administrator exists, so someone can sign in", async () => {
+      const { authUsers, getDb, runAsSystem } = await import("@workspace/db");
+      const { inArray } = await import("drizzle-orm");
+      const admins = inArray(authUsers.role, ["admin", "super_admin"]);
+      const setAdmins = (isActive: boolean) =>
+        runAsSystem(() => getDb()!.update(authUsers).set({ isActive }).where(admins));
+      await setAdmins(false);
+      try {
+        const app = await freshApp({ ...prodEnv, ...bootstrap });
+        expect((await login(app, bootstrap.BOOTSTRAP_ADMIN_PIN)).status).toBe(401); // not created yet
+        await (await import("../src/lib/auth")).initAuth();
+        const res = await login(app, bootstrap.BOOTSTRAP_ADMIN_PIN);
+        expect(res.status).toBe(200);
+        expect(res.body.role ?? res.body.user?.role).toBe("super_admin");
+        expect((await login(app, "00000000")).status).toBe(401);
+      } finally {
+        await setAdmins(true);
+        const { eq } = await import("drizzle-orm");
+        await runAsSystem(() => getDb()!.update(authUsers).set({ isActive: false }).where(eq(authUsers.badgeNumber, "ROOT-001")));
+      }
+    });
+
+    it("is not created when an administrator already exists, or the PIN is too short", async () => {
+      const withAdmins = await freshApp({ ...prodEnv, ...bootstrap, ALLOW_DEMO_USERS: "true" });
+      await (await import("../src/lib/auth")).initAuth();
+      expect((await login(withAdmins, bootstrap.BOOTSTRAP_ADMIN_PIN)).status).not.toBe(200);
+
+      const shortPin = await freshApp({ ...prodEnv, ...bootstrap, BOOTSTRAP_ADMIN_PIN: "1234" });
+      await (await import("../src/lib/auth")).initAuth();
+      expect((await login(shortPin, "1234")).status).not.toBe(200);
+    });
+  });
 });

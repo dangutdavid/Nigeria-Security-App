@@ -650,10 +650,48 @@ export const userRepository: UserRepository = createUserRepository();
 export async function initAuth(): Promise<void> {
   try {
     // PRIVILEGE BOUNDARY: startup seeding has no end-user caller.
-    await runAsSystem(() => userRepository.seedDefaults());
+    await runAsSystem(async () => {
+      await userRepository.seedDefaults();
+      await bootstrapFirstAdmin();
+    });
   } catch (err) {
     logger.error({ err }, "Auth seeding failed — login may be limited until the database is reachable");
   }
+}
+
+/**
+ * A new production database has no users, so nobody could sign in to create
+ * the first one. When BOOTSTRAP_ADMIN_BADGE and BOOTSTRAP_ADMIN_PIN are set
+ * and no active administrator exists, this creates one super admin. It does
+ * nothing once any administrator exists, so the variables can (and should)
+ * be removed after the first sign-in.
+ */
+async function bootstrapFirstAdmin(): Promise<void> {
+  const badge = process.env["BOOTSTRAP_ADMIN_BADGE"]?.trim().toUpperCase();
+  const pin = process.env["BOOTSTRAP_ADMIN_PIN"]?.trim();
+  if (!badge || !pin) return;
+  if (userRepository.kind !== "db") {
+    logger.error("BOOTSTRAP_ADMIN_* needs DATABASE_URL — first administrator not created.");
+    return;
+  }
+  if (pin.length < 6 || pin.length > 12) {
+    logger.error("BOOTSTRAP_ADMIN_PIN must be 6 to 12 characters — first administrator not created.");
+    return;
+  }
+  const users = await userRepository.listUsers();
+  if (users.some((user) => isAdminRole(user.role) && user.isActive)) return;
+  if (users.some((user) => user.badgeNumber.toUpperCase() === badge)) {
+    logger.error({ badge }, "BOOTSTRAP_ADMIN_BADGE is already used by another account — first administrator not created.");
+    return;
+  }
+  await userRepository.createUser({
+    badgeNumber: badge,
+    displayName: "Platform Administrator",
+    agency: "admin",
+    role: "super_admin",
+    pin,
+  });
+  logger.warn({ badge }, "Created the first administrator from BOOTSTRAP_ADMIN_*. Sign in, change the PIN, then remove those variables.");
 }
 
 /**

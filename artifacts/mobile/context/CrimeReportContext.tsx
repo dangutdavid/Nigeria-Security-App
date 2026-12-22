@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { demoAccountsEnabled } from "@/services/apiConfig";
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useAgencyRecordSync } from "@/hooks/useAgencyRecordSync";
 
@@ -75,7 +76,7 @@ const now = new Date();
 const daysAgo = (d: number) => new Date(now.getTime() - d * 86400000).toISOString();
 const hrsAgo = (h: number) => new Date(now.getTime() - h * 3600000).toISOString();
 
-const SEED_REPORTS: CrimeReport[] = [
+const SAMPLE_REPORTS: CrimeReport[] = [
   {
     id: "cr-001",
     caseNumber: "NPF/ABJ/2026/001",
@@ -240,6 +241,9 @@ const SEED_REPORTS: CrimeReport[] = [
     notes: "Case file transferred for prosecution.",
   },
 ];
+
+/** Sample data for demos and development only: a release build starts empty. */
+const SEED_REPORTS: CrimeReport[] = demoAccountsEnabled() ? SAMPLE_REPORTS : [];
 
 interface CrimeReportContextType {
   reports: CrimeReport[];

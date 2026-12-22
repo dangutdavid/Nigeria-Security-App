@@ -20,6 +20,10 @@ import { usePatrol } from "@/context/PatrolContext";
 import { useIncidents } from "@/context/IncidentContext";
 import { PlateFlagBanner } from "@/components/PlateFlagBanner";
 import { notify } from "@/utils/confirm";
+import { demoAccountsEnabled } from "@/services/apiConfig";
+
+/** Sample registration records exist only in demo and development builds. */
+const SAMPLE_DATABASE = demoAccountsEnabled();
 
 const RECENT_KEY = "@frsc_recent_plates";
 
@@ -123,12 +127,41 @@ export default function VehicleLookupScreen() {
   const vehicle = result !== "not_found" ? result : null;
 
   const relatedIncidents = useMemo(() => {
-    if (!vehicle) return [];
-    const plate = vehicle.plate.toUpperCase();
+    const searched = vehicle?.plate ?? (result === "not_found" ? query : "");
+    if (!searched.trim()) return [];
+    const plate = searched.toUpperCase();
     return incidents.filter((inc) =>
       inc.vehicles?.some((v) => v.plate?.toUpperCase().replace(/\s/g, "") === plate.replace(/\s/g, ""))
     );
-  }, [vehicle, incidents]);
+  }, [vehicle, result, query, incidents]);
+
+  const relatedCard = relatedIncidents.length > 0 && (
+                <View style={[styles.relatedCard, { backgroundColor: colors.warningLight, borderColor: colors.warning + "40" }]}>
+                  <View style={styles.relatedHeader}>
+                    <Feather name="alert-triangle" size={14} color={colors.warning} />
+                    <Text style={[styles.relatedTitle, { color: colors.warning }]}>
+                      {relatedIncidents.length} incident{relatedIncidents.length > 1 ? "s" : ""} on record for this plate
+                    </Text>
+                  </View>
+                  {relatedIncidents.slice(0, 3).map((inc) => (
+                    <TouchableOpacity
+                      key={inc.id}
+                      style={[styles.relatedRow, { borderTopColor: colors.warning + "30" }]}
+                      onPress={() => router.push(`/case/${inc.id}` as any)}
+                      activeOpacity={0.75}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.relatedRowTitle, { color: colors.text }]} numberOfLines={1}>{inc.title}</Text>
+                        <Text style={[styles.relatedRowMeta, { color: colors.mutedForeground }]}>
+                          {inc.severity.toUpperCase()} · {new Date(inc.dateTime).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
+                        </Text>
+                      </View>
+                      <Feather name="chevron-right" size={14} color={colors.mutedForeground} />
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              
+  );
 
   return (
     <KeyboardAvoidingView
@@ -146,7 +179,7 @@ export default function VehicleLookupScreen() {
             <View style={{ width: 22 }} />
           </View>
           <Text style={styles.headerSub}>
-            FRSC Vehicle Registration Database{recentPlates.length > 0 ? ` · ${recentPlates.length} recent search${recentPlates.length !== 1 ? "es" : ""}` : ""}
+            {SAMPLE_DATABASE ? "FRSC Vehicle Registration Database" : "Stolen vehicles, referrals and case history"}{recentPlates.length > 0 ? ` · ${recentPlates.length} recent search${recentPlates.length !== 1 ? "es" : ""}` : ""}
           </Text>
 
           {/* Search bar */}
@@ -218,10 +251,10 @@ export default function VehicleLookupScreen() {
                   </View>
                 </>
               )}
-              <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>
+              {SAMPLE_DATABASE && <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>
                 SAMPLE PLATES (TAP TO SEARCH)
-              </Text>
-              <View style={styles.quickRow}>
+              </Text>}
+              {SAMPLE_DATABASE && <View style={styles.quickRow}>
                 {QUICK_PLATES.map((p) => (
                   <TouchableOpacity
                     key={p}
@@ -232,11 +265,13 @@ export default function VehicleLookupScreen() {
                     <Text style={[styles.quickChipText, { color: colors.text }]}>{p}</Text>
                   </TouchableOpacity>
                 ))}
-              </View>
+              </View>}
               <View style={[styles.tipBox, { backgroundColor: colors.infoLight, borderColor: colors.info + "30" }]}>
                 <Feather name="info" size={14} color={colors.info} />
                 <Text style={[styles.tipText, { color: colors.info }]}>
-                  In the field, enter the full plate number including state code. Try "FCT 399 RS" for a stolen vehicle alert.
+                  {SAMPLE_DATABASE
+                    ? 'In the field, enter the full plate number including state code. Try "FCT 399 RS" for a stolen vehicle alert.'
+                    : "Enter the full plate number including state code. The search checks stolen-vehicle reports, referrals from other agencies and your agency's cases."}
                 </Text>
               </View>
             </View>
@@ -246,12 +281,19 @@ export default function VehicleLookupScreen() {
           {result === "not_found" && (
             <View style={[styles.notFound, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <Feather name="alert-circle" size={36} color={colors.mutedForeground} />
-              <Text style={[styles.notFoundTitle, { color: colors.text }]}>No Record Found</Text>
+              <Text style={[styles.notFoundTitle, { color: colors.text }]}>
+                {SAMPLE_DATABASE ? "No Record Found" : "No Registration Details"}
+              </Text>
               <Text style={[styles.notFoundSub, { color: colors.mutedForeground }]}>
-                The plate number "{query}" was not found in the FRSC database. Treat as unregistered.
+                {SAMPLE_DATABASE
+                  ? `The plate number "${query}" was not found in the FRSC database. Treat as unregistered.`
+                  : `The national registration database is not connected, so registration details for "${query}" cannot be shown. Any stolen-vehicle report, referral or case for this plate appears on this screen. This does not mean the vehicle is unregistered.`}
               </Text>
             </View>
           )}
+          {result === "not_found" && relatedCard ? (
+            <View style={{ paddingHorizontal: 14, marginTop: 14 }}>{relatedCard}</View>
+          ) : null}
 
           {/* Result */}
           {vehicle && (
@@ -357,33 +399,7 @@ export default function VehicleLookupScreen() {
                 />
               </SectionCard>
 
-              {/* Related incidents */}
-              {relatedIncidents.length > 0 && (
-                <View style={[styles.relatedCard, { backgroundColor: colors.warningLight, borderColor: colors.warning + "40" }]}>
-                  <View style={styles.relatedHeader}>
-                    <Feather name="alert-triangle" size={14} color={colors.warning} />
-                    <Text style={[styles.relatedTitle, { color: colors.warning }]}>
-                      {relatedIncidents.length} incident{relatedIncidents.length > 1 ? "s" : ""} on record for this plate
-                    </Text>
-                  </View>
-                  {relatedIncidents.slice(0, 3).map((inc) => (
-                    <TouchableOpacity
-                      key={inc.id}
-                      style={[styles.relatedRow, { borderTopColor: colors.warning + "30" }]}
-                      onPress={() => router.push(`/case/${inc.id}` as any)}
-                      activeOpacity={0.75}
-                    >
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.relatedRowTitle, { color: colors.text }]} numberOfLines={1}>{inc.title}</Text>
-                        <Text style={[styles.relatedRowMeta, { color: colors.mutedForeground }]}>
-                          {inc.severity.toUpperCase()} · {new Date(inc.dateTime).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
-                        </Text>
-                      </View>
-                      <Feather name="chevron-right" size={14} color={colors.mutedForeground} />
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              )}
+              {relatedCard}
 
               {/* Log to patrol */}
               {activeSession && (
