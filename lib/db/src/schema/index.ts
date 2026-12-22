@@ -641,3 +641,41 @@ export const agencyRecords = pgTable(
     pk: primaryKey({ columns: [table.agency, table.kind, table.id] }),
   }),
 );
+
+/**
+ * Stolen-vehicle registry shared by every agency and, once police confirm a
+ * report, the public. A citizen's report is unverified until police confirm
+ * it, so nobody can publicly flag someone else's plate on their own say-so.
+ * The reporter's name and phone are for police and admins only.
+ */
+export const stolenVehicles = pgTable(
+  "stolen_vehicles",
+  {
+    /** Chosen by the reporting device; unguessable, so it doubles as the reporter's receipt. */
+    id: text("id").primaryKey(),
+    plate: text("plate").notNull(),
+    make: text("make").notNull().default(""),
+    model: text("model").notNull().default(""),
+    color: text("color").notNull().default(""),
+    year: text("year").notNull().default(""),
+    description: text("description").notNull().default(""),
+    location: text("location").notNull().default(""),
+    latitude: doublePrecision("latitude"),
+    longitude: doublePrecision("longitude"),
+    status: text("status").notNull().default("active"),
+    verified: boolean("verified").notNull().default(false),
+    reporterName: text("reporter_name"),
+    contactPhone: text("contact_phone"),
+    citizenReportReference: text("citizen_report_reference"),
+    reportedAt: timestamp("reported_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedBy: text("updated_by"),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => ({
+    plateIdx: index("stolen_vehicles_plate_idx").on(table.plate),
+  }),
+);

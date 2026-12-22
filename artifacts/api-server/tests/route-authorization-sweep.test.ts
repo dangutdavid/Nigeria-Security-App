@@ -62,6 +62,7 @@ const PROTECTED: RouteCheck[] = [
   { method: "delete", path: "/api/agency-records/incident/X-1", anon: [401] },
   { method: "put", path: "/api/agency-records/incident/X-1/files/ev_1", anon: [401] },
   { method: "get", path: "/api/agency-records/incident/X-1/files/ev_1.jpg/url", anon: [401] },
+  { method: "patch", path: "/api/stolen-vehicles/theft-0000000000", anon: [401], body: { verified: true } },
   { method: "get", path: "/api/agency-record-files/frsc/incident/X-1/ev_1.jpg", anon: [403] },
   { method: "get", path: "/api/duty-sessions", anon: [401] },
   { method: "post", path: "/api/duty-sessions/start", anon: [400, 401] },
@@ -76,6 +77,7 @@ const PUBLIC: RouteCheck[] = [
   { method: "get", path: "/api/healthz", anon: [200, 503] },
   { method: "get", path: "/api/agencies", anon: [200] },
   { method: "get", path: "/api/citizen-reports/track/CIR-DOES-NOT-EXIST", anon: [404] },
+  { method: "get", path: "/api/stolen-vehicles", anon: [200] },
 ];
 
 describe("route authorization sweep", () => {

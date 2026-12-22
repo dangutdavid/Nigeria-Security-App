@@ -173,12 +173,12 @@ export default function ReportTheftScreen() {
           <Text style={[styles.successTitle, { color: colors.text }]}>Report Submitted!</Text>
           <Text style={[styles.successPlate, { color: "#C0392B" }]}>{submittedReport.plate}</Text>
           <Text style={[styles.successSub, { color: colors.mutedForeground }]}>
-            Nearby users are being alerted now. The alert radius will expand over the next few hours to reach more people.
+            Police and officers of every agency can see your report now. Once police confirm it, nearby users are alerted, and the alert radius expands over the next few hours to reach more people.
           </Text>
           <View style={[styles.successCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.successRow}>
               <Feather name="radio" size={14} color="#1B5E3B" />
-              <Text style={[styles.successRowText, { color: colors.text }]}>Within 2 miles — alerted immediately</Text>
+              <Text style={[styles.successRowText, { color: colors.text }]}>Within 2 miles — as soon as police confirm</Text>
             </View>
             <View style={styles.successRow}>
               <Feather name="radio" size={14} color="#E67E22" />

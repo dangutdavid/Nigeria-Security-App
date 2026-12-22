@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import pg from "pg";
 import { sql } from "drizzle-orm";
-import { agencyRecords, citizenReports, getDb, runAsSystem, withDbContext, auditEvents } from "@workspace/db";
+import {
+  agencyRecords, auditEvents, citizenReports, getDb, runAsSystem, setScopedLookup, stolenVehicles, withDbContext,
+} from "@workspace/db";
 
 /**
  * Proves isolation is enforced by POSTGRES, not the API: these tests bypass
@@ -72,6 +74,34 @@ describe.skipIf(!dbMode)("Postgres row-level security", () => {
     const touched = await withDbContext(police, () => getDb()!.update(agencyRecords).set({ payload: {} })
       .where(sql`${agencyRecords.id} = 'INC-RLS-1'`).returning({ id: agencyRecords.id }));
     expect(touched).toEqual([]);
+  });
+
+  it("an unconfirmed stolen vehicle report is hidden from the public and only police can change it", async () => {
+    const id = `theft-rls-${Date.now()}`;
+    const anonymous = { role: "anonymous" } as const;
+    const frsc = { role: "officer", agency: "frsc", userId: "u-frsc" } as const;
+    const police = { role: "officer", agency: "police", userId: "u-pol" } as const;
+    const count = () => getDb()!.select({ n: sql<number>`count(*)::int` }).from(stolenVehicles)
+      .where(sql`${stolenVehicles.id} = ${id}`).then((r) => r[0]!.n);
+    const confirm = () => getDb()!.update(stolenVehicles).set({ verified: true })
+      .where(sql`${stolenVehicles.id} = ${id}`).returning({ id: stolenVehicles.id });
+
+    // The public cannot file a report that is already confirmed.
+    const forged = withDbContext(anonymous, () => getDb()!.insert(stolenVehicles).values({ id: `${id}-x`, plate: "RLS-1", verified: true }));
+    expect(await rejectionText(forged)).toMatch(/row-level security/);
+
+    await withDbContext(anonymous, () => getDb()!.insert(stolenVehicles).values({ id, plate: "RLS-1" }));
+    expect(await withDbContext(anonymous, count)).toBe(0);
+    expect(await withDbContext(anonymous, async () => {
+      await setScopedLookup("stolen_vehicle_ids", `theft-other,${id}`);
+      return count();
+    })).toBe(1);
+    expect(await withDbContext(frsc, count)).toBe(1);
+
+    expect(await withDbContext(anonymous, confirm)).toEqual([]);
+    expect(await withDbContext(frsc, confirm)).toEqual([]);
+    expect(await withDbContext(police, confirm)).toEqual([{ id }]);
+    expect(await withDbContext(anonymous, count)).toBe(1);
   });
 
   it("an officer cannot move a report out of their agency (reassignment is admin-only)", async () => {

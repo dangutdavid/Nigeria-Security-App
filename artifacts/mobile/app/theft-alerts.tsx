@@ -11,7 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { confirmAction } from "@/utils/confirm";
+import { confirmAction, notify } from "@/utils/confirm";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import {
@@ -40,10 +40,12 @@ function RadiusBadge({ minutes }: { minutes: number }) {
 
 function TheftCard({
   report,
+  canManage,
   onMarkRecovered,
   onMarkFalseAlarm,
 }: {
   report: NearbyTheftAlert;
+  canManage: boolean;
   onMarkRecovered: (id: string) => void;
   onMarkFalseAlarm: (id: string) => void;
 }) {
@@ -88,6 +90,15 @@ function TheftCard({
         )}
       </View>
 
+      {report.verified === false && (
+        <View style={styles.reporterRow}>
+          <Feather name="clock" size={12} color={colors.mutedForeground} />
+          <Text style={[styles.reporterText, { color: colors.mutedForeground }]}>
+            Awaiting police confirmation
+          </Text>
+        </View>
+      )}
+
       {expanded && (
         <>
           {report.photoUri && (
@@ -109,7 +120,7 @@ function TheftCard({
             </View>
           )}
 
-          <View style={styles.actionRow}>
+          {canManage && <View style={styles.actionRow}>
             <TouchableOpacity
               style={[styles.actionBtn, { backgroundColor: "#1B5E3B" }]}
               onPress={() => onMarkRecovered(report.id)}
@@ -126,7 +137,7 @@ function TheftCard({
               <Feather name="x-circle" size={14} color="#fff" />
               <Text style={styles.actionBtnText}>False Alarm</Text>
             </TouchableOpacity>
-          </View>
+          </View>}
         </>
       )}
     </TouchableOpacity>
@@ -144,7 +155,14 @@ export default function TheftAlertsScreen() {
     locationPermission,
     requestLocationPermission,
     updateReportStatus,
+    canManageReports,
   } = useTheftReports();
+
+  async function setStatus(id: string, status: "recovered" | "false_alarm") {
+    if (!(await updateReportStatus(id, status))) {
+      notify("Not saved", "The report could not be updated. Check your connection and try again.");
+    }
+  }
 
   const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
   const bottomPad = insets.bottom + (Platform.OS === "web" ? 34 : 20);
@@ -158,7 +176,7 @@ export default function TheftAlertsScreen() {
       confirmText: "Yes, Recovered",
       onConfirm: () => {
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        void updateReportStatus(id, "recovered");
+        void setStatus(id, "recovered");
       },
     });
   }
@@ -169,7 +187,7 @@ export default function TheftAlertsScreen() {
       message: "Mark this report as a false alarm?",
       confirmText: "Yes",
       destructive: true,
-      onConfirm: () => void updateReportStatus(id, "false_alarm"),
+      onConfirm: () => void setStatus(id, "false_alarm"),
     });
   }
 
@@ -253,6 +271,7 @@ export default function TheftAlertsScreen() {
         renderItem={({ item }) => (
           <TheftCard
             report={item as NearbyTheftAlert}
+            canManage={canManageReports}
             onMarkRecovered={handleMarkRecovered}
             onMarkFalseAlarm={handleMarkFalseAlarm}
           />

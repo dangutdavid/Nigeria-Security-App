@@ -43,6 +43,7 @@ export function PlateFlagBanner({
             <Text style={styles.meta}>
               {t.location}
               {t.reporterName ? ` · Reported by ${t.reporterName}` : ""}
+              {t.verified === false ? " · Not yet confirmed by police" : ""}
             </Text>
           </View>
         ))}

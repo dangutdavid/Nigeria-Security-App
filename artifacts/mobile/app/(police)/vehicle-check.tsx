@@ -160,7 +160,7 @@ export default function VehicleCheckScreen() {
                       Reported stolen: {r.location} · {timeAgo(r.reportedAt)}
                     </Text>
                     {r.reporterName && (
-                      <Text style={[styles.matchMeta, { color: colors.mutedForeground }]}>Reporter: {r.reporterName} · {r.reporterPhone}</Text>
+                      <Text style={[styles.matchMeta, { color: colors.mutedForeground }]}>Reporter: {r.reporterName}{r.contactPhone ? ` · ${r.contactPhone}` : ""}</Text>
                     )}
                     <Text style={[styles.matchMeta, { color: "#E65100" }]} numberOfLines={2}>{r.description}</Text>
                   </View>

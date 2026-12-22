@@ -2,6 +2,15 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Location from "expo-location";
 import { submitCitizenReport } from "@/services/reportRepository";
 import { uploadReportPhoto } from "@/services/evidenceRepository";
+import { demoAccountsEnabled } from "@/services/apiConfig";
+import {
+  fetchStolenVehicles,
+  mergeRegistry,
+  reportStolenVehicle,
+  updateStolenVehicle,
+} from "@/services/stolenVehicleRepository";
+import { useAuth } from "@/context/AuthContext";
+import { isAdminRole } from "@/lib/permissions";
 import React, {
   createContext,
   useCallback,
@@ -31,7 +40,15 @@ export interface TheftReport {
   status: "active" | "recovered" | "false_alarm";
   /** Backend citizen-report reference when the theft was submitted via API. */
   citizenReportReference?: string;
+  /** False while a citizen's report awaits police confirmation. Absent on local demo data. */
+  verified?: boolean;
+  /** Filed on this device. */
+  mine?: boolean;
+  /** Filed on this device and not yet accepted by the shared registry. */
+  pendingUpload?: boolean;
 }
+
+const REFRESH_INTERVAL_MS = 60000;
 
 export interface NearbyTheftAlert extends TheftReport {
   distanceMiles: number;
@@ -222,10 +239,15 @@ interface TheftReportContextType {
   addReport: (
     report: Omit<TheftReport, "id" | "reportedAt" | "status">,
   ) => Promise<TheftReport>;
+  /** Resolves false when the shared registry refused or could not be reached. */
   updateReportStatus: (
     id: string,
     status: TheftReport["status"],
-  ) => Promise<void>;
+  ) => Promise<boolean>;
+  /** Police confirm a citizen's report, which publishes it as a public alert. */
+  confirmReport: (id: string) => Promise<boolean>;
+  /** Whether the signed-in user may confirm or close reports (police and admins). */
+  canManageReports: boolean;
   requestLocationPermission: () => Promise<boolean>;
 }
 
@@ -235,7 +257,9 @@ const TheftReportContext = createContext<TheftReportContextType>({
   userLocation: null,
   locationPermission: "undetermined",
   addReport: async () => ({} as TheftReport),
-  updateReportStatus: async () => {},
+  updateReportStatus: async () => false,
+  confirmReport: async () => false,
+  canManageReports: false,
   requestLocationPermission: async () => false,
 });
 
@@ -258,6 +282,48 @@ export function TheftReportProvider({
   >("undetermined");
   const locationSubRef = useRef<Location.LocationSubscription | null>(null);
   const [tick, setTick] = useState(0);
+  const { user, apiSessionEstablished } = useAuth();
+  const canManageReports =
+    !!user && (user.agency === "police" || isAdminRole(user.role));
+  const reportsRef = useRef(reports);
+  reportsRef.current = reports;
+  const [loaded, setLoaded] = useState(false);
+
+  /** Replace the list and save it. */
+  const store = useCallback((update: (prev: TheftReport[]) => TheftReport[]) => {
+    setReports((prev) => {
+      const next = update(prev);
+      void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
+  const upload = useCallback(async (report: TheftReport) => {
+    const { status: _s, verified: _v, reportedAt: _r, mine: _m, pendingUpload: _p, photoUri: _u, ...body } = report;
+    const saved = await reportStolenVehicle(body);
+    if (!saved) return;
+    const result = saved === "refused" ? {} : { verified: saved.verified, status: saved.status };
+    store((prev) => prev.map((r) => (r.id === report.id ? { ...r, pendingUpload: false, ...result } : r)));
+  }, [store]);
+
+  /** Bring in the shared registry and retry uploads that have not gone through. */
+  const refresh = useCallback(async () => {
+    const own = reportsRef.current.filter((r) => r.mine);
+    for (const report of own.filter((r) => r.pendingUpload)) await upload(report);
+    const remote = await fetchStolenVehicles(own.map((r) => r.id));
+    if (!remote) return;
+    const isSeed = (r: TheftReport) => demoAccountsEnabled() && r.id.startsWith("theft-seed-");
+    store((prev) => mergeRegistry(prev, remote, isSeed));
+  }, [store, upload]);
+
+  // Refresh once the saved list is loaded, whenever the signed-in user changes
+  // (staff see more than the public), and then once a minute.
+  useEffect(() => {
+    if (!loaded) return;
+    void refresh();
+    const interval = setInterval(() => void refresh(), REFRESH_INTERVAL_MS);
+    return () => clearInterval(interval);
+  }, [loaded, refresh, user?.id, apiSessionEstablished]);
 
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY).then((val) => {
@@ -273,6 +339,7 @@ export function TheftReportProvider({
         setReports(SEED_REPORTS);
         void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(SEED_REPORTS));
       }
+      setLoaded(true);
     });
 
     Location.getForegroundPermissionsAsync().then(({ status }) => {
@@ -412,31 +479,40 @@ export function TheftReportProvider({
 
       const report: TheftReport = {
         ...data,
-        id: `theft-${Date.now()}`,
+        id: `theft-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
         reportedAt: new Date().toISOString(),
         status: "active",
         citizenReportReference,
+        mine: true,
+        pendingUpload: true,
       };
-      setReports((prev) => {
-        const next = [report, ...prev];
-        void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-        return next;
-      });
+      store((prev) => [report, ...prev]);
+      // Share it with every agency; retried on the next refresh if this fails.
+      void upload(report);
       return report;
     },
-    [],
+    [store, upload],
+  );
+
+  /** Change a report on the shared registry, or only on this device for local demo data. */
+  const change = useCallback(
+    async (id: string, patch: { status?: TheftReport["status"]; verified?: boolean }) => {
+      const report = reportsRef.current.find((r) => r.id === id);
+      if (!report) return false;
+      const shared = report.verified !== undefined || report.mine;
+      if (shared && !(await updateStolenVehicle(id, patch))) return false;
+      store((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+      return true;
+    },
+    [store],
   );
 
   const updateReportStatus = useCallback(
-    async (id: string, status: TheftReport["status"]) => {
-      setReports((prev) => {
-        const next = prev.map((r) => (r.id === id ? { ...r, status } : r));
-        void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-        return next;
-      });
-    },
-    [],
+    (id: string, status: TheftReport["status"]) => change(id, { status }),
+    [change],
   );
+
+  const confirmReport = useCallback((id: string) => change(id, { verified: true }), [change]);
 
   return (
     <TheftReportContext.Provider
@@ -447,6 +523,8 @@ export function TheftReportProvider({
         locationPermission,
         addReport,
         updateReportStatus,
+        confirmReport,
+        canManageReports,
         requestLocationPermission,
       }}
     >

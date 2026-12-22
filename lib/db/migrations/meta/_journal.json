@@ -57,6 +57,13 @@
       "when": 1797962265262,
       "tag": "0007_agency_records",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797969746542,
+      "tag": "0008_stolen_vehicles",
+      "breakpoints": true
     }
   ]
 }

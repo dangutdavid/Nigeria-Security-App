@@ -33,6 +33,7 @@ Additional gates:
 | `record:view_agency` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `record:write` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `record:delete` |  | ✓ | ✓ |  | ✓ |
+| `stolen_vehicle:update` (police and admins only) | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `agency:manage` |  |  |  | ✓ | ✓ |
 | `user:manage` |  |  |  | ✓ | ✓ |
 | `audit:read` |  |  |  | ✓ | ✓ |

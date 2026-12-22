@@ -42,7 +42,7 @@ export function currentDbContext(): DbSecurityContext | undefined {
   return dbContextStorage.getStore()?.context;
 }
 
-const KNOWN_LOOKUPS = new Set(["reference", "client_id", "evidence_id"]);
+const KNOWN_LOOKUPS = new Set(["reference", "client_id", "evidence_id", "stolen_vehicle_ids"]);
 
 export async function applyContext(client: pg.PoolClient, context: DbSecurityContext): Promise<void> {
   await client.query(
@@ -58,7 +58,10 @@ export async function applyContext(client: pg.PoolClient, context: DbSecurityCon
  * citizen can't enumerate other people's reports even via a code bug.
  * Must be called inside an active context.
  */
-export async function setScopedLookup(kind: "reference" | "client_id" | "evidence_id", value: string): Promise<void> {
+export async function setScopedLookup(
+  kind: "reference" | "client_id" | "evidence_id" | "stolen_vehicle_ids",
+  value: string,
+): Promise<void> {
   if (!KNOWN_LOOKUPS.has(kind)) throw new Error(`Unknown scoped lookup ${kind}`);
   const scoped = dbContextStorage.getStore();
   if (!scoped) return; // in-memory mode / no DB context: nothing to scope

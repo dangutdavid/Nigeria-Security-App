@@ -20,6 +20,7 @@ import {
   updateReportStatus as updateCitizenReportStatus,
 } from "@/services/reportRepository";
 import { useAuth } from "@/context/AuthContext";
+import { notify } from "@/utils/confirm";
 
 const PRIMARY = "#1A3A6C";
 
@@ -28,7 +29,12 @@ export default function PoliceStolenAlertsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user } = useAuth();
-  const { reports: theftReports, updateReportStatus } = useTheftReports();
+  const { reports: theftReports, updateReportStatus, confirmReport } = useTheftReports();
+
+  /** Runs a registry change and tells the officer if it did not go through. */
+  async function saved(change: Promise<boolean>) {
+    if (!(await change)) notify("Not saved", "The report could not be updated. Check your connection and try again.");
+  }
   const [citizenAlerts, setCitizenAlerts] = useState<CitizenIncidentReceipt[]>([]);
 
   const loadCitizenAlerts = useCallback(async () => {
@@ -136,22 +142,36 @@ export default function PoliceStolenAlertsScreen() {
                 {r.description ? (
                   <Text style={[styles.descText, { color: colors.mutedForeground }]} numberOfLines={2}>{r.description}</Text>
                 ) : null}
+                {r.verified === false ? (
+                  <Text style={[styles.reporterText, { color: "#B9651B" }]}>
+                    Reported by a citizen. Not shown to the public until you confirm it.
+                  </Text>
+                ) : null}
                 {r.reporterName ? (
                   <Text style={[styles.reporterText, { color: colors.mutedForeground }]}>
                     Reporter: {r.reporterName} {r.contactPhone ? `· ${r.contactPhone}` : ""}
                   </Text>
                 ) : null}
                 <View style={styles.actions}>
+                  {r.verified === false ? (
+                    <TouchableOpacity
+                      style={[styles.actionBtn, { backgroundColor: PRIMARY + "12", borderColor: PRIMARY + "33" }]}
+                      onPress={() => saved(confirmReport(r.id))}
+                    >
+                      <Feather name="shield" size={14} color={PRIMARY} />
+                      <Text style={[styles.actionText, { color: PRIMARY }]}>Confirm</Text>
+                    </TouchableOpacity>
+                  ) : null}
                   <TouchableOpacity
                     style={[styles.actionBtn, { backgroundColor: "#388E3C18", borderColor: "#388E3C33" }]}
-                    onPress={() => updateReportStatus(r.id, "recovered")}
+                    onPress={() => saved(updateReportStatus(r.id, "recovered"))}
                   >
                     <Feather name="check" size={14} color="#388E3C" />
                     <Text style={[styles.actionText, { color: "#388E3C" }]}>Mark Recovered</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.actionBtn, { backgroundColor: colors.muted, borderColor: colors.border }]}
-                    onPress={() => updateReportStatus(r.id, "false_alarm")}
+                    onPress={() => saved(updateReportStatus(r.id, "false_alarm"))}
                   >
                     <Feather name="x" size={14} color={colors.mutedForeground} />
                     <Text style={[styles.actionText, { color: colors.mutedForeground }]}>False Alarm</Text>

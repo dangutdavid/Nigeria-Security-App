@@ -20,6 +20,7 @@ export const CAPABILITY_MATRIX = {
   "record:view_agency": ["officer", "supervisor", "commander", "admin", "super_admin"],
   "record:write": ["officer", "supervisor", "commander", "admin", "super_admin"],
   "record:delete": ["supervisor", "commander", "super_admin"],
+  "stolen_vehicle:update": ["officer", "supervisor", "commander", "admin", "super_admin"],
   "agency:manage": ["admin", "super_admin"],
   "user:manage": ["admin", "super_admin"],
   "audit:read": ["admin", "super_admin"],

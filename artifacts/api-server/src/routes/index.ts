@@ -14,6 +14,7 @@ import evidenceRouter from "./evidence";
 import auditRouter from "./audit";
 import opsRouter from "./ops";
 import agencyRecordsRouter from "./agency-records";
+import stolenVehiclesRouter from "./stolen-vehicles";
 import mvpRouter from "./mvp";
 
 const router: IRouter = Router();
@@ -49,6 +50,8 @@ router.use(auditRouter);
 router.use(opsRouter);
 // Officer-filed records shared across an agency's devices.
 router.use(agencyRecordsRouter);
+// Stolen-vehicle registry: public reporting and confirmed alerts, staff plate checks.
+router.use(stolenVehiclesRouter);
 
 // SECURITY: the legacy MVP router derives the actor from client-supplied
 // `x-agency` / `x-user-role` / `x-user-id` headers and bypasses token auth

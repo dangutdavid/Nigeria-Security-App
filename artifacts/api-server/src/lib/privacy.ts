@@ -5,6 +5,7 @@ import { citizenReportStore, type CitizenReportRecord } from "./citizenReportSto
 import { evidenceStorage } from "./evidenceStorage";
 import { evidenceStore } from "./evidenceStore";
 import { notificationStore } from "./notificationStore";
+import { stolenVehicleStore } from "./stolenVehicleStore";
 import { logger } from "./logger";
 
 /**
@@ -84,6 +85,7 @@ export async function eraseCitizenReport(report: CitizenReportRecord, reason: st
     }
   }
   await citizenReportStore.anonymize(report.id, reason);
+  await stolenVehicleStore.clearPersonalData(report.reference);
   return { evidenceDeleted: removed.length };
 }
 
