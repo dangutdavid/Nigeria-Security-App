@@ -14,13 +14,15 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
+import { demoAccountsEnabled, shouldUseApi } from "@/services/apiConfig";
+import { changePin } from "@/services/authRepository";
 import { notify } from "@/utils/confirm";
 
 export default function ChangePinScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { user, login, resetPin, cancelMfa } = useAuth();
+  const { user, login, resetPin, cancelMfa, apiSessionEstablished } = useAuth();
 
   const [currentPin, setCurrentPin] = useState("");
   const [newPin, setNewPin] = useState("");
@@ -53,18 +55,28 @@ export default function ChangePinScreen() {
     }
 
     setSaving(true);
-    // Verify current PIN by attempting login
-    const result = await login(user?.badgeNumber ?? "", currentPin);
-    // With two-step verification on, a correct PIN yields "mfa_required" (the
-    // server accepted the PIN and asked for the second step) — that still
-    // proves the current PIN. Drop the pending challenge; we're not signing in.
-    const pinAccepted = result === "ok" || result === "mfa_required" || result === "mfa_enrollment_required";
-    if (result === "mfa_required") cancelMfa();
-    if (!pinAccepted) {
+    const stop = (title: string, message: string) => {
       setSaving(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      notify("Incorrect PIN", "Your current PIN is incorrect.");
-      return;
+      notify(title, message);
+    };
+    // The server holds the real PIN, so the change happens there. Only demo
+    // accounts, which the server keeps no PIN for, are changed on the device.
+    const onServer = shouldUseApi() && apiSessionEstablished ? await changePin(currentPin, newPin) : "unavailable";
+    if (onServer === "incorrect") return stop("Incorrect PIN", "Your current PIN is incorrect.");
+    if (onServer === "locked") return stop("Account Locked", "Too many failed attempts. Try again later.");
+    if (onServer === "failed" || (onServer === "unavailable" && !demoAccountsEnabled())) {
+      return stop("Could Not Change PIN", "Check your connection and try again.");
+    }
+    if (onServer === "unavailable") {
+      // Verify current PIN by attempting login
+      const result = await login(user?.badgeNumber ?? "", currentPin);
+      // With two-step verification on, a correct PIN yields "mfa_required" (the
+      // server accepted the PIN and asked for the second step) — that still
+      // proves the current PIN. Drop the pending challenge; we're not signing in.
+      const pinAccepted = result === "ok" || result === "mfa_required" || result === "mfa_enrollment_required";
+      if (result === "mfa_required") cancelMfa();
+      if (!pinAccepted) return stop("Incorrect PIN", "Your current PIN is incorrect.");
     }
 
     await resetPin(user?.id ?? "", newPin);

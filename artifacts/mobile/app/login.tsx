@@ -204,17 +204,9 @@ export default function LoginScreen() {
             }
           </TouchableOpacity>
 
-          {demoAccountsEnabled() ? (
-            <TouchableOpacity onPress={() => router.push("/forgot-pin")} style={styles.forgotBtn}>
-              <Text style={[styles.forgotText, { color: primaryColor }]}>Forgot PIN?</Text>
-            </TouchableOpacity>
-          ) : (
-            <View style={styles.forgotBtn}>
-              <Text style={[styles.forgotText, { color: primaryColor }]}>
-                Forgot your PIN? Ask your administrator to reset it.
-              </Text>
-            </View>
-          )}
+          <TouchableOpacity onPress={() => router.push("/forgot-pin")} style={styles.forgotBtn}>
+            <Text style={[styles.forgotText, { color: primaryColor }]}>Forgot PIN?</Text>
+          </TouchableOpacity>
         </View>
 
         {/* Demo hints */}

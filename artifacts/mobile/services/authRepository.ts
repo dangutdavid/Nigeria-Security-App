@@ -227,3 +227,25 @@ export async function resetPin(
   if (api.ok) return Boolean(api.data.ok);
   return local.resetPin ? local.resetPin(badgeNumber, newPin) : false;
 }
+
+/**
+ * Change the signed-in user's PIN on the server. "unavailable" means the
+ * server keeps no PIN for this account (demo accounts); "failed" covers
+ * everything else (offline, signed out, server error).
+ */
+export async function changePin(
+  currentPin: string,
+  newPin: string,
+): Promise<"ok" | "incorrect" | "locked" | "unavailable" | "failed"> {
+  const api = await mobileApiFetch<{ ok?: boolean }, { currentPin: string; newPin: string }>({
+    method: "POST",
+    path: "/auth/pin/change",
+    requireAuth: true,
+    body: { currentPin, newPin },
+  });
+  if (api.ok) return "ok";
+  if (api.status === 422) return "incorrect";
+  if (api.status === 429) return "locked";
+  if (api.status === 409) return "unavailable";
+  return "failed";
+}

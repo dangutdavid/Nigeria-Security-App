@@ -3,7 +3,15 @@ import React, { createContext, useContext, useEffect, useRef, useState } from "r
 import { AppState } from "react-native";
 
 import { createAuditEvent } from "@/services/auditLogService";
-import { clearApiSession, establishApiSession, validateApiSession, type MfaMethod } from "@/services/authRepository";
+import {
+  clearApiSession,
+  establishApiSession,
+  requestOtp as requestOtpOnApi,
+  resetPin as resetPinOnApi,
+  validateApiSession,
+  verifyOtp as verifyOtpOnApi,
+  type MfaMethod,
+} from "@/services/authRepository";
 import { sendMfaSms, verifyMfa } from "@/services/mfaRepository";
 import { demoAccountsEnabled, shouldUseApi } from "@/services/apiConfig";
 
@@ -747,7 +755,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return seedRecords.map((record) => record.user);
   }
 
-  async function requestOtp(badgeNumber: string, email: string): Promise<{ result: OtpResult; code?: string }> {
+  async function localRequestOtp(badgeNumber: string, email: string): Promise<{ result: OtpResult; code?: string }> {
     // On-device PIN reset only changes the demo accounts' local PINs.
     if (!demoAccountsEnabled()) return { result: "not_found" };
     const entry = records.find((r) => r.user.badgeNumber.toUpperCase() === badgeNumber.toUpperCase());
@@ -759,7 +767,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { result: "sent", code };
   }
 
-  async function verifyOtp(badgeNumber: string, code: string): Promise<OtpVerifyResult> {
+  async function localVerifyOtp(badgeNumber: string, code: string): Promise<OtpVerifyResult> {
     const raw = await AsyncStorage.getItem(OTP_STORAGE_KEY);
     if (!raw) return "invalid";
     const otp: PendingOtp = JSON.parse(raw);
@@ -774,7 +782,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return "ok";
   }
 
-  async function resetPinWithOtp(badgeNumber: string, newPin: string): Promise<boolean> {
+  async function localResetPinWithOtp(badgeNumber: string, newPin: string): Promise<boolean> {
     const verified = await AsyncStorage.getItem(OTP_VERIFIED_KEY);
     if (verified !== badgeNumber.toUpperCase()) return false;
     const entry = records.find((r) => r.user.badgeNumber.toUpperCase() === badgeNumber.toUpperCase());
@@ -783,6 +791,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await AsyncStorage.removeItem(OTP_VERIFIED_KEY);
     return true;
   }
+
+  // PIN recovery goes to the server; the on-device versions above only serve
+  // demo accounts when the server cannot be reached or API mode is off.
+  const requestOtp = (badgeNumber: string, email: string) =>
+    requestOtpOnApi(badgeNumber, email, { requestOtp: localRequestOtp });
+  const verifyOtp = (badgeNumber: string, code: string) =>
+    verifyOtpOnApi(badgeNumber, code, { verifyOtp: localVerifyOtp });
+  const resetPinWithOtp = (badgeNumber: string, newPin: string) =>
+    resetPinOnApi(badgeNumber, newPin, { resetPin: localResetPinWithOtp });
 
   const allUsers = records.map((r) => r.user);
 

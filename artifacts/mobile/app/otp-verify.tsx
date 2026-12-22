@@ -97,7 +97,9 @@ export default function OtpVerifyScreen() {
       setError("");
       notify(
         "New Code Sent",
-        `A new 6-digit code has been sent.\n\n(Demo mode — your code is: ${code})`
+        code
+          ? `A new 6-digit code has been issued.\n\n(Demo mode — your code is: ${code})`
+          : "A new 6-digit code has been sent to the device registered to this badge."
       );
     } else {
       notify("Error", "Could not resend code. Please try again.");
@@ -137,9 +139,9 @@ export default function OtpVerifyScreen() {
             Verify Your Identity
           </Text>
           <Text style={[styles.desc, { color: colors.mutedForeground }]}>
-            Enter the 6-digit code sent to{"\n"}
+            Enter the 6-digit code for badge{"\n"}
             <Text style={{ color: colors.primary, fontFamily: "Inter_600SemiBold" }}>
-              {email}
+              {badge}
             </Text>
           </Text>
 

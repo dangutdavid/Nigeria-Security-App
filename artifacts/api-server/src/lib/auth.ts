@@ -673,6 +673,12 @@ export function findUserByBadgeForRecovery(badgeNumber: string) {
 }
 
 /** Pre-session PIN reset after a verified OTP grant (PRIVILEGE BOUNDARY). */
+/** Set a signed-in user's own PIN; false when PINs are not stored (demo mode). */
+export async function changeOwnPin(userId: string, newPin: string): Promise<boolean> {
+  if (userRepository.kind !== "db") return false;
+  return runAsSystem(() => userRepository.resetPin(userId, newPin));
+}
+
 export function resetPinByBadgeForRecovery(badgeNumber: string, newPin: string) {
   return runAsSystem(() => userRepository.resetPinByBadge(badgeNumber, newPin));
 }

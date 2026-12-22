@@ -99,3 +99,41 @@ describe("auth", () => {
     expect(res.body.result).toBe("not_found");
   });
 });
+
+describe("changing your own PIN", () => {
+  const dbMode = Boolean(process.env.DATABASE_URL);
+  const change = (token: string | null, body: Record<string, string>) => {
+    const req = request(app).post("/api/auth/pin/change");
+    return (token ? req.set("Authorization", `Bearer ${token}`) : req).send(body);
+  };
+
+  it("needs a session, the right current PIN, and a different new PIN", async () => {
+    expect((await change(null, { currentPin: "1234", newPin: "5678" })).status).toBe(401);
+    const token = await loginAs("VIO-001");
+    const wrong = await change(token, { currentPin: "0000", newPin: "5678" });
+    expect(wrong.status).toBe(422);
+    expect(wrong.body.code).toBe("incorrect_pin");
+    expect((await change(token, { currentPin: "1234", newPin: "1234" })).status).toBe(400);
+    expect((await change(token, { currentPin: "1234", newPin: "12" })).status).toBe(400);
+  });
+
+  it.skipIf(dbMode)("reports that demo accounts have no stored PIN to change", async () => {
+    const res = await change(await loginAs("VIO-001"), { currentPin: "1234", newPin: "5678" });
+    expect(res.status).toBe(409);
+    expect((await request(app).post("/api/auth/login").send({ badgeNumber: "VIO-001", pin: "1234" })).status).toBe(200);
+  });
+
+  it.skipIf(!dbMode)("replaces the PIN: the old one stops working and the new one signs in", async () => {
+    const admin = await loginAs("ADMIN-001");
+    const badgeNumber = `PC-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    await request(app)
+      .post("/api/admin/users")
+      .set("Authorization", `Bearer ${admin}`)
+      .send({ badgeNumber, displayName: "Pin Change Test", agency: "frsc", role: "officer", pin: "4321" })
+      .expect(201);
+    const token = await loginAs(badgeNumber, "4321");
+    expect((await change(token, { currentPin: "4321", newPin: "8765" })).status).toBe(200);
+    expect((await request(app).post("/api/auth/login").send({ badgeNumber, pin: "4321" })).status).toBe(401);
+    expect((await request(app).post("/api/auth/login").send({ badgeNumber, pin: "8765" })).status).toBe(200);
+  });
+});

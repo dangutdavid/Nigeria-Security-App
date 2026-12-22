@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { z } from "zod";
 import { AuthLoginSchema } from "@workspace/api-zod";
 import {
+  changeOwnPin,
   authenticate,
   findUserByBadgeForRecovery,
   resetPinByBadgeForRecovery,
@@ -17,7 +18,7 @@ import { clearLoginFailures, isLockedOut, lockoutMinutes, recordLoginFailure } f
 import { consumeResetGrant, issueOtp, verifyOtp } from "../lib/otpStore";
 import { rateLimit } from "../lib/rateLimit";
 import { deliverOtp } from "../lib/pushDispatch";
-import { getAuth } from "../middlewares/authMiddleware";
+import { getAuth, requireAuth } from "../middlewares/authMiddleware";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
@@ -261,6 +262,66 @@ router.post("/auth/pin/reset", loginLimiter, async (req, res) => {
   } catch (error) {
     logger.error({ err: error }, "PIN reset failed");
     res.status(500).json({ ok: false, error: "Internal error resetting the PIN." });
+  }
+});
+
+// ---- Change your own PIN (signed in) ----------------------------------------
+
+const PinChangeSchema = z.object({
+  currentPin: z.string().min(1).max(12),
+  newPin: z.string().regex(/^\d{4,12}$/, "PIN must be 4-12 digits"),
+});
+
+// POST /api/auth/pin/change — a signed-in user sets a new PIN after proving the
+// current one. A wrong current PIN counts towards the account lockout, so a
+// stolen session cannot be used to guess the PIN.
+router.post("/auth/pin/change", loginLimiter, async (req, res) => {
+  const auth = requireAuth(req, res);
+  if (!auth) return;
+  const parsed = PinChangeSchema.safeParse(req.body);
+  if (!parsed.success || parsed.data.newPin === parsed.data.currentPin) {
+    res.status(400).json({ error: "Enter your current PIN and a different new PIN of 4-12 digits." });
+    return;
+  }
+  try {
+    if (await isLockedOut(auth.badgeNumber)) {
+      res.setHeader("Retry-After", String(lockoutMinutes() * 60));
+      res.status(429).json({
+        error: `Too many failed attempts. This account is locked for ${lockoutMinutes()} minutes.`,
+        code: "account_locked",
+      });
+      return;
+    }
+    const outcome = await authenticate(auth.badgeNumber, parsed.data.currentPin, auth.agency);
+    if (!outcome.ok) {
+      await recordLoginFailure(auth.badgeNumber);
+      recordAuditEvent({
+        type: "auth",
+        title: "PIN change refused",
+        detail: `Wrong current PIN given for ${auth.badgeNumber}`,
+        severity: "warning",
+        actorUserId: auth.sub,
+        actorAgency: auth.agency,
+      });
+      // 422, not 401: the session is valid, so the app must not treat this as signed out.
+      res.status(422).json({ error: "Your current PIN is incorrect.", code: "incorrect_pin" });
+      return;
+    }
+    if (!(await changeOwnPin(auth.sub, parsed.data.newPin))) {
+      res.status(409).json({ error: "PINs cannot be changed for demo accounts.", code: "pin_not_stored" });
+      return;
+    }
+    recordAuditEvent({
+      type: "auth",
+      title: "PIN changed",
+      detail: `${auth.name} (${auth.badgeNumber}) changed their PIN`,
+      actorUserId: auth.sub,
+      actorAgency: auth.agency,
+    });
+    res.json({ ok: true });
+  } catch (error) {
+    logger.error({ err: error }, "PIN change failed");
+    res.status(500).json({ error: "Internal error changing the PIN." });
   }
 });
 

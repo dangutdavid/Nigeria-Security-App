@@ -66,7 +66,14 @@ router.put("/agency-records/:kind/:id", async (req, res) => {
     return;
   }
   try {
-    res.json({ record: await agencyRecordStore.save(key, body.data.payload, auth.sub) });
+    const before = uploadedFileNames(key, (await agencyRecordStore.get(key))?.payload);
+    const record = await agencyRecordStore.save(key, body.data.payload, auth.sub);
+    // Erase photos the record no longer refers to (removed or replaced).
+    const kept = new Set(uploadedFileNames(key, record.payload));
+    for (const name of before) {
+      if (!record.deleted && !kept.has(name)) await evidenceStorage.delete(fileKey(key, name));
+    }
+    res.json({ record });
   } catch (error) {
     fail(res, error);
   }

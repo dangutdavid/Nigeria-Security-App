@@ -381,8 +381,9 @@ account's own devices, supply-chain cooldown on npm installs.
    in development or when a build sets `EXPO_PUBLIC_ALLOW_DEMO_USERS=true`
    (`demoAccountsEnabled()` in `services/apiConfig.ts`). In a release build,
    signing in needs the server; an officer who is already signed in keeps working
-   offline. On-device PIN reset is likewise demo-only: real PIN resets go through
-   an administrator.
+   offline. PIN recovery (`/auth/otp/*`, `/auth/pin/reset`) and changing your
+   own PIN (`/auth/pin/change`) happen on the server; the on-device versions only
+   serve demo accounts.
 5. **Rate limits and token revocation are per-process** — a second API instance would
    not see the first one's counters or revocations. Redis is required before
    horizontal scaling (see §9).

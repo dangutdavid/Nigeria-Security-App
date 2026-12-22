@@ -57,13 +57,13 @@ export default function ForgotPinScreen() {
       return;
     }
 
-    // In a real system the OTP would be sent via email.
-    // Since this is offline-first, we display it in an alert to simulate delivery.
+    // The server sends the code as a notification to the officer's own
+    // registered device. Demo and development servers also return it here.
     confirmAction({
-      title: "OTP Sent",
-      message:
-        `A 6-digit code has been sent to ${email.trim()}.\n\n` +
-        `(Demo mode — your code is: ${code})`,
+      title: "Code Sent",
+      message: code
+        ? `A 6-digit code has been issued.\n\n(Demo mode — your code is: ${code})`
+        : "A 6-digit code has been sent as a notification to the device registered to this badge.",
       confirmText: "Enter Code",
       cancelText: "Back to Sign In",
       onConfirm: () =>

@@ -143,6 +143,21 @@ describe("agency records (officer-filed records shared across devices)", () => {
       .send(Buffer.from("%PDF"));
     expect(pdf.status).toBe(415);
 
+    // Removing a photo from the record erases its file; the others stay.
+    const second = await request(app)
+      .put(`/api/agency-records/incident/${id}/files/ev_3`)
+      .set(bearer(officer))
+      .set("Content-Type", "image/png")
+      .send(photo);
+    const secondLink = await request(app).get(`/api/agency-records/incident/${id}/files/ev_3.png/url`).set(bearer(officer));
+    const both = [{ id: "ev_1", uri: "", remote: upload.body.remote }, { id: "ev_3", uri: "", remote: second.body.remote }];
+    const save = (evidence: unknown[]) =>
+      request(app).put(`/api/agency-records/incident/${id}`).set(bearer(officer)).send({ payload: { id, evidence } }).expect(200);
+    await save(both);
+    await save([both[0]]);
+    expect((await request(app).get(`/api${secondLink.body.path}`)).status).toBe(404);
+    expect((await request(app).get(`/api${link.body.path}`)).status).toBe(200);
+
     // Deleting the record erases its photos.
     await request(app).delete(`/api/agency-records/incident/${id}`).set(bearer(supervisor)).expect(200);
     expect((await request(app).get(`/api${link.body.path}`)).status).toBe(404);

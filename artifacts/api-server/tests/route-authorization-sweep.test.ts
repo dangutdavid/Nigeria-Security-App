@@ -56,6 +56,7 @@ const PROTECTED: RouteCheck[] = [
   { method: "post", path: "/api/agency-units", anon: [400, 401], body: { agency: "frsc", name: "Unit 1" } },
   { method: "get", path: "/api/case-types?agency=frsc", anon: [401] },
   { method: "post", path: "/api/case-types", anon: [400, 401], body: { agency: "frsc", name: "Type 1" } },
+  { method: "post", path: "/api/auth/pin/change", anon: [401], body: { currentPin: "1234", newPin: "5678" } },
   { method: "get", path: "/api/agency-records/incident", anon: [401] },
   { method: "put", path: "/api/agency-records/incident/X-1", anon: [401], body: { payload: { id: "X-1" } } },
   { method: "delete", path: "/api/agency-records/incident/X-1", anon: [401] },
