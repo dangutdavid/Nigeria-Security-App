@@ -224,6 +224,7 @@ against production infrastructure.
 | 7 | Server-authoritative mobile login; no demo seed in prod | 2 | ✅ done |
 | 8 | Evidence attach bound to submitter | 2 | ✅ done |
 | 9 | AUTH_SECRET rotation support | 2 | ✅ done |
+| 9a | Independent security audit against the OWASP API Top 10; findings fixed (see `docs/security/PERMISSIONS.md`, "Additional gates") | 2 | ✅ done, December 2026 |
 | 10 | Sentry both sides + metrics + alerts | 3 | 🟡 code wired; alerts need live infrastructure |
 | 11 | k6 load baseline | 3 | 🟡 local baseline passed (0 errors, p95 322 ms at 50 users); not yet run against a deployment |
 | 12 | Managed Postgres + PITR + deploy-time migrate | 4 | 🟡 Liquid Web kit runs Postgres with encrypted nightly backups; no PITR |

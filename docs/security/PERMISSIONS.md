@@ -18,7 +18,27 @@ Additional gates:
   production by default) can only enrol until a second factor is set up.
 - **Session lifetime and automatic sign-out.** `SESSION_TTL_HOURS` sets the
   token lifetime, and the app signs staff out after time in the background.
+  A sign-in can be refreshed for at most `SESSION_MAX_AGE_HOURS` (7 days).
+- **Sessions follow the account.** Every request checks the account behind the
+  token. Suspending an account, changing its role or agency, or resetting its
+  PIN or two-step verification ends its sessions at once.
 - **Account lockout.** 10 failed PINs lock the badge for 15 minutes.
+- **PIN rule.** Outside sample-account mode a PIN is 6 to 12 digits and not a
+  repeated digit or a plain run.
+- **Changing two-step verification** needs a current authenticator or recovery
+  code once a method is set up; a session alone is not enough.
+- **Administrator rank.** Only a super administrator may create, change,
+  suspend or reset a super administrator. Nobody may change their own role,
+  agency or status. Every user-management action is audited.
+- **Forgotten PIN.** In production the answer to a reset request does not
+  reveal whether a badge exists. Setting the new PIN needs the single-use
+  token returned when the code was verified.
+- **Report references** carry 8 random characters, and lookups by reference
+  are rate-limited per address (`REFERENCE_LOOKUP_RATE_MAX`, 120 per 10
+  minutes). The public tracking view names the agency, not the officer.
+- **Evidence** is written once, checked against its declared type, limited to
+  20 items per report, and attached only by the submitter or the agency
+  holding the case.
 
 ## Matrix
 
