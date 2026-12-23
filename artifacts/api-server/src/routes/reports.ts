@@ -23,11 +23,18 @@ function fail(res: Response, error: unknown) {
   res.status(500).json({ error: "Internal error processing the report request." });
 }
 
+// A list answers with the most recent reports, not the whole table: 500 unless
+// the caller asks for another number, and never more than 1000.
+function listLimit(query: unknown): number {
+  const asked = Number((query as { limit?: unknown }).limit);
+  return Number.isInteger(asked) && asked > 0 ? Math.min(asked, 1000) : 500;
+}
+
 // PART 1 — All reports: admin / super_admin only.
 router.get("/reports", async (req, res) => {
   if (!requireCapability(req, res, "report:view_all")) return;
   try {
-    const reports = await citizenReportStore.list();
+    const reports = await citizenReportStore.list(listLimit(req.query));
     res.json({ reports: reports.map(toReportPayload) });
   } catch (error) {
     fail(res, error);
@@ -38,7 +45,7 @@ router.get("/reports", async (req, res) => {
 router.get("/agencies/:agency/reports", async (req, res) => {
   if (!requireCapability(req, res, "report:view_agency", { agency: req.params.agency })) return;
   try {
-    const reports = await citizenReportStore.listByAgency(req.params.agency);
+    const reports = await citizenReportStore.listByAgency(req.params.agency, listLimit(req.query));
     res.json({ reports: reports.map(toReportPayload) });
   } catch (error) {
     fail(res, error);

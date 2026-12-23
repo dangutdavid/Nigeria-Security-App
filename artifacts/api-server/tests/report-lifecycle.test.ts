@@ -118,6 +118,20 @@ describe("citizen report lifecycle", () => {
   });
 });
 
+describe("report lists", () => {
+  it("return the most recent reports up to the limit asked for", async () => {
+    await submitReport();
+    const newest = await submitReport();
+    const officer = await loginAs("FO-001");
+    const list = (query: string) => request(app).get(`/api/agencies/frsc/reports${query}`).set("Authorization", `Bearer ${officer}`);
+    const one = await list("?limit=1");
+    expect(one.status).toBe(200);
+    expect(one.body.reports).toHaveLength(1);
+    expect(one.body.reports[0].reference).toBe(newest.reference);
+    expect((await list("")).body.reports.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
 describe("evidence", () => {
   it("creates metadata, uploads a binary, and serves signed downloads", async () => {
     // Submit with a clientId — the submitter's proof for the evidence attach.

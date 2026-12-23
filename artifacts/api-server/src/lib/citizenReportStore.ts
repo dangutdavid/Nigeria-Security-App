@@ -70,10 +70,11 @@ export interface CitizenReportStore {
   create(input: CitizenReportSubmission, assignedAgency?: string): Promise<CitizenReportRecord>;
   findByReference(reference: string): Promise<CitizenReportRecord | undefined>;
   findByIdOrReference(idOrReference: string): Promise<CitizenReportRecord | undefined>;
-  list(): Promise<CitizenReportRecord[]>;
+  /** Newest first in the database; `limit` keeps only the most recent. */
+  list(limit?: number): Promise<CitizenReportRecord[]>;
   /** Road reports (crashes, hazards, obstructions, dangerous driving) submitted since `since`. */
   listRoadReportsSince(since: Date): Promise<CitizenReportRecord[]>;
-  listByAgency(agency: string): Promise<CitizenReportRecord[]>;
+  listByAgency(agency: string, limit?: number): Promise<CitizenReportRecord[]>;
   updateStatus(
     idOrReference: string,
     status: ReportStatus,
@@ -353,8 +354,8 @@ class InMemoryCitizenReportStore implements CitizenReportStore {
     );
   }
 
-  async list(): Promise<CitizenReportRecord[]> {
-    return [...this.reports];
+  async list(limit?: number): Promise<CitizenReportRecord[]> {
+    return limit ? this.reports.slice(0, limit) : [...this.reports];
   }
 
   async listRoadReportsSince(since: Date): Promise<CitizenReportRecord[]> {
@@ -363,9 +364,10 @@ class InMemoryCitizenReportStore implements CitizenReportStore {
     );
   }
 
-  async listByAgency(agency: string): Promise<CitizenReportRecord[]> {
+  async listByAgency(agency: string, limit?: number): Promise<CitizenReportRecord[]> {
     const target = agency.trim().toLowerCase();
-    return this.reports.filter((report) => currentAgency(report).toLowerCase() === target);
+    const matching = this.reports.filter((report) => currentAgency(report).toLowerCase() === target);
+    return limit ? matching.slice(0, limit) : matching;
   }
 
   async updateStatus(
@@ -523,8 +525,9 @@ class DrizzleCitizenReportStore implements CitizenReportStore {
     return undefined;
   }
 
-  async list(): Promise<CitizenReportRecord[]> {
-    const rows = await this.db.select().from(citizenReports).orderBy(desc(citizenReports.submittedAt));
+  async list(limit?: number): Promise<CitizenReportRecord[]> {
+    const query = this.db.select().from(citizenReports).orderBy(desc(citizenReports.submittedAt));
+    const rows = await (limit ? query.limit(limit) : query);
     return rows.map(mapRow);
   }
 
@@ -536,14 +539,15 @@ class DrizzleCitizenReportStore implements CitizenReportStore {
     return rows.map(mapRow);
   }
 
-  async listByAgency(agency: string): Promise<CitizenReportRecord[]> {
-    const rows = await this.db
+  async listByAgency(agency: string, limit?: number): Promise<CitizenReportRecord[]> {
+    const query = this.db
       .select()
       .from(citizenReports)
       .where(
         sql`lower(coalesce(${citizenReports.assignedAgency}, ${citizenReports.suggestedAgency})) = lower(${agency})`,
       )
       .orderBy(desc(citizenReports.submittedAt));
+    const rows = await (limit ? query.limit(limit) : query);
     return rows.map(mapRow);
   }
 

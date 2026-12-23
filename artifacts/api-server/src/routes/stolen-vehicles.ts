@@ -61,7 +61,15 @@ function fail(res: Response, error: unknown) {
   res.status(500).json({ error: "Internal error processing the request." });
 }
 
-router.get("/stolen-vehicles", async (req: Request, res: Response) => {
+// Open to the public, so it is counted per address like the other public reads.
+const listLimiter = rateLimit({
+  name: "stolen_vehicle_list",
+  windowMs: 10 * 60 * 1000,
+  max: envInt("STOLEN_VEHICLE_LIST_RATE_MAX", 120),
+  message: "Too many requests. Try again in a few minutes.",
+});
+
+router.get("/stolen-vehicles", listLimiter, async (req: Request, res: Response) => {
   const auth = getAuth(req);
   const requested = typeof req.query["ids"] === "string" ? req.query["ids"].split(",").slice(0, 20) : [];
   const ids = requested.filter((id) => IdSchema.safeParse(id).success);
