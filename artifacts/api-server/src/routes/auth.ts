@@ -50,7 +50,7 @@ router.post("/auth/login", loginLimiter, async (req, res) => {
     res.status(400).json({ error: "Validation failed", issues: result.error.flatten() });
     return;
   }
-  if (await isLockedOut(result.data.badgeNumber)) {
+  if (await isLockedOut(result.data.badgeNumber, req.ip)) {
     res.setHeader("Retry-After", String(lockoutMinutes() * 60));
     res.status(429).json({
       error: `Too many failed attempts. This account is locked for ${lockoutMinutes()} minutes.`,
@@ -60,7 +60,7 @@ router.post("/auth/login", loginLimiter, async (req, res) => {
   }
   const outcome = await authenticate(result.data.badgeNumber, result.data.pin, result.data.agency);
   if (!outcome.ok) {
-    if (await recordLoginFailure(result.data.badgeNumber)) {
+    if (await recordLoginFailure(result.data.badgeNumber, req.ip)) {
       recordAuditEvent({
         type: "auth",
         title: "Account locked",
@@ -82,7 +82,7 @@ router.post("/auth/login", loginLimiter, async (req, res) => {
     return;
   }
   const { user } = outcome;
-  await clearLoginFailures(result.data.badgeNumber);
+  await clearLoginFailures(result.data.badgeNumber, req.ip);
   if (!(await isAgencyActive(user.agency))) {
     recordAuditEvent({
       type: "auth",
@@ -336,7 +336,7 @@ router.post("/auth/pin/change", loginLimiter, async (req, res) => {
     return;
   }
   try {
-    if (await isLockedOut(auth.badgeNumber)) {
+    if (await isLockedOut(auth.badgeNumber, req.ip)) {
       res.setHeader("Retry-After", String(lockoutMinutes() * 60));
       res.status(429).json({
         error: `Too many failed attempts. This account is locked for ${lockoutMinutes()} minutes.`,
@@ -346,7 +346,7 @@ router.post("/auth/pin/change", loginLimiter, async (req, res) => {
     }
     const outcome = await authenticate(auth.badgeNumber, parsed.data.currentPin, auth.agency);
     if (!outcome.ok) {
-      await recordLoginFailure(auth.badgeNumber);
+      await recordLoginFailure(auth.badgeNumber, req.ip);
       recordAuditEvent({
         type: "auth",
         title: "PIN change refused",

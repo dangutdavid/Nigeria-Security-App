@@ -22,7 +22,9 @@ Additional gates:
 - **Sessions follow the account.** Every request checks the account behind the
   token. Suspending an account, changing its role or agency, or resetting its
   PIN or two-step verification ends its sessions at once.
-- **Account lockout.** 10 failed PINs lock the badge for 15 minutes.
+- **Account lockout.** 10 failed PINs from one address lock that address out
+  of the badge for 15 minutes; 50 from all addresses together lock the badge
+  for everyone. A stranger guessing cannot keep an officer out.
 - **PIN rule.** Outside sample-account mode a PIN is 6 to 12 digits and not a
   repeated digit or a plain run.
 - **Changing two-step verification** needs a current authenticator or recovery
