@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { randomId } from "@/utils/randomId";
 import { useRouter } from "expo-router";
 import React, { useMemo, useRef, useState } from "react";
 import {
@@ -44,7 +45,7 @@ export default function ReportOfficerScreen() {
   const [sending, setSending] = useState(false);
   const [reference, setReference] = useState<string | null>(null);
   // One key per complaint, so sending again after a dropped connection does not file it twice.
-  const clientId = useRef(`conduct-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
+  const clientId = useRef(randomId("conduct"));
 
   async function submit() {
     const chosen = options.find((item) => item.id === agency);

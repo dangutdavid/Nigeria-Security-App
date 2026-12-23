@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { randomId } from "@/utils/randomId";
 import * as Location from "expo-location";
 import { submitCitizenReport } from "@/services/reportRepository";
 import { uploadReportPhoto } from "@/services/evidenceRepository";
@@ -459,7 +460,7 @@ export function TheftReportProvider({
           .filter(Boolean)
           .join(" ");
         // Idempotency key + proof-of-submitter for the evidence upload below.
-        const clientId = `theft-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+        const clientId = randomId("theft");
         const receipt = await submitCitizenReport({
           clientId,
           incidentType: "vehicle_theft",

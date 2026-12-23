@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { randomId } from "@/utils/randomId";
 import { rememberReportKey } from "@/services/myReportKeys";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
@@ -126,7 +127,7 @@ export default function CitizenIncidentReportScreen() {
   const scrollRef = useRef<ScrollView>(null);
   // Stable per-form idempotency key: tapping Submit twice (or retrying after
   // a lost response) can never create a duplicate report server-side.
-  const clientIdRef = useRef(`citizen-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
+  const clientIdRef = useRef(randomId("citizen"));
 
   const [incidentType, setIncidentType] = useState<CitizenIncidentType | "">("");
   const [typeCategory, setTypeCategory] = useState<TypeCategory | "">("");
