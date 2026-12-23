@@ -186,7 +186,7 @@ export default function SecurityScreen() {
   const input = [styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }];
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={[styles.scroll, { paddingTop: insets.top + (Platform.OS === "web" ? 67 : 16) }]} keyboardShouldPersistTaps="handled">
+    <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={[styles.scroll, { paddingTop: insets.top + (Platform.OS === "web" ? 16 : 16) }]} keyboardShouldPersistTaps="handled">
       {!mfaEnrollmentRequired && (
         <TouchableOpacity onPress={() => router.back()} style={styles.back} accessibilityRole="button">
           <Feather name="arrow-left" size={20} color={colors.text} />

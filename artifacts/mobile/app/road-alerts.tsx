@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { haversineMiles } from "@/context/TheftReportContext";
 import { useColors } from "@/hooks/useColors";
 import { mobileApiFetch } from "@/services/apiClient";
+import { EmptyState } from "@/components/EmptyState";
 
 interface RoadAlert {
   id: string;
@@ -101,9 +102,11 @@ export default function RoadAlertsScreen() {
             Road alerts could not be loaded. Check your connection and pull down to try again.
           </Text>
         ) : alerts && rows.length === 0 ? (
-          <Text style={[styles.sub, { color: colors.mutedForeground }]}>
-            No crashes or road hazards were reported in the last 30 days.
-          </Text>
+          <EmptyState
+            icon="check-circle"
+            title="No road alerts"
+            text="No crashes or road hazards were reported in the last 30 days."
+          />
         ) : (
           rows.map((alert) => (
             <View key={alert.id} style={[styles.row, { backgroundColor: colors.card, borderColor: colors.border }]}>

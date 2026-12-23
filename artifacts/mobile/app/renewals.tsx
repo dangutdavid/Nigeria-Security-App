@@ -26,6 +26,7 @@ import {
   type RenewalKind,
 } from "@/services/renewalReminders";
 import { confirmAction, notify } from "@/utils/confirm";
+import { EmptyState } from "@/components/EmptyState";
 
 const ACCENT = "#0B7A3B";
 
@@ -107,7 +108,7 @@ export default function RenewalsScreen() {
         </Text>
 
         {renewals.length === 0 ? (
-          <Text style={[styles.sub, { color: colors.mutedForeground, marginTop: 8 }]}>Nothing added yet.</Text>
+          <EmptyState icon="calendar" title="Nothing added yet" text="Choose a document below to get your first reminder." />
         ) : (
           renewals.map((item) => {
             const status = statusOf(item.expiry);

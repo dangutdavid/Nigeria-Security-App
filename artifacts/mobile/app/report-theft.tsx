@@ -58,7 +58,7 @@ export default function ReportTheftScreen() {
   const [submittedReport, setSubmittedReport] = useState<{ plate: string; id: string } | null>(null);
 
   const scrollRef = useRef<ScrollView>(null);
-  const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
+  const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
 
   async function detectLocation() {
     setLocating(true);
@@ -178,19 +178,19 @@ export default function ReportTheftScreen() {
           <View style={[styles.successCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.successRow}>
               <Feather name="radio" size={14} color="#1B5E3B" />
-              <Text style={[styles.successRowText, { color: colors.text }]}>Within 2 miles — as soon as police confirm</Text>
+              <Text style={[styles.successRowText, { color: colors.text }]}>Within 3 km — as soon as police confirm</Text>
             </View>
             <View style={styles.successRow}>
               <Feather name="radio" size={14} color="#E67E22" />
-              <Text style={[styles.successRowText, { color: colors.text }]}>Within 5 miles — after 30 minutes</Text>
+              <Text style={[styles.successRowText, { color: colors.text }]}>Within 8 km — after 30 minutes</Text>
             </View>
             <View style={styles.successRow}>
               <Feather name="radio" size={14} color="#C0392B" />
-              <Text style={[styles.successRowText, { color: colors.text }]}>Within 10 miles — after 2 hours</Text>
+              <Text style={[styles.successRowText, { color: colors.text }]}>Within 16 km — after 2 hours</Text>
             </View>
             <View style={styles.successRow}>
               <Feather name="radio" size={14} color="#8B0000" />
-              <Text style={[styles.successRowText, { color: colors.text }]}>Within 20 miles — after 6 hours</Text>
+              <Text style={[styles.successRowText, { color: colors.text }]}>Within 32 km — after 6 hours</Text>
             </View>
           </View>
           <TouchableOpacity
@@ -463,7 +463,7 @@ export default function ReportTheftScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={[styles.broadcastTitle, { color: colors.text }]}>Broadcast Alert</Text>
                 <Text style={[styles.broadcastSub, { color: colors.mutedForeground }]}>
-                  Nearby app users will receive an immediate alert. The radius expands from 2 miles to 20 miles over 6 hours.
+                  Nearby app users will receive an immediate alert. The radius expands from 3 km to 32 km over 6 hours.
                 </Text>
               </View>
             </View>

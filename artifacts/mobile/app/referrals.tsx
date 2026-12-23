@@ -68,7 +68,7 @@ export default function ReferralsScreen() {
   const agencyColor = getAgencyById(agency)?.primaryColor ?? colors.primary;
   const canAct = can("edit", "referral");
 
-  const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
+  const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
   const bottomPad = insets.bottom + (Platform.OS === "web" ? 34 : 20);
 
   const inbox = useMemo(() => inboxFor(agency), [inboxFor, agency]);

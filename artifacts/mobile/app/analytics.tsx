@@ -336,7 +336,7 @@ export default function AnalyticsScreen() {
   const hasFilters =
     typeFilter !== "all" || statusFilter !== "all" || query.trim().length > 0 || rangeFilter !== "all";
 
-  const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
+  const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
   const bottomPad = insets.bottom + (Platform.OS === "web" ? 34 : 20);
 
   return (

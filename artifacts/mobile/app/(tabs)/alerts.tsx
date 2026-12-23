@@ -222,7 +222,7 @@ export default function AlertsScreen() {
     [alerts, unreadOnly]
   );
 
-  const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
+  const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
   const bottomPad = insets.bottom + (Platform.OS === "web" ? 34 : 90);
 
   return (

@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { formatDistance, formatRadius } from "@/utils/distance";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
@@ -25,10 +26,10 @@ function RadiusBadge({ minutes }: { minutes: number }) {
   let radius: number;
   let color: string;
   let label: string;
-  if (minutes < 30) { radius = 2; color = "#1B5E3B"; label = "2 mi"; }
-  else if (minutes < 120) { radius = 5; color = "#E67E22"; label = "5 mi"; }
-  else if (minutes < 360) { radius = 10; color = "#C0392B"; label = "10 mi"; }
-  else { radius = 20; color = "#8B0000"; label = "20 mi"; }
+  if (minutes < 30) { radius = 2; color = "#1B5E3B"; label = formatRadius(2); }
+  else if (minutes < 120) { radius = 5; color = "#E67E22"; label = formatRadius(5); }
+  else if (minutes < 360) { radius = 10; color = "#C0392B"; label = formatRadius(10); }
+  else { radius = 20; color = "#8B0000"; label = formatRadius(20); }
   void radius;
   return (
     <View style={[styles.radiusBadge, { backgroundColor: color + "18" }]}>
@@ -83,9 +84,7 @@ function TheftCard({
         </Text>
         {report.distanceMiles > 0 && (
           <Text style={[styles.distText, { color: colors.primary }]}>
-            {report.distanceMiles < 1
-              ? `${(report.distanceMiles * 1760).toFixed(0)} yd`
-              : `${report.distanceMiles.toFixed(1)} mi`}
+            {formatDistance(report.distanceMiles)}
           </Text>
         )}
       </View>
@@ -164,7 +163,7 @@ export default function TheftAlertsScreen() {
     }
   }
 
-  const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
+  const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
   const bottomPad = insets.bottom + (Platform.OS === "web" ? 34 : 20);
 
   const activeCount = reports.filter((r) => r.status === "active").length;
@@ -218,10 +217,10 @@ export default function TheftAlertsScreen() {
         {/* Radius legend */}
         <View style={styles.legend}>
           {[
-            { label: "< 30m", radius: "2 mi", color: "#6EE39B" },
-            { label: "30m–2h", radius: "5 mi", color: "#FFC97A" },
-            { label: "2–6h", radius: "10 mi", color: "#FF8A80" },
-            { label: "> 6h", radius: "20 mi", color: "#EF9A9A" },
+            { label: "< 30m", radius: formatRadius(2), color: "#6EE39B" },
+            { label: "30m–2h", radius: formatRadius(5), color: "#FFC97A" },
+            { label: "2–6h", radius: formatRadius(10), color: "#FF8A80" },
+            { label: "> 6h", radius: formatRadius(20), color: "#EF9A9A" },
           ].map((l) => (
             <View key={l.label} style={styles.legendItem}>
               <View style={[styles.legendDot, { backgroundColor: l.color }]} />

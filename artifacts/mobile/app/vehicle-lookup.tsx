@@ -70,7 +70,7 @@ export default function VehicleLookupScreen() {
   const [recentPlates, setRecentPlates] = useState<string[]>([]);
   const inputRef = useRef<TextInput>(null);
 
-  const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
+  const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
   const bottomPad = insets.bottom + (Platform.OS === "web" ? 34 : 20);
 
   useEffect(() => {

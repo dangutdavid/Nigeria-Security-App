@@ -28,7 +28,7 @@ export default function ForgotPinScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
+  const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
 
   async function handleRequest() {
     if (!badge.trim()) {

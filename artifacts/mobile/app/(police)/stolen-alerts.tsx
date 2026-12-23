@@ -21,6 +21,7 @@ import {
 } from "@/services/reportRepository";
 import { useAuth } from "@/context/AuthContext";
 import { notify } from "@/utils/confirm";
+import { formatRadius } from "@/utils/distance";
 
 const PRIMARY = "#1A3A6C";
 
@@ -129,7 +130,7 @@ export default function PoliceStolenAlertsScreen() {
                   </View>
                   <View style={[styles.radiusBadge, { backgroundColor: PRIMARY + "18" }]}>
                     <Feather name="radio" size={12} color={PRIMARY} />
-                    <Text style={[styles.radiusText, { color: PRIMARY }]}>{radius} mi radius</Text>
+                    <Text style={[styles.radiusText, { color: PRIMARY }]}>{formatRadius(radius)} radius</Text>
                   </View>
                   <Text style={[styles.timeText, { color: colors.mutedForeground }]}>{formatMinutesAgo(r.reportedAt)}</Text>
                 </View>

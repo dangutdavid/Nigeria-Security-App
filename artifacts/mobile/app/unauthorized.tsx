@@ -12,7 +12,7 @@ export default function UnauthorizedScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user, logout } = useAuth();
-  const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
+  const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
   const workspaceRoute = routeForUser(user);
   const hasWorkspace = workspaceRoute !== "/unauthorized";
 

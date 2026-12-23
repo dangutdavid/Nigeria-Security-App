@@ -34,7 +34,7 @@ export default function AssistantScreen() {
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
 
-  const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
+  const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
 
   async function handleSend() {
     const text = input.trim();

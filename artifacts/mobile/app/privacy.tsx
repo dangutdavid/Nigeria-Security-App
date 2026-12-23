@@ -67,7 +67,7 @@ export default function PrivacyScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={[styles.scroll, { paddingTop: insets.top + (Platform.OS === "web" ? 67 : 16) }]}>
+    <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={[styles.scroll, { paddingTop: insets.top + (Platform.OS === "web" ? 16 : 16) }]}>
       <TouchableOpacity onPress={() => router.back()} style={styles.back} accessibilityRole="button">
         <Feather name="arrow-left" size={20} color={colors.text} />
         <Text style={[styles.backText, { color: colors.text }]}>Back</Text>

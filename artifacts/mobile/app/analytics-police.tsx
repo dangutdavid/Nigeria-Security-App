@@ -133,7 +133,7 @@ export default function PoliceAnalyticsScreen() {
   const open = (stats.byStatus["open"] || 0) + (stats.byStatus["investigating"] || 0);
   const clearanceRate = reports.length > 0 ? Math.round((((stats.byStatus["arrested"] || 0) + (stats.byStatus["closed"] || 0)) / reports.length) * 100) : 0;
 
-  const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
+  const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
   const bottomPad = insets.bottom + (Platform.OS === "web" ? 34 : 20);
 
   return (

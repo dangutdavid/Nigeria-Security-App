@@ -30,7 +30,7 @@ export default function ResetPinScreen() {
   const [showConfirm, setShowConfirm] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
+  const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
 
   const strength =
     newPin.length >= 8 ? "strong" : newPin.length >= 6 ? "moderate" : "weak";

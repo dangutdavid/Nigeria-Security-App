@@ -29,7 +29,7 @@ export default function OtpVerifyScreen() {
   const [resendCooldown, setResendCooldown] = useState(0);
   const inputRefs = useRef<(TextInput | null)[]>([]);
 
-  const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
+  const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;

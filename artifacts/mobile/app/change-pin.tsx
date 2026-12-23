@@ -34,7 +34,7 @@ export default function ChangePinScreen() {
   const confirmRef = React.useRef<import("react-native").TextInput>(null);
   const newPinRef = React.useRef<import("react-native").TextInput>(null);
 
-  const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
+  const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
 
   async function handleChange() {
     if (!currentPin || !newPin || !confirmPin) {

@@ -980,7 +980,7 @@ function EditIncidentModal({
     await onSave({ title: title.trim(), type, severity, state: state.trim(), lga: lga.trim(), location: location.trim(), description: description.trim(), vehicles, victims, evidence });
   }
 
-  const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
+  const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
   const bottomPad = insets.bottom + 16;
 
   return (
@@ -1119,7 +1119,7 @@ export default function CaseDetailScreen() {
   const canTakeAction = user?.role === "supervisor" || user?.role === "commander" || inc.reportedBy === user?.id;
   const actions = STATUS_ACTIONS[inc.status];
 
-  const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
+  const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
   const bottomPad = insets.bottom + (Platform.OS === "web" ? 34 : 20);
 
   const sevColors: Record<string, string> = {

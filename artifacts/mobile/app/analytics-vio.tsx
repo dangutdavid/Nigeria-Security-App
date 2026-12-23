@@ -119,7 +119,7 @@ export default function VIOAnalyticsScreen() {
     return Object.values(counts).sort((a, b) => b.count - a.count)[0] ?? null;
   }, [inspections]);
 
-  const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
+  const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
   const bottomPad = insets.bottom + (Platform.OS === "web" ? 34 : 20);
 
   return (

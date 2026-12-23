@@ -95,7 +95,7 @@ export default function PatrolLogScreen() {
     return () => clearInterval(id);
   }, [activeSession?.id]);
 
-  const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
+  const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
   const bottomPad = insets.bottom + (Platform.OS === "web" ? 34 : 20);
 
   async function handleStartDuty() {

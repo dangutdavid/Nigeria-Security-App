@@ -149,7 +149,7 @@ export default function CitizenIncidentReportScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [receipt, setReceipt] = useState<CitizenIncidentReceipt | null>(null);
 
-  const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
+  const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
 
   // An agency that is switched off takes no reports: its incident types go to
   // the agency standing in for it (the server applies the same rule).

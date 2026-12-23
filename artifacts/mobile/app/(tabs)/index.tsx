@@ -164,10 +164,10 @@ export default function HomeScreen() {
           <TouchableOpacity style={styles.dutyPill} onPress={() => router.push("/patrol-log")}>
             <View style={[styles.dutyDot, { backgroundColor: isOnDuty ? colors.success : colors.warning }]} />
             <View style={styles.dutyTextWrap}>
-              <Text style={[styles.dutyText, { color: isOnDuty ? "#fff" : "#163A2A" }]}>
+              <Text style={[styles.dutyText, { color: "#fff" }]}>
                 {isOnDuty ? "On duty" : "Start duty"}
               </Text>
-              <Text style={[styles.dutySub, { color: isOnDuty ? "rgba(255,255,255,0.85)" : "#163A2A" }]}>
+              <Text style={[styles.dutySub, { color: "rgba(255,255,255,0.85)" }]}>
                 {isOnDuty && elapsed
                   ? `${activeSession?.route ?? "Patrol"} · ${elapsed}`
                   : activeSession

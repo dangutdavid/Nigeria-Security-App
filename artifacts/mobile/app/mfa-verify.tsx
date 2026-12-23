@@ -89,7 +89,7 @@ export default function MfaVerifyScreen() {
   const label = LABELS[method];
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView contentContainerStyle={[styles.scroll, { paddingTop: insets.top + (Platform.OS === "web" ? 67 : 24) }]} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.scroll, { paddingTop: insets.top + (Platform.OS === "web" ? 16 : 24) }]} keyboardShouldPersistTaps="handled">
         <TouchableOpacity onPress={back} style={styles.back} accessibilityRole="button">
           <Feather name="arrow-left" size={20} color={colors.text} />
           <Text style={[styles.backText, { color: colors.text }]}>Back to sign in</Text>

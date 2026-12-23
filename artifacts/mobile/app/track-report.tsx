@@ -90,7 +90,7 @@ export default function TrackReportScreen() {
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState("");
 
-  const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
+  const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
 
   async function handleSearch() {
     const normalized = reference.trim().toUpperCase();
