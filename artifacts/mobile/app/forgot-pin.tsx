@@ -71,7 +71,7 @@ export default function ForgotPinScreen() {
       title: "Code Sent",
       message: code
         ? `A 6-digit code has been issued.\n\n(Demo mode — your code is: ${code})`
-        : "A 6-digit code has been sent as a notification to the device registered to this badge.",
+        : "If this badge has a registered device, a 6-digit code has been sent to it as a notification.\n\nIf no code arrives, ask your agency administrator to reset your PIN.",
       confirmText: "Enter Code",
       cancelText: "Back to Sign In",
       onConfirm: () =>

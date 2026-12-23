@@ -5,6 +5,7 @@ import {
   AdminUserUpdateSchema,
 } from "@workspace/api-zod";
 import {
+  newPinProblem,
   userRepository,
   type AdminUserFilter,
   type AuthClaims,
@@ -108,6 +109,11 @@ router.post("/admin/users", async (req, res) => {
     res.status(403).json({ error: "Only a super administrator can create a super administrator." });
     return;
   }
+  const pinProblem = newPinProblem(result.data.pin);
+  if (pinProblem) {
+    res.status(400).json({ error: pinProblem });
+    return;
+  }
   if (!requireDbRepo(res)) return;
   try {
     const user = await userRepository.createUser(result.data);
@@ -192,6 +198,11 @@ router.post("/admin/users/:userId/reset-pin", async (req, res) => {
   const result = AdminUserResetPinSchema.safeParse(req.body);
   if (!result.success) {
     res.status(400).json({ error: "Validation failed", issues: result.error.flatten() });
+    return;
+  }
+  const pinProblem = newPinProblem(result.data.pin);
+  if (pinProblem) {
+    res.status(400).json({ error: pinProblem });
     return;
   }
   if (!requireDbRepo(res)) return;

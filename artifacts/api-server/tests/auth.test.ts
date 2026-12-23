@@ -66,7 +66,7 @@ describe("auth", () => {
   it("refuses PIN reset without a verified OTP", async () => {
     const res = await request(app)
       .post("/api/auth/pin/reset")
-      .send({ badgeNumber: "FO-001", newPin: "9876" });
+      .send({ badgeNumber: "FO-001", newPin: "9876", resetToken: "not-a-real-reset-token" });
     expect(res.status).toBe(403);
     expect(res.body.ok).toBe(false);
   });
@@ -89,6 +89,16 @@ describe("auth", () => {
       .post("/api/auth/otp/verify")
       .send({ badgeNumber: "FO-001", code: issued.body.code });
     expect(right.body.result).toBe("ok");
+
+    // Only the holder of the token from that verification can set the PIN:
+    // somebody else racing in with just the badge number gets nothing.
+    const reset = (resetToken: string) =>
+      request(app).post("/api/auth/pin/reset").send({ badgeNumber: "FO-001", newPin: "1234", resetToken }); // the PIN it already has: other tests share this account
+    expect((await reset("someone-elses-guess-at-it")).status).toBe(403);
+    const mine = await reset(right.body.resetToken);
+    expect(mine.status).toBe(200);
+    // Single use.
+    expect((await reset(right.body.resetToken)).status).toBe(403);
   });
 
   it("reports not_found for an unknown badge", async () => {

@@ -198,18 +198,25 @@ export async function requestOtp(
   return local.requestOtp ? local.requestOtp(badgeNumber, email) : { result: "not_found" };
 }
 
+// Proof that this device entered the code: the server asks for it when the
+// new PIN is set. Kept in memory only, for the moment between the two screens.
+let pinResetToken: string | undefined;
+
 export async function verifyOtp(
   badgeNumber: string,
   code: string,
   local: AuthRepositoryLocalAdapter = {},
 ): Promise<OtpVerifyResult> {
-  const api = await mobileApiFetch<{ result?: OtpVerifyResult }, { badgeNumber: string; code: string }>({
+  const api = await mobileApiFetch<{ result?: OtpVerifyResult; resetToken?: string }, { badgeNumber: string; code: string }>({
     method: "POST",
     path: "/auth/otp/verify",
     body: { badgeNumber, code },
   });
 
-  if (api.ok && api.data.result) return api.data.result;
+  if (api.ok && api.data.result) {
+    pinResetToken = api.data.resetToken;
+    return api.data.result;
+  }
   return local.verifyOtp ? local.verifyOtp(badgeNumber, code) : "invalid";
 }
 
@@ -218,10 +225,12 @@ export async function resetPin(
   newPin: string,
   local: AuthRepositoryLocalAdapter = {},
 ): Promise<boolean> {
-  const api = await mobileApiFetch<{ ok?: boolean }, { badgeNumber: string; newPin: string }>({
+  const resetToken = pinResetToken ?? "";
+  pinResetToken = undefined;
+  const api = await mobileApiFetch<{ ok?: boolean }, { badgeNumber: string; newPin: string; resetToken: string }>({
     method: "POST",
     path: "/auth/pin/reset",
-    body: { badgeNumber, newPin },
+    body: { badgeNumber, newPin, resetToken },
   });
 
   if (api.ok) return Boolean(api.data.ok);

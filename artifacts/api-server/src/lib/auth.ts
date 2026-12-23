@@ -559,6 +559,8 @@ function rowToAdminView(row: AuthUserRow): AdminUserView {
   };
 }
 
+const UNKNOWN_BADGE_HASH = hashPin(randomUUID());
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 class DbUserRepository implements UserRepository {
@@ -578,8 +580,10 @@ class DbUserRepository implements UserRepository {
       // or a promoted staging DB). When demo auth is disabled they must not
       // authenticate, regardless of what the table holds.
       if (!demoAuthEnabled() && SEED_BADGES.has(row.badgeNumber)) return { ok: false, reason: "invalid" };
+      // The PIN is always checked, so a wrong agency answers no faster than a wrong PIN.
+      const pinOk = verifyPin(pin, row.pinHash);
       if (agency && row.agency !== agency) return { ok: false, reason: "invalid" };
-      if (!verifyPin(pin, row.pinHash)) return { ok: false, reason: "invalid" };
+      if (!pinOk) return { ok: false, reason: "invalid" };
       if (!row.isActive) return { ok: false, reason: "inactive" };
       // Best-effort last-login stamp (non-fatal).
       await this.db
@@ -590,6 +594,9 @@ class DbUserRepository implements UserRepository {
       return { ok: true, user: rowToAuthUser(row) };
     }
 
+    // Spend the same effort as a real check, so the time taken does not tell
+    // an outsider which badge numbers exist.
+    verifyPin(pin, UNKNOWN_BADGE_HASH);
     // No DB row — preserve the dynamic-agency demo pattern (custom agencies).
     const dynamic = synthesizeDynamicUser(badge, pin, agency);
     if (dynamic) return { ok: true, user: dynamic };
@@ -807,6 +814,20 @@ export function authenticate(badgeNumber: string, pin: string, agency?: string):
   // the lookup runs as 'system'. It returns only the authenticated user (or a
   // failure reason) — never other rows.
   return runAsSystem(() => userRepository.authenticate(badgeNumber, pin, agency));
+}
+
+/**
+ * Why a new PIN is refused, or null when it is acceptable. Sample accounts keep
+ * their 4-digit PINs; a real deployment asks for six digits that are not one
+ * repeated digit or a plain run, because a PIN is all that stands in front of
+ * the second step.
+ */
+export function newPinProblem(pin: string): string | null {
+  if (demoAuthEnabled()) return /^\d{4,12}$/.test(pin) ? null : "PIN must be 4 to 12 digits.";
+  if (!/^\d{6,12}$/.test(pin)) return "PIN must be 6 to 12 digits.";
+  const run = "01234567890123456789";
+  const easy = /^(\d)\1+$/.test(pin) || run.includes(pin) || run.includes([...pin].reverse().join(""));
+  return easy ? "Choose a PIN that is not a repeated digit or a simple run such as 123456." : null;
 }
 
 /** Pre-session lookup for the OTP flow (PRIVILEGE BOUNDARY, see authenticate). */

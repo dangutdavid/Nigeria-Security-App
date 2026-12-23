@@ -15,6 +15,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAgency } from "@/context/AgencyContext";
 import { useAuth, UserRole, UserStatus } from "@/context/AuthContext";
+import { minPinLength, newPinProblem } from "@/services/apiConfig";
 import { confirmAction, notify } from "@/utils/confirm";
 import { useColors } from "@/hooks/useColors";
 import { assignableRoles } from "@/lib/permissions";
@@ -136,7 +137,8 @@ export default function UserFormScreen() {
       if (!form.station.trim()) return "Station is required.";
       if (!form.phone.trim()) return "Phone number is required.";
       if (!form.pin) return "PIN is required.";
-      if (form.pin.length < 4) return "PIN must be at least 4 digits.";
+      const pinProblem = newPinProblem(form.pin);
+      if (pinProblem) return pinProblem;
       if (form.pin !== form.confirmPin) return "PINs do not match.";
       // Check duplicate badge
       if (allUsers.some((u) => u.badgeNumber.toUpperCase() === form.badgeNumber.trim().toUpperCase())) {
@@ -223,8 +225,9 @@ export default function UserFormScreen() {
 
   async function handleResetPin() {
     if (!editTarget) return;
-    if (!newPin || newPin.length < 4) {
-      notify("Error", "New PIN must be at least 4 digits.");
+    const pinProblem = newPinProblem(newPin ?? "");
+    if (pinProblem) {
+      notify("Error", pinProblem);
       return;
     }
     try {
@@ -443,7 +446,7 @@ export default function UserFormScreen() {
                   icon="lock"
                   value={form.pin}
                   onChangeText={(v) => set("pin", v)}
-                  placeholder="4 to 12 digits"
+                  placeholder={`${minPinLength()} to 12 digits`}
                   keyboardType="numeric"
                   secureTextEntry={!showPin}
                   rightIcon={showPin ? "eye-off" : "eye"}

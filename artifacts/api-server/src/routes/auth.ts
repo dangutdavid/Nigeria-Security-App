@@ -8,6 +8,7 @@ import {
   resetPinByBadgeForRecovery,
   capabilitiesForRole,
   isTokenRevoked,
+  newPinProblem,
   sessionStillValid,
   sessionTooOld,
   revokeToken,
@@ -199,7 +200,19 @@ const OtpVerifySchema = z.object({
 
 const PinResetSchema = z.object({
   badgeNumber: z.string().min(3).max(30),
-  newPin: z.string().regex(/^\d{4,12}$/, "PIN must be 4-12 digits"),
+  resetToken: z.string().min(16).max(128),
+  newPin: z.string().max(12),
+});
+
+// Asking for codes costs the officer a notification each time and replaces
+// the code they may be typing, so it is also counted per address and per badge.
+const otpRequestByIp = rateLimit({ name: "otp_request_ip", windowMs: 15 * 60 * 1000, max: 10, message: "Too many OTP requests. Try again in a few minutes." });
+const otpRequestByBadge = rateLimit({
+  name: "otp_request_badge",
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  keyFor: (req) => String((req.body as { badgeNumber?: unknown })?.badgeNumber ?? "").trim().toUpperCase().slice(0, 40),
+  message: "Too many OTP requests. Try again in a few minutes.",
 });
 
 // POST /api/auth/otp/request — issue a one-time code for PIN reset. The code
@@ -207,39 +220,42 @@ const PinResetSchema = z.object({
 // the caller-supplied email — so requesting an OTP for someone else's badge
 // yields nothing useful. Responses do not reveal whether a badge exists beyond
 // the mobile contract's result field.
-router.post("/auth/otp/request", otpLimiter, async (req, res) => {
+router.post("/auth/otp/request", otpRequestByIp, otpRequestByBadge, otpLimiter, async (req, res) => {
   const parsed = OtpRequestSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Validation failed", issues: parsed.error.flatten() });
     return;
   }
+  // In production the answer is the same whatever the badge: an outsider must
+  // not learn which badge numbers exist, whose email they guessed, or who has
+  // a phone registered. The app tells the officer what to do if no code comes.
+  const production = process.env.NODE_ENV === "production";
   const user = await findUserByBadgeForRecovery(parsed.data.badgeNumber);
-  if (!user) {
-    res.json({ result: "not_found" });
+  const emailMismatch = Boolean(user?.email && parsed.data.email && user.email.toLowerCase() !== parsed.data.email.toLowerCase());
+  if (!user || emailMismatch) {
+    res.json({ result: production ? "sent" : user ? "email_mismatch" : "not_found" });
     return;
   }
-  if (user.email && parsed.data.email && user.email.toLowerCase() !== parsed.data.email.toLowerCase()) {
-    res.json({ result: "email_mismatch" });
-    return;
-  }
-  const code = issueOtp(user.badgeNumber);
-  const delivered = await deliverOtp(user.id, user.badgeNumber, code);
-  recordAuditEvent({
-    type: "auth",
-    title: "PIN reset OTP requested",
-    detail: `OTP issued for ${user.badgeNumber} (delivered via ${delivered})`,
-    actorUserId: user.id,
-    actorAgency: user.agency,
+  const code = await issueOtp(user.badgeNumber);
+  const delivery = deliverOtp(user.id, user.badgeNumber, code).then((delivered) => {
+    recordAuditEvent({
+      type: "auth",
+      title: "PIN reset OTP requested",
+      detail: `OTP issued for ${user.badgeNumber} (delivered via ${delivered})`,
+      actorUserId: user.id,
+      actorAgency: user.agency,
+    });
   });
-  // Demo aid: outside production the code is echoed so the flow is testable
-  // without push delivery. Never echoed in production.
-  if (process.env.NODE_ENV !== "production") {
-    res.json({ result: "sent", code });
+  if (production) {
+    // Not awaited: how long delivery takes would give the same facts away.
+    delivery.catch((err) => logger.error({ err }, "OTP delivery failed"));
+    res.json({ result: "sent" });
     return;
   }
-  // No device is registered to this badge, so nobody would receive the code.
-  // Say so, instead of leaving the officer waiting; an administrator resets the PIN.
-  res.json({ result: delivered === "push" ? "sent" : "no_device" });
+  await delivery;
+  // Demo aid: outside production the code is echoed so the flow is testable
+  // without push delivery.
+  res.json({ result: "sent", code });
 });
 
 // POST /api/auth/otp/verify — check the code; success grants a one-shot,
@@ -250,7 +266,7 @@ router.post("/auth/otp/verify", otpLimiter, async (req, res) => {
     res.status(400).json({ error: "Validation failed", issues: parsed.error.flatten() });
     return;
   }
-  const result = verifyOtp(parsed.data.badgeNumber, parsed.data.code);
+  const { result, resetToken } = await verifyOtp(parsed.data.badgeNumber, parsed.data.code);
   if (result !== "ok") {
     recordAuditEvent({
       type: "auth",
@@ -259,17 +275,29 @@ router.post("/auth/otp/verify", otpLimiter, async (req, res) => {
       severity: "warning",
     });
   }
-  res.json({ result });
+  res.json({ result, ...(resetToken ? { resetToken } : {}) });
 });
 
 // POST /api/auth/pin/reset — consume the OTP grant and set the new PIN.
-router.post("/auth/pin/reset", loginLimiter, async (req, res) => {
+const pinResetLimiter = rateLimit({
+  name: "pin_reset",
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: "Too many attempts. Try again in a few minutes.",
+});
+
+router.post("/auth/pin/reset", pinResetLimiter, async (req, res) => {
   const parsed = PinResetSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Validation failed", issues: parsed.error.flatten() });
     return;
   }
-  if (!consumeResetGrant(parsed.data.badgeNumber)) {
+  const pinProblem = newPinProblem(parsed.data.newPin);
+  if (pinProblem) {
+    res.status(400).json({ ok: false, error: pinProblem });
+    return;
+  }
+  if (!(await consumeResetGrant(parsed.data.badgeNumber, parsed.data.resetToken))) {
     res.status(403).json({ ok: false, error: "OTP verification is required before resetting the PIN." });
     return;
   }
@@ -292,7 +320,7 @@ router.post("/auth/pin/reset", loginLimiter, async (req, res) => {
 
 const PinChangeSchema = z.object({
   currentPin: z.string().min(1).max(12),
-  newPin: z.string().regex(/^\d{4,12}$/, "PIN must be 4-12 digits"),
+  newPin: z.string().max(12),
 });
 
 // POST /api/auth/pin/change — a signed-in user sets a new PIN after proving the
@@ -302,8 +330,9 @@ router.post("/auth/pin/change", loginLimiter, async (req, res) => {
   const auth = requireAuth(req, res);
   if (!auth) return;
   const parsed = PinChangeSchema.safeParse(req.body);
-  if (!parsed.success || parsed.data.newPin === parsed.data.currentPin) {
-    res.status(400).json({ error: "Enter your current PIN and a different new PIN of 4-12 digits." });
+  const changeProblem = parsed.success ? newPinProblem(parsed.data.newPin) : null;
+  if (!parsed.success || changeProblem || parsed.data.newPin === parsed.data.currentPin) {
+    res.status(400).json({ error: changeProblem ?? "Enter your current PIN and a different new PIN." });
     return;
   }
   try {

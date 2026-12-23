@@ -14,7 +14,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
-import { demoAccountsEnabled, shouldUseApi } from "@/services/apiConfig";
+import { demoAccountsEnabled, minPinLength, newPinProblem, shouldUseApi } from "@/services/apiConfig";
 import { changePin } from "@/services/authRepository";
 import { notify } from "@/utils/confirm";
 
@@ -41,8 +41,9 @@ export default function ChangePinScreen() {
       notify("Required", "Please fill in all fields.");
       return;
     }
-    if (newPin.length < 4) {
-      notify("Too Short", "New PIN must be at least 4 digits.");
+    const problem = newPinProblem(newPin);
+    if (problem) {
+      notify("Choose another PIN", problem);
       return;
     }
     if (newPin !== confirmPin) {
@@ -106,7 +107,7 @@ export default function ChangePinScreen() {
             <Feather name="lock" size={36} color={colors.primary} />
           </View>
           <Text style={[styles.description, { color: colors.mutedForeground }]}>
-            Enter your current PIN to verify your identity, then set a new PIN of at least 4 digits.
+            Enter your current PIN to verify your identity, then set a new PIN of at least {minPinLength()} digits.
           </Text>
 
           {/* Fields */}

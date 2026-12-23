@@ -55,6 +55,21 @@ export function shouldUseApi(): boolean {
  * reset. Mirrors the server's ALLOW_DEMO_USERS: on in development, off in a
  * release build unless EXPO_PUBLIC_ALLOW_DEMO_USERS=true.
  */
+/** Shortest PIN the server accepts: sample accounts keep their 4 digits. */
+export function minPinLength(): number {
+  return demoAccountsEnabled() ? 4 : 6;
+}
+
+/** Why a new PIN would be refused, or null. Mirrors the server's rule. */
+export function newPinProblem(pin: string): string | null {
+  const min = minPinLength();
+  if (!new RegExp(`^\\d{${min},12}$`).test(pin)) return `PIN must be ${min} to 12 digits.`;
+  if (min === 4) return null;
+  const run = "01234567890123456789";
+  const easy = /^(\d)\1+$/.test(pin) || run.includes(pin) || run.includes([...pin].reverse().join(""));
+  return easy ? "Choose a PIN that is not a repeated digit or a simple run such as 123456." : null;
+}
+
 export function demoAccountsEnabled(): boolean {
   const flag = envAllowDemoUsers();
   if (flag === "true") return true;

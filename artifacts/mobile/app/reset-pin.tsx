@@ -14,6 +14,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
+import { newPinProblem } from "@/services/apiConfig";
 import { notify } from "@/utils/confirm";
 
 export default function ResetPinScreen() {
@@ -39,8 +40,9 @@ export default function ResetPinScreen() {
       notify("Required", "Please enter a new PIN.");
       return;
     }
-    if (newPin.length < 4) {
-      notify("Too Short", "PIN must be at least 4 digits.");
+    const problem = newPinProblem(newPin);
+    if (problem) {
+      notify("Choose another PIN", problem);
       return;
     }
     if (newPin !== confirmPin) {

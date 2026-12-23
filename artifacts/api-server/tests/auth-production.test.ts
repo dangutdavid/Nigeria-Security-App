@@ -43,11 +43,24 @@ describe("demo credentials are gated out of production", () => {
     expect(res.body.token).toBeTruthy();
   });
 
-  it("tells an officer with no registered device that a reset code cannot reach them", async () => {
+  it("answers a reset request the same way whether or not the badge exists", async () => {
     const app = await freshApp({ ...prodEnv, ALLOW_DEMO_USERS: "true" });
-    const res = await request(app).post("/api/auth/otp/request").send({ badgeNumber: "FO-001" });
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual({ result: "no_device" });
+    const known = await request(app).post("/api/auth/otp/request").send({ badgeNumber: "FO-001" });
+    const unknown = await request(app).post("/api/auth/otp/request").send({ badgeNumber: "NOPE-404" });
+    const wrongEmail = await request(app).post("/api/auth/otp/request").send({ badgeNumber: "FO-001", email: "guess@example.org" });
+    for (const res of [known, unknown, wrongEmail]) {
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ result: "sent" });
+    }
+  });
+
+  it("asks for a six-digit PIN that is not a repeat or a run", async () => {
+    const { newPinProblem } = await (async () => {
+      await freshApp(prodEnv);
+      return import("../src/lib/auth");
+    })();
+    for (const weak of ["1234", "111111", "123456", "987654", "12345a"]) expect(newPinProblem(weak)).toBeTruthy();
+    for (const fine of ["482716", "90517364"]) expect(newPinProblem(fine)).toBeNull();
   });
 
   it("still allows demo login outside production (dev/test default)", async () => {
