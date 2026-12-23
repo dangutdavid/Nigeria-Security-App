@@ -586,7 +586,7 @@ class DbUserRepository implements UserRepository {
       // authenticate, regardless of what the table holds.
       if (!demoAuthEnabled() && SEED_BADGES.has(row.badgeNumber)) return { ok: false, reason: "invalid" };
       // The PIN is always checked, so a wrong agency answers no faster than a wrong PIN.
-      const pinOk = verifyPin(pin, row.pinHash);
+      const pinOk = await verifyPin(pin, row.pinHash);
       if (agency && row.agency !== agency) return { ok: false, reason: "invalid" };
       if (!pinOk) return { ok: false, reason: "invalid" };
       if (!row.isActive) return { ok: false, reason: "inactive" };
@@ -601,7 +601,7 @@ class DbUserRepository implements UserRepository {
 
     // Spend the same effort as a real check, so the time taken does not tell
     // an outsider which badge numbers exist.
-    verifyPin(pin, UNKNOWN_BADGE_HASH);
+    await verifyPin(pin, UNKNOWN_BADGE_HASH);
     // No DB row — preserve the dynamic-agency demo pattern (custom agencies).
     const dynamic = synthesizeDynamicUser(badge, pin, agency);
     if (dynamic) return { ok: true, user: dynamic };
