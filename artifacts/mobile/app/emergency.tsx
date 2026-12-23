@@ -20,6 +20,7 @@ import { useColors } from "@/hooks/useColors";
 import { rememberReportKey } from "@/services/myReportKeys";
 import { submitReportOnline } from "@/services/reportRepository";
 import { confirmAction, notify } from "@/utils/confirm";
+import { randomId } from "@/utils/randomId";
 
 type ContactType = "hotline" | "ambulance" | "road" | "disaster";
 
@@ -142,7 +143,7 @@ export default function EmergencyScreen() {
       const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
       const position = `${coords.latitude.toFixed(5)}, ${coords.longitude.toFixed(5)}`;
       const phone = alertPhone.trim();
-      if (!alertKey.current) alertKey.current = `sos-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      if (!alertKey.current) alertKey.current = randomId("sos");
       const receipt = await submitReportOnline({
         clientId: alertKey.current,
         incidentType: "emergency_alert",

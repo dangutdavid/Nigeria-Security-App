@@ -6,6 +6,7 @@ import { useAgencyRecordSync } from "@/hooks/useAgencyRecordSync";
 import { uploadRecordFile } from "@/services/agencyRecordRepository";
 import { useAuth } from "@/context/AuthContext";
 import { submitCitizenReport } from "@/services/reportRepository";
+import { randomId } from "@/utils/randomId";
 import type { CitizenEmergencyLevel, CitizenIncidentType } from "@/services/citizenIncidentApi";
 
 export type IncidentType = "crash" | "breakdown" | "hazard" | "flooding";
@@ -159,6 +160,8 @@ export interface Incident {
   assignedToName?: string;
   timeline: TimelineEntry[];
   pendingSync: boolean;
+  /** Random key this incident is submitted under; see syncPending. */
+  syncKey?: string;
 }
 
 export interface DraftReport {
@@ -615,7 +618,7 @@ export function IncidentProvider({ children }: { children: React.ReactNode }) {
   }
 
   async function addIncident(incident: Incident) {
-    const added = { ...incident, pendingSync: isOffline || incident.pendingSync, probableCauses: incident.probableCauses ?? [] };
+    const added = { ...incident, syncKey: randomId("frsc-incident"), pendingSync: isOffline || incident.pendingSync, probableCauses: incident.probableCauses ?? [] };
     await persist([added, ...incidents]);
     saved(added);
   }
@@ -656,9 +659,11 @@ export function IncidentProvider({ children }: { children: React.ReactNode }) {
       for (let attempt = 0; attempt < 2 && !syncedIds.has(incident.id); attempt += 1) {
         try {
           await submitCitizenReport({
-            // The incident's own id doubles as the idempotency key, so a
-            // retry after a lost response can never create a duplicate.
-            clientId: `frsc-incident-${incident.id}`,
+            // One key per incident, so a retry after a lost response can
+            // never create a duplicate. It also proves ownership of the
+            // report later, so it is random; incidents saved before the key
+            // existed fall back to their id.
+            clientId: incident.syncKey ?? `frsc-incident-${incident.id}`,
             incidentType: INCIDENT_TYPE_TO_REPORT_TYPE[incident.type] ?? "road_crash",
             description: `${incident.title}. ${incident.description}`.trim(),
             location: incident.location,
