@@ -37,7 +37,7 @@ describe("evidence attach is bound to the submitter", () => {
       .put(`/api/reports/${reference}/evidence/${meta.body.id}/content`)
       .set("Content-Type", "image/jpeg")
       .set("x-report-client-id", clientId)
-      .send(Buffer.from("OWNER-PHOTO-BYTES"));
+      .send(Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from("OWNER-PHOTO-BYTES")]));
     expect(upload.status).toBe(200);
   });
 
@@ -52,11 +52,19 @@ describe("evidence attach is bound to the submitter", () => {
     const upload = await request(app)
       .put(`/api/reports/${reference}/evidence/${meta.body.id}/content`)
       .set("Content-Type", "image/jpeg")
-      .send(Buffer.from("SNEAKY-BYTES"));
+      .send(Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from("SNEAKY-BYTES")]));
     // In-memory mode answers 403 (submitter check). With Postgres RLS the
     // report is invisible to an anonymous caller who presents no clientId, so
     // the server can't even confirm it exists: 404. Both deny the upload.
     expect([403, 404]).toContain(upload.status);
+  });
+
+  it("caps how many attachments one report can hold", async () => {
+    const clientId = "owner-client-id-cap";
+    const { reference } = await submitReport({ clientId });
+    const attach = () => request(app).post(`/api/reports/${reference}/evidence`).send({ kind: "photo", uri: "file:///p.jpg", clientId });
+    for (let n = 0; n < 20; n += 1) expect((await attach()).status).toBe(201);
+    expect((await attach()).status).toBe(409);
   });
 
   it("rejects anonymous attaches to reports submitted without a clientId", async () => {

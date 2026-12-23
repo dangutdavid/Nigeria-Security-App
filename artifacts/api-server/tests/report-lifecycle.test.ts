@@ -139,14 +139,37 @@ describe("evidence", () => {
       .send(Buffer.from("MZ..."));
     expect(badUpload.status).toBe(415);
 
+    const put = (type: string, bytes: Buffer) =>
+      request(app)
+        .put(`/api/reports/${reference}/evidence/${evidenceId}/content`)
+        .set("Content-Type", type)
+        .set("x-report-client-id", clientId)
+        .send(bytes);
+    const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from("JPEG-TEST-BYTES")]);
+    // A file that is not what its type claims (a program labelled as a photo).
+    expect((await put("image/jpeg", Buffer.from("MZ-not-a-photo"))).status).toBe(415);
+
     const upload = await request(app)
       .put(`/api/reports/${reference}/evidence/${evidenceId}/content`)
       .set("Content-Type", "image/jpeg")
       .set("x-report-client-id", clientId)
-      .send(Buffer.from("FAKEJPEG-TEST-BYTES"));
+      .send(jpeg);
     expect(upload.status).toBe(200);
-    expect(upload.body.sizeBytes).toBe(19);
+    expect(upload.body.sizeBytes).toBe(jpeg.length);
     expect(upload.body.checksum).toMatch(/^[0-9a-f]{64}$/);
+
+    // Written once: the same file again is a harmless retry, a different
+    // file in its place is refused.
+    expect((await put("image/jpeg", jpeg)).status).toBe(200);
+    expect((await put("image/jpeg", Buffer.concat([jpeg, Buffer.from("-altered")]))).status).toBe(409);
+
+    // An officer of another agency cannot add to this case.
+    const police = await loginAs("NPF-001");
+    const foreign = await request(app)
+      .post(`/api/reports/${reference}/evidence`)
+      .set("Authorization", `Bearer ${police}`)
+      .send({ kind: "photo", uri: "file:///planted.jpg" });
+    expect([403, 404]).toContain(foreign.status);
 
     // Listing requires agency access.
     const anon = await request(app).get(`/api/reports/${reference}/evidence`);
@@ -166,7 +189,8 @@ describe("evidence", () => {
     expect(dl.status).toBe(200);
     const download = await request(app).get(`/api${dl.body.path}`);
     expect(download.status).toBe(200);
-    expect(download.body.toString()).toBe("FAKEJPEG-TEST-BYTES");
+    expect(Buffer.compare(download.body, jpeg)).toBe(0);
+    expect(download.headers["content-disposition"]).toContain('attachment; filename="crash.jpg"');
 
     const tampered = await request(app).get(`/api${dl.body.path.slice(0, -4)}XXXX`);
     expect(tampered.status).toBe(403);

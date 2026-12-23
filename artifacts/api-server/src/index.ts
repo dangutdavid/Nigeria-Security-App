@@ -26,7 +26,7 @@ async function start(): Promise<void> {
   // Seed the built-in agency registry (DB mode) — idempotent, never throws.
   await initAgencies();
 
-  app.listen(port, (err) => {
+  const server = app.listen(port, (err) => {
     if (err) {
       logger.error({ err }, "Error listening on port");
       process.exit(1);
@@ -36,6 +36,10 @@ async function start(): Promise<void> {
     // Dead-man's switch for Better Stack Uptime (no-op unless configured).
     startHeartbeat((err) => logger.warn({ err }, "Better Stack heartbeat failed"));
   });
+  // A client that trickles its headers or body must not hold a connection
+  // (and with it a database connection) open indefinitely.
+  server.headersTimeout = 20_000;
+  server.requestTimeout = 120_000;
 }
 
 void start();

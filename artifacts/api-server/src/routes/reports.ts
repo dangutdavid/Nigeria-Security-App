@@ -99,13 +99,13 @@ router.patch("/reports/:id/status", async (req, res) => {
       req.params.id,
       result.data.status,
       result.data.note,
-      result.data.actorName,
+      auth.name,
     );
     if (!report) {
       res.status(404).json({ error: `No report found for ${req.params.id}` });
       return;
     }
-    await notifyStatusChanged(report, result.data.actorName);
+    await notifyStatusChanged(report, auth.name);
     recordAuditEvent({
       type: "report",
       title: "Report status updated",
@@ -137,12 +137,12 @@ router.post("/reports/:id/reassign", async (req, res) => {
   try {
     const existing = await citizenReportStore.findByIdOrReference(req.params.id);
     const fromAgency = existing ? currentAgency(existing) : targetAgency;
-    const report = await citizenReportStore.reassign(req.params.id, targetAgency, result.data.actorName);
+    const report = await citizenReportStore.reassign(req.params.id, targetAgency, adminAuth.name);
     if (!report) {
       res.status(404).json({ error: `No report found for ${req.params.id}` });
       return;
     }
-    await notifyReassigned(report, fromAgency, result.data.actorName);
+    await notifyReassigned(report, fromAgency, adminAuth.name);
     recordAuditEvent({
       type: "report",
       title: "Report reassigned",
@@ -180,7 +180,7 @@ router.post("/reports/:id/timeline", async (req, res) => {
     const report = await citizenReportStore.appendTimeline(
       req.params.id,
       result.data.action,
-      result.data.actorName,
+      auth.name,
     );
     if (!report) {
       res.status(404).json({ error: `No report found for ${req.params.id}` });

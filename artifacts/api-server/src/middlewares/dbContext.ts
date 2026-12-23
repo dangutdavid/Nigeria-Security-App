@@ -13,7 +13,9 @@ import { logger } from "../lib/logger";
  * wiped before it returns to the pool (see withDbContext).
  */
 export function dbContext(req: Request, res: Response, next: NextFunction): void {
-  if (!isDbConfigured()) {
+  // The assistant keeps nothing in the database and its replies take seconds:
+  // holding a connection for it would let chat traffic starve everything else.
+  if (!isDbConfigured() || req.path.startsWith("/api/assistant")) {
     next();
     return;
   }

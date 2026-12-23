@@ -23,6 +23,21 @@ function guessMimeType(uri: string): string {
 }
 
 /**
+ * The type the bytes themselves show. A file's name is not reliable (a web
+ * browser hands over photos with no extension at all), and the server refuses
+ * a file whose content does not match its declared type.
+ */
+function typeFromBytes(bytes: ArrayBuffer, fallback: string): string {
+  const b = new Uint8Array(bytes.slice(0, 12));
+  const text = String.fromCharCode(...b);
+  if (b[0] === 0xff && b[1] === 0xd8) return "image/jpeg";
+  if (text.startsWith("\x89PNG")) return "image/png";
+  if (text.startsWith("RIFF") && text.slice(8, 12) === "WEBP") return "image/webp";
+  if (text.slice(4, 8) === "ftyp") return /hei[cfx]|mif1/.test(text.slice(8, 12)) ? "image/heic" : fallback === "video/quicktime" ? fallback : "video/mp4";
+  return fallback;
+}
+
+/**
  * Attach a photo to a submitted report. Returns true when both metadata and
  * binary reached the backend. Safe to fire-and-forget.
  *
@@ -63,7 +78,7 @@ export async function uploadReportPhoto(
       {
         method: "PUT",
         headers: {
-          "Content-Type": mimeType,
+          "Content-Type": typeFromBytes(bytes, mimeType),
           ...(clientId ? { "x-report-client-id": clientId } : {}),
         },
         body: bytes,

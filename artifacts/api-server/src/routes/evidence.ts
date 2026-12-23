@@ -46,6 +46,28 @@ const ALLOWED_UPLOAD_MIME = new Set([
   "application/pdf",
 ]);
 
+const MAX_EVIDENCE_PER_REPORT = 20;
+
+/** Whether the bytes are what the declared type says, judged by their signature. */
+function contentMatchesType(body: Buffer, mimeType: string): boolean {
+  const starts = (...bytes: number[]) => bytes.every((b, i) => body[i] === b);
+  const ascii = (from: number, to: number) => body.subarray(from, to).toString("latin1");
+  switch (mimeType) {
+    case "image/jpeg":
+      return starts(0xff, 0xd8, 0xff);
+    case "image/png":
+      return starts(0x89, 0x50, 0x4e, 0x47);
+    case "image/webp":
+      return ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP";
+    case "application/pdf":
+      return ascii(0, 5) === "%PDF-";
+    case "audio/mpeg":
+      return ascii(0, 3) === "ID3" || (body[0] === 0xff && (body[1] & 0xe0) === 0xe0);
+    default: // heic, mp4, quicktime, audio/mp4: ISO base media files
+      return ascii(4, 8) === "ftyp" || (mimeType === "video/quicktime" && ["moov", "mdat", "free", "wide"].includes(ascii(4, 8)));
+  }
+}
+
 const EvidenceCreateSchema = z.object({
   kind: z.enum(["photo", "video", "audio", "document", "statement", "other"]),
   uri: z.string().min(1).max(2048),
@@ -62,7 +84,7 @@ const EvidenceCreateSchema = z.object({
 /**
  * Authorize an evidence attach (roadmap Phase 2.5): strangers must not be able
  * to attach files to other people's reports. Two ways in:
- *  - An authenticated user (officer working the case, or admin).
+ *  - A signed-in officer of the agency that holds the case, or an admin.
  *  - The original submitter, proven by presenting the report's client-generated
  *    idempotency key (`clientId`) — which only the submitting device knows.
  * Reports submitted without a clientId (e.g. legacy offline queue) accept no
@@ -71,10 +93,13 @@ const EvidenceCreateSchema = z.object({
  */
 function canAttachEvidence(
   req: express.Request,
-  report: { clientId?: string },
+  report: Parameters<typeof currentAgency>[0] & { clientId?: string },
   presentedClientId: string | undefined,
 ): boolean {
-  if (getAuth(req)) return true;
+  // Staff attach to their own agency's cases; another agency's case is not
+  // theirs to add to, even though they may be able to look it up.
+  const auth = getAuth(req);
+  if (auth && (isAdminRole(auth.role) || auth.agency.toLowerCase() === currentAgency(report).toLowerCase())) return true;
   return Boolean(report.clientId && presentedClientId && report.clientId === presentedClientId);
 }
 
@@ -113,8 +138,12 @@ router.post("/reports/:reportId/evidence", uploadLimiter, async (req, res) => {
     }
     if (!canAttachEvidence(req, report, parsed.data.clientId)) {
       res.status(403).json({
-        error: "Evidence can only be attached by the report's submitter (matching clientId) or an authenticated user.",
+        error: "Evidence can only be attached by the report's submitter (matching clientId) or the agency handling it.",
       });
+      return;
+    }
+    if ((await evidenceStore.listByReport(report.id)).length >= MAX_EVIDENCE_PER_REPORT) {
+      res.status(409).json({ error: `A report can hold at most ${MAX_EVIDENCE_PER_REPORT} attachments.` });
       return;
     }
     const auth = getAuth(req);
@@ -162,6 +191,10 @@ router.put(
         res.status(400).json({ error: "Empty upload body." });
         return;
       }
+      if (!contentMatchesType(body, mimeType)) {
+        res.status(415).json({ error: `The file is not a valid ${mimeType}.` });
+        return;
+      }
       // Same submitter binding as metadata create; the raw body can't carry a
       // clientId, so unauthenticated uploads present it as a header. With RLS,
       // presenting it is also what makes the report visible to an anonymous
@@ -176,8 +209,17 @@ router.put(
       }
       if (!canAttachEvidence(req, report, presentedClientId)) {
         res.status(403).json({
-          error: "Evidence can only be uploaded by the report's submitter (matching clientId) or an authenticated user.",
+          error: "Evidence can only be uploaded by the report's submitter (matching clientId) or the agency handling it.",
         });
+        return;
+      }
+      // Evidence is written once. The same file again is a harmless retry;
+      // different content for a file already held is refused, so nothing can
+      // be swapped after the fact.
+      const checksum = sha256Hex(body);
+      if (record.storageKey) {
+        if (record.checksum === checksum) res.json(toEvidencePayload(record));
+        else res.status(409).json({ error: "This evidence already has a file. Add a new item instead of replacing it." });
         return;
       }
       const storageKey = `${record.reportId}/${record.id}`;
@@ -186,7 +228,17 @@ router.put(
         storageKey,
         mimeType,
         sizeBytes: body.length,
-        checksum: sha256Hex(body),
+        checksum,
+      });
+      const auth = getAuth(req);
+      recordAuditEvent({
+        type: "evidence",
+        title: "Evidence file stored",
+        detail: `${mimeType}, ${body.length} bytes, sha256 ${checksum} (${report.reference})`,
+        actorUserId: auth?.sub,
+        actorAgency: auth?.agency,
+        targetId: record.id,
+        reportReference: report.reference,
       });
       res.json(toEvidencePayload(updated ?? record));
     } catch (error) {
@@ -268,9 +320,14 @@ router.get("/evidence-files/:evidenceId", async (req, res) => {
       return;
     }
     res.setHeader("Content-Type", record.mimeType ?? "application/octet-stream");
-    if (record.fileName) {
-      res.setHeader("Content-Disposition", `attachment; filename="${record.fileName.replace(/"/g, "")}"`);
-    }
+    // Always a download, never rendered in the page that linked to it. The
+    // name is reduced to plain characters for the header, with the original
+    // carried in the encoded form browsers prefer.
+    const name = record.fileName?.trim() || `evidence-${record.id}`;
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="${name.replace(/[^\x20-\x7e]|["\\]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(name)}`,
+    );
     stream.pipe(res);
   } catch (error) {
     fail(res, error);

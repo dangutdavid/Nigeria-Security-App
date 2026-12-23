@@ -31,6 +31,23 @@ function sslOption(): pg.PoolConfig["ssl"] {
   return undefined;
 }
 
+/**
+ * Bounds that keep one slow or hostile caller from starving the rest: a
+ * request waits a limited time for a connection (then fails fast instead of
+ * queueing for ever), and no statement or idle transaction outlives its limit.
+ */
+function poolLimits(): Pick<pg.PoolConfig, "connectionTimeoutMillis" | "statement_timeout" | "idle_in_transaction_session_timeout"> {
+  const ms = (name: string, fallback: number) => {
+    const value = Number(process.env[name]);
+    return Number.isFinite(value) && value > 0 ? value : fallback;
+  };
+  return {
+    connectionTimeoutMillis: ms("DATABASE_CONNECT_TIMEOUT_MS", 10_000),
+    statement_timeout: ms("DATABASE_STATEMENT_TIMEOUT_MS", 30_000),
+    idle_in_transaction_session_timeout: ms("DATABASE_IDLE_TX_TIMEOUT_MS", 30_000),
+  };
+}
+
 function ensurePool(): pg.Pool | null {
   if (!process.env.DATABASE_URL) return null;
   if (!cachedPool) {
@@ -38,6 +55,7 @@ function ensurePool(): pg.Pool | null {
       connectionString: process.env.DATABASE_URL,
       ssl: sslOption(),
       max: Number(process.env.DATABASE_POOL_MAX ?? 20),
+      ...poolLimits(),
     });
     baseDb = drizzle(cachedPool, { schema });
   }
@@ -92,6 +110,7 @@ function ensureSystemPool(): pg.Pool | null {
       connectionString: process.env.DATABASE_URL,
       ssl: sslOption(),
       max: Number(process.env.DATABASE_SYSTEM_POOL_MAX ?? 5),
+      ...poolLimits(),
     });
   }
   return systemPool;

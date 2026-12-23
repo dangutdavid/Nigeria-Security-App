@@ -28,6 +28,25 @@ describe("log redaction (no secrets or personal data leave the process)", () => 
   });
 });
 
+describe("database errors in logs", () => {
+  it("keep the failure's code and constraint, and none of the values in the query", async () => {
+    const { DrizzleQueryError } = await import("drizzle-orm/errors");
+    const cause = Object.assign(new Error('duplicate key value violates unique constraint "auth_users_badge_number_unique"'), {
+      code: "23505",
+      constraint: "auth_users_badge_number_unique",
+      detail: "Key (badge_number)=(FO-778) already exists.",
+    });
+    const error = new DrizzleQueryError('insert into "citizen_reports" ("description") values ($1)', ["Robbery at 14 Okpara Avenue, plate ABC-482-KJ"], cause);
+    const { log, lines } = capture();
+    log.error({ err: error }, "Citizen report request failed");
+    const out = lines.join("");
+    for (const leaked of ["Okpara", "ABC-482-KJ", "FO-778", "insert into"]) expect(out).not.toContain(leaked);
+    expect(out).toContain("Database query failed");
+    expect(out).toContain("23505");
+    expect(out).toContain("auth_users_badge_number_unique");
+  });
+});
+
 describe("Better Stack log shipping", () => {
   afterEach(() => {
     vi.unstubAllGlobals();

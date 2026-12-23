@@ -289,7 +289,8 @@ export type ReportStatus = z.infer<typeof ReportStatusSchema>;
 export const ReportStatusUpdateSchema = z.object({
   status: ReportStatusSchema,
   note: z.string().max(2000).optional(),
-  actorName: z.string().optional(),
+  // Sent by older app versions and ignored: the name comes from the session.
+  actorName: z.string().max(160).optional(),
   // Tolerated extra field sent by the mobile client; ignored server-side.
   actorAgencyLabel: z.string().optional(),
 });
@@ -301,12 +302,12 @@ export const ReportReassignSchema = z.object({
   agency: z.string().min(1).optional(),
   targetAgency: z.string().min(1).optional(),
   reason: z.string().max(2000).optional(),
-  actorName: z.string().optional(),
+  actorName: z.string().max(160).optional(),
 });
 
 export const ReportTimelineAppendSchema = z.object({
   action: z.string().min(1).max(2000),
-  actorName: z.string().optional(),
+  actorName: z.string().max(160).optional(),
 });
 
 export type ReportStatusUpdate = z.infer<typeof ReportStatusUpdateSchema>;

@@ -1,5 +1,5 @@
 import * as Sentry from "@sentry/node";
-import { logger } from "./logger";
+import { logger, withoutQueryValues } from "./logger";
 
 /**
  * Error tracking (roadmap Phase 3 / E4). Activates only when SENTRY_DSN is
@@ -20,6 +20,14 @@ export function initSentry(): void {
     // Error monitoring is the goal; keep transaction sampling light and
     // adjustable without a deploy.
     tracesSampleRate: Number(process.env["SENTRY_TRACES_SAMPLE_RATE"] ?? 0.05),
+    // Nothing a citizen or officer typed leaves for a third party.
+    beforeSend(event, hint) {
+      withoutQueryValues(hint.originalException);
+      for (const value of event.exception?.values ?? []) {
+        if (value.value?.startsWith("Failed query:")) value.value = "Database query failed";
+      }
+      return event;
+    },
   });
   enabled = true;
   logger.info("Sentry error tracking enabled");
