@@ -26,15 +26,19 @@ stop_one() { if running "$1"; then kill "$(cat "$STATE/$1.pid")" 2>/dev/null || 
 PROJECT=${TESTER_PROJECT:-field-ops-test}
 address() { grep -o 'https://[a-z0-9.-]*\.trycloudflare\.com' "$STATE/tester-tunnel.log" 2>/dev/null | head -1; }
 
+build_web() {
+  export NVM_DIR="$HOME/.nvm"; [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh" && nvm use 22 >/dev/null
+  echo "Building the app for testers..."
+  (cd "$ROOT/artifacts/mobile" && EXPO_PUBLIC_USE_API=true EXPO_PUBLIC_API_BASE_URL=/api EXPO_PUBLIC_ALLOW_DEMO_USERS=true CI=1 \
+    pnpm exec expo export --clear --platform web --output-dir "$STATE/tester-web" >"$STATE/tester-build.log" 2>&1)
+}
+
 case "${1:-}" in
   start)
     command -v cloudflared >/dev/null || { echo "cloudflared was not found. See the note at the top of this script."; exit 1; }
     curl -sf "http://127.0.0.1:8082/api/healthz" >/dev/null || { echo "Start the dev stack first: scripts/dev-stack.sh start"; exit 1; }
     stop_one tester-tunnel; stop_one tester-server
-    export NVM_DIR="$HOME/.nvm"; [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh" && nvm use 22 >/dev/null
-    echo "Building the app for testers..."
-    (cd "$ROOT/artifacts/mobile" && EXPO_PUBLIC_USE_API=true EXPO_PUBLIC_API_BASE_URL=/api EXPO_PUBLIC_ALLOW_DEMO_USERS=true CI=1 \
-      pnpm exec expo export --clear --platform web --output-dir "$STATE/tester-web" >"$STATE/tester-build.log" 2>&1)
+    build_web
     openssl rand -hex 24 >"$STATE/tester-proxy.key"
     TESTER_PROXY_KEY="$(cat "$STATE/tester-proxy.key")" nohup node "$ROOT/scripts/tester-server.mjs" "$STATE/tester-web" "$PORT" >"$STATE/tester-server.log" 2>&1 </dev/null &
     echo $! >"$STATE/tester-server.pid"
@@ -66,8 +70,9 @@ case "${1:-}" in
     echo "The tunnel did not start. See .dev-stack/tester-tunnel.log"; exit 1
     ;;
   publish)
-    # TESTER_KEEP_TUNNEL=1 republishes over the tunnel and build already running.
-    if [ "${TESTER_KEEP_TUNNEL:-}" != "1" ] || ! running tester-tunnel || ! running tester-server; then "$0" start || exit 1; fi
+    # A tunnel that is already up is kept: new ones are rationed by Cloudflare
+    # and can take minutes to become reachable. TESTER_NEW_TUNNEL=1 forces one.
+    if [ "${TESTER_NEW_TUNNEL:-}" != "1" ] && running tester-tunnel && running tester-server; then build_web; else "$0" start || exit 1; fi
     # Published as a Cloudflare Worker: it serves the app's files and passes
     # /api to this computer through the tunnel.
     W="$STATE/tester-worker"; mkdir -p "$W"
