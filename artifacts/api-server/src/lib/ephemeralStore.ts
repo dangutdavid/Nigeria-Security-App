@@ -72,3 +72,19 @@ export function ephemeralClaimOnce(key: string, ttlMs: number): Promise<boolean>
     },
   );
 }
+
+/** Add one to a counter shared by every API instance; returns the new count. */
+export function ephemeralIncrement(key: string, ttlMs: number): Promise<number> {
+  return viaRedis(
+    async (r) => {
+      const count = await r.incr(`eph:${key}`);
+      if (count === 1) await r.pexpire(`eph:${key}`, ttlMs);
+      return count;
+    },
+    () => {
+      const count = Number(memGet(key) ?? 0) + 1;
+      memSet(key, String(count), ttlMs);
+      return count;
+    },
+  );
+}

@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import {
   citizenReports,
   getDb,
@@ -75,6 +75,8 @@ export interface CitizenReportStore {
   /** Road reports (crashes, hazards, obstructions, dangerous driving) submitted since `since`. */
   listRoadReportsSince(since: Date): Promise<CitizenReportRecord[]>;
   listByAgency(agency: string, limit?: number): Promise<CitizenReportRecord[]>;
+  /** Finished reports (closed, resolved or rejected) submitted before `cutoff`. */
+  listFinishedBefore(cutoff: Date): Promise<CitizenReportRecord[]>;
   /** Counts for an agency's dashboard, over all of its reports. */
   dashboardMetrics(agency: string): Promise<AgencyDashboardMetrics>;
   updateStatus(
@@ -101,6 +103,8 @@ export interface CitizenReportStore {
    */
   anonymize(id: string, reason: string): Promise<CitizenReportRecord | undefined>;
 }
+
+const FINISHED_STATUSES: ReportStatus[] = ["closed", "resolved", "rejected"];
 
 export const ANONYMIZED_TEXT = "[Removed under data-protection request or retention policy]";
 
@@ -376,6 +380,12 @@ class InMemoryCitizenReportStore implements CitizenReportStore {
     return agencyDashboardMetrics(await this.listByAgency(agency));
   }
 
+  async listFinishedBefore(cutoff: Date): Promise<CitizenReportRecord[]> {
+    return this.reports.filter(
+      (report) => FINISHED_STATUSES.includes(report.status) && new Date(report.submittedAt) < cutoff,
+    );
+  }
+
   async updateStatus(
     idOrReference: string,
     status: ReportStatus,
@@ -554,6 +564,14 @@ class DrizzleCitizenReportStore implements CitizenReportStore {
       )
       .orderBy(desc(citizenReports.submittedAt));
     const rows = await (limit ? query.limit(limit) : query);
+    return rows.map(mapRow);
+  }
+
+  async listFinishedBefore(cutoff: Date): Promise<CitizenReportRecord[]> {
+    const rows = await this.db
+      .select()
+      .from(citizenReports)
+      .where(and(inArray(citizenReports.status, FINISHED_STATUSES), lt(citizenReports.submittedAt, cutoff)));
     return rows.map(mapRow);
   }
 

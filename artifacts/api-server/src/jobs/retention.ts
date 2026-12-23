@@ -35,11 +35,8 @@ export async function runRetention(now = new Date()): Promise<RetentionResult> {
   const reportCutoff = daysAgo(envInt("CITIZEN_REPORT_RETENTION_DAYS", 2555));
 
   // Closed reports past retention (both storage modes, via the store API).
-  const expired = (await citizenReportStore.list()).filter(
-    (r) =>
-      ["closed", "resolved", "rejected"].includes(r.status) &&
-      new Date(r.submittedAt) < reportCutoff &&
-      r.description !== ANONYMIZED_TEXT,
+  const expired = (await citizenReportStore.listFinishedBefore(reportCutoff)).filter(
+    (r) => r.description !== ANONYMIZED_TEXT,
   );
   for (const report of expired) {
     const { evidenceDeleted } = await eraseCitizenReport(report, "retention period elapsed");
