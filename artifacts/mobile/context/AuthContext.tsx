@@ -333,6 +333,17 @@ export function routeForUser(user: User | null | undefined): string {
   return "/agency-workspace";
 }
 
+/**
+ * Where to send a signed-in user who lands in another agency's area. Screens
+ * such as /map and /profile exist in every agency's area, so a browser refresh
+ * can open the wrong one: send the user to their own workspace instead of
+ * telling them they have no access.
+ */
+export function routeAwayFrom(group: string, user: User): string {
+  const home = routeForUser(user);
+  return home === group ? "/unauthorized" : home;
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);

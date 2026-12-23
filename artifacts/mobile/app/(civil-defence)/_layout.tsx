@@ -5,7 +5,7 @@ import { Platform, StyleSheet, View, useColorScheme } from "react-native";
 import { BlurView } from "expo-blur";
 
 import { useAgencyBrand } from "@/context/AgencyContext";
-import { useAuth } from "@/context/AuthContext";
+import { routeAwayFrom, useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
 
 const FALLBACK_PRIMARY = "#234E2A";
@@ -20,8 +20,10 @@ export default function CivilDefenceLayout() {
   const isWeb = Platform.OS === "web";
 
   if (isLoading) return null;
-  if (!user) return <Redirect href="/" />;
-  if (user.agency !== "civil_defence") return <Redirect href="/unauthorized" />;
+  // Not "/": from inside this group that address means this group's own home,
+  // which sends a signed-out visitor straight back here, round and round.
+  if (!user) return <Redirect href="/logout" />;
+  if (user.agency !== "civil_defence") return <Redirect href={routeAwayFrom("/(civil-defence)", user) as any} />;
 
   return (
     <Tabs

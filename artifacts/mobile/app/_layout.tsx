@@ -15,7 +15,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AgencyProvider } from "@/context/AgencyContext";
-import { AuthProvider } from "@/context/AuthContext";
+import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { CrimeReportProvider } from "@/context/CrimeReportContext";
 import { IncidentProvider } from "@/context/IncidentContext";
 import { InspectionProvider } from "@/context/InspectionContext";
@@ -39,6 +39,7 @@ const WEB_COLUMN = { flex: 1, width: "100%", maxWidth: 520, alignSelf: "center" 
 
 function RootLayoutNav() {
   const router = useRouter();
+  const { user, isLoading } = useAuth();
 
   // Route notification taps (foreground, background, and cold start) to the
   // screen carried in the push payload.
@@ -63,17 +64,6 @@ function RootLayoutNav() {
       <Stack.Screen name="(admin)" options={{ headerShown: false }} />
       <Stack.Screen name="agency-workspace" options={{ headerShown: false }} />
       <Stack.Screen name="agency-customize" options={{ headerShown: false }} />
-      <Stack.Screen
-        name="report"
-        options={{ headerShown: false, presentation: "modal" }}
-      />
-      <Stack.Screen name="case/[id]" options={{ headerShown: false }} />
-      <Stack.Screen name="analytics" options={{ headerShown: false }} />
-      <Stack.Screen name="users" options={{ headerShown: false }} />
-      <Stack.Screen name="user-form" options={{ headerShown: false }} />
-      <Stack.Screen name="vehicle-lookup" options={{ headerShown: false }} />
-      <Stack.Screen name="patrol-log" options={{ headerShown: false }} />
-      <Stack.Screen name="change-pin" options={{ headerShown: false }} />
       <Stack.Screen name="forgot-pin" options={{ headerShown: false }} />
       <Stack.Screen name="otp-verify" options={{ headerShown: false }} />
       <Stack.Screen name="reset-pin" options={{ headerShown: false }} />
@@ -89,13 +79,31 @@ function RootLayoutNav() {
       <Stack.Screen name="track-report" options={{ headerShown: false }} />
       <Stack.Screen name="notifications" options={{ headerShown: false }} />
       <Stack.Screen name="theft-alerts" options={{ headerShown: false }} />
-      <Stack.Screen name="crime/[id]" options={{ headerShown: false }} />
-      <Stack.Screen name="inspection/[id]" options={{ headerShown: false }} />
-      <Stack.Screen name="referrals" options={{ headerShown: false }} />
       <Stack.Screen name="emergency" options={{ headerShown: false }} />
       <Stack.Screen name="unauthorized" options={{ headerShown: false }} />
-      <Stack.Screen name="analytics-police" options={{ headerShown: false }} />
-      <Stack.Screen name="analytics-vio" options={{ headerShown: false }} />
+      {/* Staff screens. A signed-out visitor who opens one of these addresses
+          is sent to the home screen, so records kept on the device stay
+          unseen. Open while the saved session is still being read, so a
+          signed-in user who refreshes the page keeps their place. */}
+      <Stack.Protected guard={isLoading || !!user}>
+        <Stack.Screen
+          name="report"
+          options={{ headerShown: false, presentation: "modal" }}
+        />
+        <Stack.Screen name="case/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="analytics" options={{ headerShown: false }} />
+        <Stack.Screen name="users" options={{ headerShown: false }} />
+        <Stack.Screen name="user-form" options={{ headerShown: false }} />
+        <Stack.Screen name="vehicle-lookup" options={{ headerShown: false }} />
+        <Stack.Screen name="patrol-log" options={{ headerShown: false }} />
+        <Stack.Screen name="change-pin" options={{ headerShown: false }} />
+        <Stack.Screen name="crime/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="inspection/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="referrals" options={{ headerShown: false }} />
+        <Stack.Screen name="analytics-police" options={{ headerShown: false }} />
+        <Stack.Screen name="analytics-vio" options={{ headerShown: false }} />
+        <Stack.Screen name="security" options={{ headerShown: false }} />
+      </Stack.Protected>
     </Stack>
   );
 }

@@ -159,7 +159,9 @@ export default function TabLayout() {
   const { user, isLoading } = useAuth();
 
   if (isLoading) return null;
-  if (!user) return <Redirect href="/" />;
+  // Not "/": from inside this group that address means this group's own home,
+  // which sends a signed-out visitor straight back here, round and round.
+  if (!user) return <Redirect href="/logout" />;
   if (user.agency !== "frsc") return <Redirect href={routeForUser(user) as any} />;
 
   if (isLiquidGlassAvailable()) {

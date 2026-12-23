@@ -5,7 +5,7 @@ import React from "react";
 import { Platform, StyleSheet, View, useColorScheme } from "react-native";
 import { useColors } from "@/hooks/useColors";
 import { useAgencyBrand } from "@/context/AgencyContext";
-import { useAuth } from "@/context/AuthContext";
+import { routeAwayFrom, useAuth } from "@/context/AuthContext";
 
 const FALLBACK_PRIMARY = "#7B3F00";
 
@@ -19,8 +19,10 @@ export default function VIOTabLayout() {
   const isWeb = Platform.OS === "web";
 
   if (isLoading) return null;
-  if (!user) return <Redirect href="/" />;
-  if (user.agency !== "vio") return <Redirect href="/unauthorized" />;
+  // Not "/": from inside this group that address means this group's own home,
+  // which sends a signed-out visitor straight back here, round and round.
+  if (!user) return <Redirect href="/logout" />;
+  if (user.agency !== "vio") return <Redirect href={routeAwayFrom("/(vio)", user) as any} />;
 
   return (
     <Tabs

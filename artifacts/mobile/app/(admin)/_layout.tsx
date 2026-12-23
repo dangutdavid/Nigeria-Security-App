@@ -5,7 +5,7 @@ import React from "react";
 import { Platform, StyleSheet, View, useColorScheme } from "react-native";
 
 import { useAgencyBrand } from "@/context/AgencyContext";
-import { useAuth } from "@/context/AuthContext";
+import { routeAwayFrom, useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import { isAdminRole } from "@/lib/permissions";
 
@@ -20,8 +20,10 @@ export default function AdminLayout() {
   const isWeb = Platform.OS === "web";
 
   if (isLoading) return null;
-  if (!user) return <Redirect href="/" />;
-  if (!isAdminRole(user.role)) return <Redirect href="/unauthorized" />;
+  // Not "/": from inside this group that address means this group's own home,
+  // which sends a signed-out visitor straight back here, round and round.
+  if (!user) return <Redirect href="/logout" />;
+  if (!isAdminRole(user.role)) return <Redirect href={routeAwayFrom("/(admin)", user) as any} />;
 
   return (
     <Tabs

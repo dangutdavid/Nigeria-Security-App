@@ -62,6 +62,15 @@ export default {
   },
 };
 WORKER
+    # The page may run only its own scripts and talk only to its own address,
+    # so injected content cannot load code or send a session elsewhere.
+    cat >"$STATE/tester-web/_headers" <<'HEADERS'
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+HEADERS
     cat >"$W/wrangler.jsonc" <<CONFIG
 {
   "name": "$PROJECT",
