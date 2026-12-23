@@ -11,6 +11,7 @@ import {
 import MapView, { Marker, PROVIDER_GOOGLE } from "react-native-maps";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
+import { nativeMapAvailable } from "@/utils/mapsAvailable";
 import { useAgencyBrand } from "@/context/AgencyContext";
 import { useIncidents, Incident } from "@/context/IncidentContext";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -31,6 +32,33 @@ const SEVERITY_COLORS: Record<string, string> = {
 };
 
 export default function MapScreen() {
+  return nativeMapAvailable ? <NativeMapScreen /> : <MapUnavailable />;
+}
+
+/** Shown on Android builds made without a Google Maps key (see utils/mapsAvailable). */
+function MapUnavailable() {
+  const colors = useColors();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top + 24, paddingHorizontal: 24, gap: 12 }}>
+      <Feather name="map" size={32} color={colors.mutedForeground} />
+      <Text style={{ fontSize: 20, fontFamily: "Inter_700Bold", color: colors.text }}>Map not available in this build</Text>
+      <Text style={{ fontSize: 14, lineHeight: 20, fontFamily: "Inter_400Regular", color: colors.mutedForeground }}>
+        Incidents and their locations are listed under Cases.
+      </Text>
+      <TouchableOpacity
+        accessibilityRole="button"
+        onPress={() => router.push("/(tabs)/cases" as any)}
+        style={{ backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 14, alignItems: "center" }}
+      >
+        <Text style={{ color: "#fff", fontSize: 15, fontFamily: "Inter_700Bold" }}>Open Cases</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+function NativeMapScreen() {
   const colors = useColors();
   const { primary: brandPrimary } = useAgencyBrand("frsc", { primary: "#1B5E3B" });
   const insets = useSafeAreaInsets();

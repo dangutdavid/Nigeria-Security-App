@@ -28,6 +28,16 @@
         "EXPO_PUBLIC_SENTRY_DSN": "https://b0dd087276b31f3de061c6c1f6b9b5a5@o4511796536279040.ingest.de.sentry.io/4511796557447248"
       }
     },
+    "tester": {
+      "extends": "preview",
+      "android": { "buildType": "apk" },
+      "env": {
+        "EXPO_PUBLIC_USE_API": "true",
+        "EXPO_PUBLIC_API_BASE_URL": "https://field-ops-test.tester-worker.workers.dev/api",
+        "EXPO_PUBLIC_ALLOW_DEMO_USERS": "true",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
+      }
+    },
     "production": {
       "autoIncrement": true,
       "env": {

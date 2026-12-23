@@ -6,6 +6,7 @@ import MapView, { Marker } from "react-native-maps";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useColors } from "@/hooks/useColors";
+import { nativeMapAvailable } from "@/utils/mapsAvailable";
 import {
   CitizenIncidentReceipt,
   formatCitizenIncidentStatus,
@@ -14,6 +15,7 @@ import {
 } from "@/services/citizenIncidentApi";
 
 import {
+  CitizenReportMapFallback,
   CitizenReportMapProps,
   ReportLocationCard,
   ReportSummaryModal,
@@ -42,7 +44,12 @@ const NIGERIA_REGION = {
  * completeness) remain reachable and tappable from a list sheet. Web/SSR uses
  * the scrollable fallback in `CitizenReportMap.tsx`.
  */
-export function CitizenReportMap({
+/** The map where the device can draw one, otherwise the same reports as a list. */
+export function CitizenReportMap(props: CitizenReportMapProps) {
+  return nativeMapAvailable ? <NativeCitizenReportMap {...props} /> : <CitizenReportMapFallback {...props} />;
+}
+
+function NativeCitizenReportMap({
   title,
   subtitle,
   reports,

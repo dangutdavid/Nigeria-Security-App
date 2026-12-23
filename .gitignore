@@ -70,3 +70,6 @@ artifacts/api-server/data/
 # production secrets — never commit
 deploy/liquidweb/secrets/
 deploy/liquidweb/.env
+
+# User guide PDF and videos are large and shared outside git
+docs/user-guide/
