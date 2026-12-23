@@ -1041,7 +1041,8 @@ const styles = StyleSheet.create({
   footerHint: { flex: 1, fontSize: 12, fontFamily: "Inter_500Medium" },
   applyBtn: { paddingHorizontal: 28, paddingVertical: 13, borderRadius: 14 },
   applyBtnText: { color: "#fff", fontSize: 14, fontFamily: "Inter_700Bold" },
-  statsStrip: { flexShrink: 0 },
+  // Horizontal scrollers stretch to fill spare height unless told not to.
+  statsStrip: { flexGrow: 0, flexShrink: 0 },
   statsStripContent: { paddingHorizontal: 14, paddingVertical: 10, gap: 8, flexDirection: "row" },
   statChip: { alignItems: "center", justifyContent: "center", paddingHorizontal: 16, paddingVertical: 8, borderRadius: 14, borderWidth: 1, minWidth: 64 },
   statChipNum: { fontSize: 18, fontFamily: "Inter_700Bold", lineHeight: 20 },
