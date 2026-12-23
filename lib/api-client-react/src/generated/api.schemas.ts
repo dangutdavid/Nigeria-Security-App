@@ -459,6 +459,14 @@ export interface AdminUser {
   agency: string;
   role: UserRole;
   isActive: boolean;
+  /** @nullable */
+  email?: string | null;
+  /** @nullable */
+  phone?: string | null;
+  /** @nullable */
+  sector?: string | null;
+  /** @nullable */
+  station?: string | null;
   createdAt?: string;
   updatedAt?: string;
   /** @nullable */
@@ -477,6 +485,14 @@ export interface AdminUserCreateRequest {
    */
   pin: string;
   isActive?: boolean;
+  /** Work email. An empty string clears it. */
+  email?: string;
+  /** @maxLength 40 */
+  phone?: string;
+  /** @maxLength 120 */
+  sector?: string;
+  /** @maxLength 120 */
+  station?: string;
 }
 
 /**
@@ -487,6 +503,14 @@ export interface AdminUserUpdateRequest {
   agency?: string;
   role?: UserRole;
   isActive?: boolean;
+  /** Work email. An empty string clears it. */
+  email?: string;
+  /** @maxLength 40 */
+  phone?: string;
+  /** @maxLength 120 */
+  sector?: string;
+  /** @maxLength 120 */
+  station?: string;
 }
 
 export interface AdminUserResetPinRequest {

@@ -35,7 +35,9 @@ export default function ForgotPinScreen() {
       setError("Please enter your badge number.");
       return;
     }
-    if (!email.trim() || !email.includes("@")) {
+    // The code goes to the phone registered to the badge, so the email is
+    // only an extra check for accounts that have one on file.
+    if (email.trim() && !email.includes("@")) {
       setError("Please enter a valid email address.");
       return;
     }
@@ -118,8 +120,9 @@ export default function ForgotPinScreen() {
             Reset your PIN
           </Text>
           <Text style={[styles.desc, { color: colors.mutedForeground }]}>
-            Enter your badge number and the email address linked to your FRSC
-            account. We'll send a one-time code to verify your identity.
+            Enter your badge number. A one-time code is sent as a notification
+            to the phone registered to your badge. Add your email address if
+            your account has one.
           </Text>
 
           {/* Badge field */}
@@ -152,7 +155,7 @@ export default function ForgotPinScreen() {
           {/* Email field */}
           <View style={styles.fieldWrap}>
             <Text style={[styles.label, { color: colors.mutedForeground }]}>
-              Email Address
+              Email Address (optional)
             </Text>
             <View
               style={[

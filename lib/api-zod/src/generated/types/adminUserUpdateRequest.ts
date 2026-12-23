@@ -15,4 +15,12 @@ export interface AdminUserUpdateRequest {
   agency?: string;
   role?: UserRole;
   isActive?: boolean;
+  /** Work email. An empty string clears it. */
+  email?: string;
+  /** @maxLength 40 */
+  phone?: string;
+  /** @maxLength 120 */
+  sector?: string;
+  /** @maxLength 120 */
+  station?: string;
 }

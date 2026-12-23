@@ -18,6 +18,14 @@ export interface AdminUser {
   agency: string;
   role: UserRole;
   isActive: boolean;
+  /** @nullable */
+  email?: string | null;
+  /** @nullable */
+  phone?: string | null;
+  /** @nullable */
+  sector?: string | null;
+  /** @nullable */
+  station?: string | null;
   createdAt?: Date;
   updatedAt?: Date;
   /** @nullable */

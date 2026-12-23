@@ -11,7 +11,7 @@ import { User, useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import { roleLabel } from "@/lib/permissions";
 import * as userRepo from "@/services/userRepository";
-import { confirmAction } from "@/utils/confirm";
+import { confirmAction, notify } from "@/utils/confirm";
 
 export default function AdminUsersScreen() {
   const colors = useColors();
@@ -52,8 +52,13 @@ export default function AdminUsersScreen() {
   );
 
   async function updateStatus(user: User, status: User["status"]) {
-    if (status === "active") await userRepo.reactivateUser(user.id, adapter);
-    else await userRepo.deactivateUser(user.id, adapter);
+    try {
+      if (status === "active") await userRepo.reactivateUser(user.id, adapter);
+      else await userRepo.deactivateUser(user.id, adapter);
+    } catch (error) {
+      notify("Could not update the account", error instanceof Error ? error.message : "Please try again.");
+      return;
+    }
     // Re-sync from the backend (API mode) so the new status is reflected.
     void userRepo.listUsers(adapter);
   }

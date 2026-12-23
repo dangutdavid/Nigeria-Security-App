@@ -2365,6 +2365,10 @@ export const ListUsersResponse = zod.object({
           "super_admin",
         ]),
         isActive: zod.boolean(),
+        email: zod.string().nullish(),
+        phone: zod.string().nullish(),
+        sector: zod.string().nullish(),
+        station: zod.string().nullish(),
         createdAt: zod.coerce.date().optional(),
         updatedAt: zod.coerce.date().optional(),
         lastLoginAt: zod.coerce.date().nullish(),
@@ -2378,6 +2382,12 @@ export const ListUsersResponse = zod.object({
  */
 export const createUserBodyPinMin = 4;
 export const createUserBodyPinMax = 12;
+
+export const createUserBodyPhoneMax = 40;
+
+export const createUserBodySectorMax = 120;
+
+export const createUserBodyStationMax = 120;
 
 export const CreateUserBody = zod.object({
   badgeNumber: zod.string(),
@@ -2393,6 +2403,13 @@ export const CreateUserBody = zod.object({
   ]),
   pin: zod.string().min(createUserBodyPinMin).max(createUserBodyPinMax),
   isActive: zod.boolean().optional(),
+  email: zod
+    .string()
+    .optional()
+    .describe("Work email. An empty string clears it."),
+  phone: zod.string().max(createUserBodyPhoneMax).optional(),
+  sector: zod.string().max(createUserBodySectorMax).optional(),
+  station: zod.string().max(createUserBodyStationMax).optional(),
 });
 
 export const CreateUserResponse = zod.object({
@@ -2411,6 +2428,10 @@ export const CreateUserResponse = zod.object({
         "super_admin",
       ]),
       isActive: zod.boolean(),
+      email: zod.string().nullish(),
+      phone: zod.string().nullish(),
+      sector: zod.string().nullish(),
+      station: zod.string().nullish(),
       createdAt: zod.coerce.date().optional(),
       updatedAt: zod.coerce.date().optional(),
       lastLoginAt: zod.coerce.date().nullish(),
@@ -2424,6 +2445,12 @@ export const CreateUserResponse = zod.object({
 export const UpdateUserParams = zod.object({
   userId: zod.coerce.string(),
 });
+
+export const updateUserBodyPhoneMax = 40;
+
+export const updateUserBodySectorMax = 120;
+
+export const updateUserBodyStationMax = 120;
 
 export const UpdateUserBody = zod
   .object({
@@ -2440,6 +2467,13 @@ export const UpdateUserBody = zod
       ])
       .optional(),
     isActive: zod.boolean().optional(),
+    email: zod
+      .string()
+      .optional()
+      .describe("Work email. An empty string clears it."),
+    phone: zod.string().max(updateUserBodyPhoneMax).optional(),
+    sector: zod.string().max(updateUserBodySectorMax).optional(),
+    station: zod.string().max(updateUserBodyStationMax).optional(),
   })
   .describe("At least one field is required.");
 
@@ -2459,6 +2493,10 @@ export const UpdateUserResponse = zod.object({
         "super_admin",
       ]),
       isActive: zod.boolean(),
+      email: zod.string().nullish(),
+      phone: zod.string().nullish(),
+      sector: zod.string().nullish(),
+      station: zod.string().nullish(),
       createdAt: zod.coerce.date().optional(),
       updatedAt: zod.coerce.date().optional(),
       lastLoginAt: zod.coerce.date().nullish(),
@@ -2490,6 +2528,10 @@ export const DeactivateUserResponse = zod.object({
         "super_admin",
       ]),
       isActive: zod.boolean(),
+      email: zod.string().nullish(),
+      phone: zod.string().nullish(),
+      sector: zod.string().nullish(),
+      station: zod.string().nullish(),
       createdAt: zod.coerce.date().optional(),
       updatedAt: zod.coerce.date().optional(),
       lastLoginAt: zod.coerce.date().nullish(),

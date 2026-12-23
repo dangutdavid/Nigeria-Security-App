@@ -71,6 +71,13 @@
       "when": 1797972218096,
       "tag": "0009_referral_sharing",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797985724838,
+      "tag": "0010_user_contact_details",
+      "breakpoints": true
     }
   ]
 }

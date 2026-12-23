@@ -136,4 +136,36 @@ describe("changing your own PIN", () => {
     expect((await request(app).post("/api/auth/login").send({ badgeNumber, pin: "4321" })).status).toBe(401);
     expect((await request(app).post("/api/auth/login").send({ badgeNumber, pin: "8765" })).status).toBe(200);
   });
+
+  it.skipIf(!dbMode)("keeps an officer's contact details and posting, and lets an admin change them", async () => {
+    const admin = await loginAs("ADMIN-001");
+    const badgeNumber = `CD-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    const created = await request(app)
+      .post("/api/admin/users")
+      .set("Authorization", `Bearer ${admin}`)
+      .send({
+        badgeNumber, displayName: "Contact Details Test", agency: "frsc", role: "officer", pin: "4321",
+        email: "officer@example.org", phone: "0803 000 0000", sector: "North Central Zone", station: "Kubwa Outpost",
+      })
+      .expect(201);
+    expect(created.body.user).toMatchObject({ email: "officer@example.org", phone: "0803 000 0000", sector: "North Central Zone", station: "Kubwa Outpost" });
+
+    // The officer's own session carries the posting.
+    const login = await request(app).post("/api/auth/login").send({ badgeNumber, pin: "4321" });
+    expect(login.body.user.station).toBe("Kubwa Outpost");
+
+    // A new station replaces the old one; an empty string clears a value.
+    const updated = await request(app)
+      .patch(`/api/admin/users/${created.body.user.id}`)
+      .set("Authorization", `Bearer ${admin}`)
+      .send({ station: "Gwagwalada Command", phone: "" })
+      .expect(200);
+    expect(updated.body.user).toMatchObject({ station: "Gwagwalada Command", phone: null, sector: "North Central Zone" });
+
+    await request(app)
+      .post("/api/admin/users")
+      .set("Authorization", `Bearer ${admin}`)
+      .send({ badgeNumber: `${badgeNumber}X`, displayName: "Bad Email", agency: "frsc", role: "officer", pin: "4321", email: "not-an-email" })
+      .expect(400);
+  });
 });

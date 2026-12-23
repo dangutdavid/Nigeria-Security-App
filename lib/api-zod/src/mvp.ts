@@ -222,6 +222,14 @@ export type AuthLogin = z.infer<typeof AuthLoginSchema>;
 // The backend auth model is lean (badge + displayName + agency + role + PIN +
 // active). Agency is a free string so built-in AND dynamic/custom agency ids are
 // accepted. PIN is demo-friendly (>= 4) and never returned in responses.
+// Optional work contact and posting. An empty string clears the value.
+const AdminUserDetails = {
+  email: z.string().trim().email().max(160).or(z.literal("")).optional(),
+  phone: z.string().trim().max(40).optional(),
+  sector: z.string().trim().max(120).optional(),
+  station: z.string().trim().max(120).optional(),
+};
+
 export const AdminUserCreateSchema = z.object({
   badgeNumber: z.string().min(1),
   displayName: z.string().min(1),
@@ -229,6 +237,7 @@ export const AdminUserCreateSchema = z.object({
   role: RoleSchema,
   pin: z.string().min(4).max(12),
   isActive: z.boolean().optional(),
+  ...AdminUserDetails,
 });
 export type AdminUserCreate = z.infer<typeof AdminUserCreateSchema>;
 
@@ -238,6 +247,7 @@ export const AdminUserUpdateSchema = z
     agency: z.string().min(1).optional(),
     role: RoleSchema.optional(),
     isActive: z.boolean().optional(),
+    ...AdminUserDetails,
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: "At least one field must be provided.",

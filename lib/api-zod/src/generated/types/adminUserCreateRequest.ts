@@ -19,4 +19,12 @@ export interface AdminUserCreateRequest {
    */
   pin: string;
   isActive?: boolean;
+  /** Work email. An empty string clears it. */
+  email?: string;
+  /** @maxLength 40 */
+  phone?: string;
+  /** @maxLength 120 */
+  sector?: string;
+  /** @maxLength 120 */
+  station?: string;
 }

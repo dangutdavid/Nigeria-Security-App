@@ -190,8 +190,8 @@ export default function UserFormScreen() {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         router.back();
       }
-    } catch {
-      notify("Error", "Could not save user. Please try again.");
+    } catch (error) {
+      notify("Could not save user", error instanceof Error && error.message ? error.message : "Please try again.");
     } finally {
       setSaving(false);
     }
@@ -209,7 +209,12 @@ export default function UserFormScreen() {
       confirmText: "Delete",
       destructive: true,
       onConfirm: async () => {
-        await userRepo.removeUser(editTarget.id, adapter);
+        try {
+          await userRepo.removeUser(editTarget.id, adapter);
+        } catch (error) {
+          notify("Could not remove user", error instanceof Error ? error.message : "Please try again.");
+          return;
+        }
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
         router.back();
       },
@@ -222,7 +227,12 @@ export default function UserFormScreen() {
       notify("Error", "New PIN must be at least 4 digits.");
       return;
     }
-    await userRepo.resetPin(editTarget.id, newPin, adapter);
+    try {
+      await userRepo.resetPin(editTarget.id, newPin, adapter);
+    } catch (error) {
+      notify("Could not reset PIN", error instanceof Error ? error.message : "Please try again.");
+      return;
+    }
     setNewPin("");
     setShowResetPin(false);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);

@@ -2,6 +2,7 @@ import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { and, eq, lt, type SQL } from "drizzle-orm";
 import { getDb, isDbConfigured, runAsSystem, authUsers, revokedTokens, type Database } from "@workspace/db";
 import { hashPin, verifyPin } from "./password";
+import { decryptField, encryptField } from "./fieldCrypto";
 import { getRedis } from "./redis";
 import { logger } from "./logger";
 import { capabilitiesFor } from "./permissions";
@@ -273,7 +274,15 @@ export type AuthOutcome =
   | { ok: true; user: AuthUser }
   | { ok: false; reason: "invalid" | "inactive" };
 
-export interface CreateUserInput {
+/** Optional work contact and posting; "" clears a value on update. */
+interface UserDetailsInput {
+  email?: string;
+  phone?: string;
+  sector?: string;
+  station?: string;
+}
+
+export interface CreateUserInput extends UserDetailsInput {
   badgeNumber: string;
   displayName: string;
   agency: string;
@@ -282,7 +291,7 @@ export interface CreateUserInput {
   isActive?: boolean;
 }
 
-export interface UpdateUserInput {
+export interface UpdateUserInput extends UserDetailsInput {
   displayName?: string;
   agency?: string;
   role?: Role;
@@ -297,6 +306,10 @@ export interface AdminUserView {
   agency: string;
   role: Role;
   isActive: boolean;
+  email?: string | null;
+  phone?: string | null;
+  sector?: string | null;
+  station?: string | null;
   createdAt?: string;
   updatedAt?: string;
   lastLoginAt?: string | null;
@@ -472,7 +485,31 @@ function rowToAuthUser(row: AuthUserRow): AuthUser {
     badgeNumber: row.badgeNumber,
     agency: row.agency,
     role: row.role as Role,
+    ...(row.station ? { station: row.station } : {}),
+    ...(row.sector ? { sector: row.sector } : {}),
+    ...(row.email ? { email: row.email } : {}),
   };
+}
+
+/** Contact and posting columns from a create or update: "" clears, undefined leaves alone. */
+function detailColumns(input: UserDetailsInput) {
+  const out: { email?: string | null; phone?: string | null; sector?: string | null; station?: string | null } = {};
+  for (const key of ["email", "phone", "sector", "station"] as const) {
+    const value = input[key]?.trim();
+    if (value === undefined) continue;
+    // The phone number is encrypted at rest, like the two-step SMS number.
+    out[key] = value ? (key === "phone" ? encryptField(value) : value) : null;
+  }
+  return out;
+}
+
+function readPhone(stored: string | null): string | null {
+  if (!stored) return null;
+  try {
+    return decryptField(stored);
+  } catch {
+    return null;
+  }
 }
 
 function rowToAdminView(row: AuthUserRow): AdminUserView {
@@ -483,6 +520,10 @@ function rowToAdminView(row: AuthUserRow): AdminUserView {
     agency: row.agency,
     role: row.role as Role,
     isActive: row.isActive,
+    email: row.email,
+    phone: readPhone(row.phone),
+    sector: row.sector,
+    station: row.station,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     lastLoginAt: row.lastLoginAt ? row.lastLoginAt.toISOString() : null,
@@ -568,6 +609,7 @@ class DbUserRepository implements UserRepository {
         role: input.role,
         pinHash: hashPin(input.pin),
         isActive: input.isActive ?? true,
+        ...detailColumns(input),
       })
       .returning();
     return rowToAdminView(row);
@@ -581,6 +623,7 @@ class DbUserRepository implements UserRepository {
         ...(patch.agency !== undefined ? { agency: patch.agency } : {}),
         ...(patch.role !== undefined ? { role: patch.role } : {}),
         ...(patch.isActive !== undefined ? { isActive: patch.isActive } : {}),
+        ...detailColumns(patch),
         updatedAt: new Date(),
       })
       .where(eq(authUsers.id, id))

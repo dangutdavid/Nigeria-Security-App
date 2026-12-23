@@ -1,6 +1,15 @@
 import type { AgencyType, User, UserRole } from "@/context/AuthContext";
 import { mobileApiFetch } from "@/services/apiClient";
-import { shouldUseApi } from "@/services/apiConfig";
+import { demoAccountsEnabled, shouldUseApi } from "@/services/apiConfig";
+
+/**
+ * In a release build the server is the only record of accounts, so a change it
+ * refuses (duplicate badge, no permission, offline) must fail in the open. The
+ * on-device copy is a stand-in for demo builds only.
+ */
+function serverRefused(error: string): void {
+  if (!demoAccountsEnabled()) throw new Error(error);
+}
 
 /**
  * Admin user-management repository. API-first when API mode is on (bearer token
@@ -21,6 +30,10 @@ interface AdminUserView {
   agency: string;
   role: UserRole;
   isActive: boolean;
+  email?: string | null;
+  phone?: string | null;
+  sector?: string | null;
+  station?: string | null;
   createdAt?: string;
   updatedAt?: string;
   lastLoginAt?: string | null;
@@ -42,11 +55,11 @@ function mapToUser(view: AdminUserView): User {
     id: view.id,
     name: view.displayName,
     badgeNumber: view.badgeNumber,
-    email: "",
+    email: view.email ?? "",
     role: view.role,
-    sector: "",
-    station: "",
-    phone: "",
+    sector: view.sector ?? "",
+    station: view.station ?? "",
+    phone: view.phone ?? "",
     status: view.isActive ? "active" : "inactive",
     createdAt: view.createdAt ?? new Date().toISOString(),
     agency: view.agency,
@@ -90,9 +103,14 @@ export async function createUser(
         role: newUser.role,
         pin,
         isActive: newUser.status === "active",
+        email: newUser.email,
+        phone: newUser.phone,
+        sector: newUser.sector,
+        station: newUser.station,
       },
     });
     if (api.ok) return;
+    serverRefused(api.error);
   }
   await local.create(newUser, pin);
 }
@@ -108,6 +126,9 @@ export async function updateUser(
     if (patch.agency !== undefined) body.agency = patch.agency;
     if (patch.role !== undefined) body.role = patch.role;
     if (patch.status !== undefined) body.isActive = patch.status === "active";
+    for (const key of ["email", "phone", "sector", "station"] as const) {
+      if (patch[key] !== undefined) body[key] = patch[key];
+    }
     if (Object.keys(body).length > 0) {
       const api = await mobileApiFetch<{ user?: AdminUserView }, Record<string, unknown>>({
         method: "PATCH",
@@ -116,6 +137,7 @@ export async function updateUser(
         body,
       });
       if (api.ok) return;
+      serverRefused(api.error);
     }
   }
   await local.update(id, patch);
@@ -129,6 +151,7 @@ export async function deactivateUser(id: string, local: UserRepositoryLocalAdapt
       requireAuth: true,
     });
     if (api.ok) return;
+    serverRefused(api.error);
   }
   await local.update(id, { status: "inactive" });
 }
@@ -145,6 +168,7 @@ export async function removeUser(id: string, local: UserRepositoryLocalAdapter):
       requireAuth: true,
     });
     if (api.ok) return;
+    serverRefused(api.error);
   }
   await local.remove(id);
 }
@@ -158,6 +182,7 @@ export async function reactivateUser(id: string, local: UserRepositoryLocalAdapt
       body: { isActive: true },
     });
     if (api.ok) return;
+    serverRefused(api.error);
   }
   await local.update(id, { status: "active" });
 }
@@ -171,6 +196,7 @@ export async function resetPin(id: string, pin: string, local: UserRepositoryLoc
       body: { pin },
     });
     if (api.ok) return;
+    serverRefused(api.error);
   }
   await local.resetPin(id, pin);
 }

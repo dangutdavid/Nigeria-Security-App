@@ -684,7 +684,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (idx >= 0) {
           next[idx] = {
             ...next[idx],
-            user: { ...next[idx].user, name: u.name, role: u.role, agency: u.agency, status: u.status },
+            user: {
+              ...next[idx].user,
+              name: u.name, role: u.role, agency: u.agency, status: u.status,
+              // The server is the record of contact and posting once it holds any.
+              ...(u.email || u.phone || u.sector || u.station
+                ? { email: u.email, phone: u.phone, sector: u.sector, station: u.station }
+                : {}),
+            },
           };
         } else {
           next.push({ pin: "", user: u });
@@ -765,7 +772,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!demoAccountsEnabled()) return { result: "not_found" };
     const entry = records.find((r) => r.user.badgeNumber.toUpperCase() === badgeNumber.toUpperCase());
     if (!entry) return { result: "not_found" };
-    if (entry.user.email.toLowerCase() !== email.toLowerCase()) return { result: "email_mismatch" };
+    if (email && entry.user.email.toLowerCase() !== email.toLowerCase()) return { result: "email_mismatch" };
     const code = String(Math.floor(100000 + Math.random() * 900000));
     await AsyncStorage.setItem(OTP_STORAGE_KEY, JSON.stringify({ badgeNumber: badgeNumber.toUpperCase(), code, expiresAt: Date.now() + OTP_TTL_MS }));
     await AsyncStorage.removeItem(OTP_VERIFIED_KEY);

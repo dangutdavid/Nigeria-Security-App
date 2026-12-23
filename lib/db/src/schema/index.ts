@@ -158,6 +158,10 @@ export const authUsers = pgTable(
     pinHash: text("pin_hash").notNull(),
     /** Optional contact email used to sanity-check self-service PIN reset requests. */
     email: text("email"),
+    /** Work contact and posting, entered by the administrator who creates the account. */
+    phone: text("phone"),
+    sector: text("sector"),
+    station: text("station"),
     isActive: boolean("is_active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
