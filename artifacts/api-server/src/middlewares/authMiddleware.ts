@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
-import { isAdminRole, isTokenRevoked, verifyToken, type AuthClaims } from "../lib/auth";
+import { isAdminRole, isTokenRevoked, sessionStillValid, verifyToken, type AuthClaims } from "../lib/auth";
+import { logger } from "../lib/logger";
 import { hasCapability, type Capability } from "../lib/permissions";
 
 export type AuthedRequest = Request & { auth?: AuthClaims };
@@ -11,12 +12,20 @@ export type AuthedRequest = Request & { auth?: AuthClaims };
  * never client-supplied agency/role headers. Revoked tokens (logout / refresh
  * rotation) are rejected here.
  */
-export async function attachAuth(req: Request, _res: Response, next: NextFunction): Promise<void> {
+export async function attachAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
   const header = req.header("authorization");
   if (header && header.startsWith("Bearer ")) {
     const claims = verifyToken(header.slice("Bearer ".length).trim());
-    if (claims && !(await isTokenRevoked(claims))) {
-      (req as AuthedRequest).auth = claims;
+    try {
+      if (claims && !(await isTokenRevoked(claims)) && (await sessionStillValid(claims))) {
+        (req as AuthedRequest).auth = claims;
+      }
+    } catch (err) {
+      // Not knowing whether an account still stands is not a reason to let it
+      // in, nor to sign the user out: ask the client to try again.
+      logger.error({ err }, "Could not check the session against the account");
+      res.status(503).json({ error: "Service temporarily unavailable." });
+      return;
     }
   }
   next();

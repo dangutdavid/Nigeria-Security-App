@@ -30,6 +30,10 @@ export interface AuthClaims {
   jti: string;
   /** Expiry as epoch milliseconds. */
   exp: number;
+  /** When this token was issued, epoch milliseconds. */
+  iat?: number;
+  /** When the user last proved who they are; carried across refreshes. */
+  authTime?: number;
   /** Authentication methods used (RFC 8176): e.g. ["pin"], ["pin","otp"]. */
   amr?: string[];
   /**
@@ -42,6 +46,8 @@ export interface AuthClaims {
 
 export interface SignTokenOptions {
   amr?: string[];
+  /** Set on refresh, so rotation does not extend the life of a sign-in. */
+  authTime?: number;
   scope?: "full" | "mfa_enroll";
 }
 
@@ -143,6 +149,7 @@ export function verifyPayloadSignature(payload: string, signature: string): bool
 // ---- Stateless HMAC token (no session store; survives restart while secret is stable) ----
 
 export function signToken(user: AuthUser, options: SignTokenOptions = {}): string {
+  const now = Date.now();
   const claims: AuthClaims = {
     ...(options.amr ? { amr: options.amr } : {}),
     ...(options.scope && options.scope !== "full" ? { scope: options.scope } : {}),
@@ -152,7 +159,9 @@ export function signToken(user: AuthUser, options: SignTokenOptions = {}): strin
     role: user.role,
     name: user.name,
     jti: randomUUID(),
-    exp: Date.now() + TOKEN_TTL_MS,
+    exp: now + TOKEN_TTL_MS,
+    iat: now,
+    authTime: options.authTime ?? now,
   };
   const payload = Buffer.from(JSON.stringify(claims)).toString("base64url");
   return `${payload}.${hmac(AUTH_SECRET, payload)}`;
@@ -321,6 +330,15 @@ export interface AdminUserFilter {
   isActive?: boolean;
 }
 
+export interface SessionState {
+  badgeNumber: string;
+  role: Role;
+  agency: string;
+  isActive: boolean;
+  /** Epoch milliseconds, or null when sessions were never ended. */
+  validAfter: number | null;
+}
+
 export interface UserRepository {
   readonly kind: "db" | "demo";
   authenticate(badgeNumber: string, pin: string, agency?: string): Promise<AuthOutcome>;
@@ -328,12 +346,16 @@ export interface UserRepository {
   findByBadge(badgeNumber: string): Promise<(AuthUser & { email?: string | null }) | null>;
   /** Self-service PIN reset by badge (after OTP verification). */
   resetPinByBadge(badgeNumber: string, newPin: string): Promise<boolean>;
+  /** What a session is checked against on every request; null if unknown. */
+  sessionState(id: string): Promise<SessionState | null>;
+  /** Refuse every session of this user issued before `before` (default: now). */
+  endSessions(id: string, before?: Date): Promise<void>;
   // Admin user management (returns safe views; never a PIN hash).
   listUsers(filter?: AdminUserFilter): Promise<AdminUserView[]>;
   createUser(input: CreateUserInput): Promise<AdminUserView>;
   updateUser(id: string, patch: UpdateUserInput): Promise<AdminUserView | null>;
   setActive(id: string, isActive: boolean): Promise<AdminUserView | null>;
-  resetPin(id: string, newPin: string): Promise<boolean>;
+  resetPin(id: string, newPin: string, sessionsValidAfter?: Date): Promise<boolean>;
   /** Idempotently seed the documented demo users (no-op in demo mode). */
   seedDefaults(): Promise<void>;
 }
@@ -440,6 +462,13 @@ class DemoUserRepository implements UserRepository {
     return false;
   }
 
+  async sessionState(): Promise<SessionState | null> {
+    return null;
+  }
+  async endSessions(): Promise<void> {
+    // Demo users cannot be changed, so there is nothing to end.
+  }
+
   async listUsers(filter?: AdminUserFilter): Promise<AdminUserView[]> {
     // Read-only: surface the seeded demo users so the admin screen still renders
     // in API mode without a database (mutations remain unsupported below).
@@ -530,6 +559,8 @@ function rowToAdminView(row: AuthUserRow): AdminUserView {
   };
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 class DbUserRepository implements UserRepository {
   readonly kind = "db" as const;
   constructor(private readonly db: Database) {}
@@ -580,10 +611,31 @@ class DbUserRepository implements UserRepository {
     const badge = badgeNumber.trim().toUpperCase();
     const [row] = await this.db
       .update(authUsers)
-      .set({ pinHash: hashPin(newPin), updatedAt: new Date() })
+      .set({ pinHash: hashPin(newPin), updatedAt: new Date(), sessionsValidAfter: new Date() })
       .where(and(eq(authUsers.badgeNumber, badge), eq(authUsers.isActive, true)))
       .returning();
     return Boolean(row);
+  }
+
+  async sessionState(id: string): Promise<SessionState | null> {
+    if (!UUID.test(id)) return null;
+    const [row] = await this.db
+      .select({
+        badgeNumber: authUsers.badgeNumber,
+        role: authUsers.role,
+        agency: authUsers.agency,
+        isActive: authUsers.isActive,
+        validAfter: authUsers.sessionsValidAfter,
+      })
+      .from(authUsers)
+      .where(eq(authUsers.id, id))
+      .limit(1);
+    return row ? { ...row, role: row.role as Role, validAfter: row.validAfter?.getTime() ?? null } : null;
+  }
+
+  async endSessions(id: string, before = new Date()): Promise<void> {
+    if (!UUID.test(id)) return;
+    await this.db.update(authUsers).set({ sessionsValidAfter: before }).where(eq(authUsers.id, id));
   }
 
   async listUsers(filter?: AdminUserFilter): Promise<AdminUserView[]> {
@@ -635,10 +687,10 @@ class DbUserRepository implements UserRepository {
     return this.updateUser(id, { isActive });
   }
 
-  async resetPin(id: string, newPin: string): Promise<boolean> {
+  async resetPin(id: string, newPin: string, sessionsValidAfter = new Date()): Promise<boolean> {
     const [row] = await this.db
       .update(authUsers)
-      .set({ pinHash: hashPin(newPin), updatedAt: new Date() })
+      .set({ pinHash: hashPin(newPin), updatedAt: new Date(), sessionsValidAfter })
       .where(eq(authUsers.id, id))
       .returning();
     return Boolean(row);
@@ -764,9 +816,46 @@ export function findUserByBadgeForRecovery(badgeNumber: string) {
 
 /** Pre-session PIN reset after a verified OTP grant (PRIVILEGE BOUNDARY). */
 /** Set a signed-in user's own PIN; false when PINs are not stored (demo mode). */
-export async function changeOwnPin(userId: string, newPin: string): Promise<boolean> {
+export async function changeOwnPin(claims: AuthClaims, newPin: string): Promise<boolean> {
   if (userRepository.kind !== "db") return false;
-  return runAsSystem(() => userRepository.resetPin(userId, newPin));
+  // Sessions older than the one making the change end; this one carries on.
+  return runAsSystem(() => userRepository.resetPin(claims.sub, newPin, new Date(issuedAt(claims))));
+}
+
+function issuedAt(claims: AuthClaims): number {
+  return claims.iat ?? claims.exp - TOKEN_TTL_MS;
+}
+
+/**
+ * Whether the account behind a token still stands as the token describes it.
+ * Tokens are self-contained, so without this a suspended or demoted officer,
+ * or whoever holds a token from before a PIN reset, would keep access until
+ * the token ran out, and could refresh it for ever.
+ */
+export async function sessionStillValid(claims: AuthClaims): Promise<boolean> {
+  if (userRepository.kind !== "db") return true;
+  // PRIVILEGE BOUNDARY: runs before the caller's identity is established.
+  const state = await runAsSystem(() => userRepository.sessionState(claims.sub));
+  // No stored account: only the sample accounts, which production refuses.
+  if (!state) return demoAuthEnabled();
+  if (!demoAuthEnabled() && SEED_BADGES.has(state.badgeNumber)) return false;
+  if (!state.isActive || state.role !== claims.role || state.agency !== claims.agency) return false;
+  return state.validAfter === null || issuedAt(claims) >= state.validAfter;
+}
+
+/** End every session a user holds (PRIVILEGE BOUNDARY: administrative reset). */
+export function endSessionsForUser(userId: string): Promise<void> {
+  return runAsSystem(() => userRepository.endSessions(userId));
+}
+
+const SESSION_MAX_AGE_MS = (() => {
+  const hours = Number(process.env.SESSION_MAX_AGE_HOURS);
+  return (Number.isFinite(hours) && hours > 0 ? hours : 7 * 24) * 60 * 60 * 1000;
+})();
+
+/** A sign-in may be refreshed only for so long before the PIN is asked again. */
+export function sessionTooOld(claims: AuthClaims): boolean {
+  return Date.now() - (claims.authTime ?? issuedAt(claims)) > SESSION_MAX_AGE_MS;
 }
 
 export function resetPinByBadgeForRecovery(badgeNumber: string, newPin: string) {

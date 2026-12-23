@@ -8,6 +8,8 @@ import {
   resetPinByBadgeForRecovery,
   capabilitiesForRole,
   isTokenRevoked,
+  sessionStillValid,
+  sessionTooOld,
   revokeToken,
   signToken,
   verifyToken,
@@ -125,7 +127,7 @@ router.post("/auth/refresh", async (req, res) => {
   const header = req.header("authorization");
   const raw = header?.startsWith("Bearer ") ? header.slice("Bearer ".length).trim() : null;
   const claims = raw ? verifyToken(raw) : null;
-  if (!claims || (await isTokenRevoked(claims))) {
+  if (!claims || (await isTokenRevoked(claims)) || !(await sessionStillValid(claims)) || sessionTooOld(claims)) {
     res.status(401).json({ error: "A valid session token is required to refresh." });
     return;
   }
@@ -141,7 +143,7 @@ router.post("/auth/refresh", async (req, res) => {
     badgeNumber: claims.badgeNumber,
     agency: claims.agency,
     role: claims.role,
-  }, { amr: claims.amr, scope: claims.scope }); // rotation never upgrades or drops MFA state
+  }, { amr: claims.amr, scope: claims.scope, authTime: claims.authTime ?? claims.iat }); // rotation never upgrades or drops MFA state, nor restarts the clock
   await revokeToken(claims);
   res.json({ token });
 });
@@ -328,7 +330,7 @@ router.post("/auth/pin/change", loginLimiter, async (req, res) => {
       res.status(422).json({ error: "Your current PIN is incorrect.", code: "incorrect_pin" });
       return;
     }
-    if (!(await changeOwnPin(auth.sub, parsed.data.newPin))) {
+    if (!(await changeOwnPin(auth, parsed.data.newPin))) {
       res.status(409).json({ error: "PINs cannot be changed for demo accounts.", code: "pin_not_stored" });
       return;
     }

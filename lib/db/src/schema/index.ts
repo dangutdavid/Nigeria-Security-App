@@ -170,6 +170,8 @@ export const authUsers = pgTable(
       .notNull()
       .defaultNow(),
     lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
+    // Sessions issued before this moment are refused (PIN or two-step reset).
+    sessionsValidAfter: timestamp("sessions_valid_after", { withTimezone: true }),
   },
   (table) => ({
     badgeNumberIdx: uniqueIndex("auth_users_badge_number_idx").on(table.badgeNumber),

@@ -7,8 +7,10 @@ import {
 import {
   userRepository,
   type AdminUserFilter,
+  type AuthClaims,
   type Role,
 } from "../lib/auth";
+import { recordAuditEvent } from "../lib/auditStore";
 import { requireCapability } from "../middlewares/authMiddleware";
 import { logger } from "../lib/logger";
 
@@ -30,6 +32,41 @@ function requireDbRepo(res: Response): boolean {
     return false;
   }
   return true;
+}
+
+/**
+ * An administrator manages accounts up to their own rank: only a super
+ * administrator may touch, or hand out, the super administrator role. Without
+ * this, any administrator could promote themselves.
+ */
+function outranks(actor: AuthClaims, role: Role | undefined): boolean {
+  return role === "super_admin" && actor.role !== "super_admin";
+}
+
+/** The target's current role, or sends 403/404 and returns null. */
+async function manageableTarget(actor: AuthClaims, userId: string, res: Response): Promise<{ badgeNumber: string } | null> {
+  const target = await userRepository.sessionState(userId);
+  if (!target) {
+    res.status(404).json({ error: `No user found for ${userId}` });
+    return null;
+  }
+  if (outranks(actor, target.role)) {
+    res.status(403).json({ error: "Only a super administrator can change a super administrator's account." });
+    return null;
+  }
+  return target;
+}
+
+function audit(actor: AuthClaims, title: string, detail: string, targetId: string): void {
+  recordAuditEvent({
+    type: "admin",
+    title,
+    detail: `${actor.name} (${actor.badgeNumber}) ${detail}`,
+    actorUserId: actor.sub,
+    actorAgency: actor.agency,
+    targetId,
+    severity: "warning",
+  });
 }
 
 function isUniqueViolation(error: unknown): boolean {
@@ -60,15 +97,21 @@ router.get("/admin/users", async (req, res) => {
 
 // POST /api/admin/users — create a user (admin only).
 router.post("/admin/users", async (req, res) => {
-  if (!requireCapability(req, res, "user:manage")) return;
+  const auth = requireCapability(req, res, "user:manage");
+  if (!auth) return;
   const result = AdminUserCreateSchema.safeParse(req.body);
   if (!result.success) {
     res.status(400).json({ error: "Validation failed", issues: result.error.flatten() });
     return;
   }
+  if (outranks(auth, result.data.role)) {
+    res.status(403).json({ error: "Only a super administrator can create a super administrator." });
+    return;
+  }
   if (!requireDbRepo(res)) return;
   try {
     const user = await userRepository.createUser(result.data);
+    audit(auth, "User created", `created ${user.badgeNumber} as ${user.role} in ${user.agency}`, user.id);
     res.status(201).json({ user });
   } catch (error) {
     if (isUniqueViolation(error)) {
@@ -81,19 +124,38 @@ router.post("/admin/users", async (req, res) => {
 
 // PATCH /api/admin/users/:userId — update safe fields (admin only).
 router.patch("/admin/users/:userId", async (req, res) => {
-  if (!requireCapability(req, res, "user:manage")) return;
+  const auth = requireCapability(req, res, "user:manage");
+  if (!auth) return;
   const result = AdminUserUpdateSchema.safeParse(req.body);
   if (!result.success) {
     res.status(400).json({ error: "Validation failed", issues: result.error.flatten() });
     return;
   }
   if (!requireDbRepo(res)) return;
+  // A form may send these unchanged; what is refused is a different value.
+  const patch = result.data;
+  if (
+    req.params.userId === auth.sub &&
+    ((patch.role !== undefined && patch.role !== auth.role) ||
+      (patch.agency !== undefined && patch.agency !== auth.agency) ||
+      patch.isActive === false)
+  ) {
+    res.status(400).json({ error: "You cannot change your own role, agency or status." });
+    return;
+  }
+  if (outranks(auth, result.data.role)) {
+    res.status(403).json({ error: "Only a super administrator can grant the super administrator role." });
+    return;
+  }
   try {
+    if (!(await manageableTarget(auth, req.params.userId, res))) return;
     const user = await userRepository.updateUser(req.params.userId, result.data);
     if (!user) {
       res.status(404).json({ error: `No user found for ${req.params.userId}` });
       return;
     }
+    // Names of the fields only: the values may be personal details.
+    audit(auth, "User updated", `changed ${Object.keys(result.data).join(", ")} for ${user.badgeNumber}`, user.id);
     res.json({ user });
   } catch (error) {
     fail(res, error);
@@ -110,11 +172,13 @@ router.delete("/admin/users/:userId", async (req, res) => {
   }
   if (!requireDbRepo(res)) return;
   try {
+    if (!(await manageableTarget(auth, req.params.userId, res))) return;
     const user = await userRepository.setActive(req.params.userId, false);
     if (!user) {
       res.status(404).json({ error: `No user found for ${req.params.userId}` });
       return;
     }
+    audit(auth, "User suspended", `suspended ${user.badgeNumber}`, user.id);
     res.json({ ok: true, user });
   } catch (error) {
     fail(res, error);
@@ -123,7 +187,8 @@ router.delete("/admin/users/:userId", async (req, res) => {
 
 // POST /api/admin/users/:userId/reset-pin — hash and store a new PIN (admin only).
 router.post("/admin/users/:userId/reset-pin", async (req, res) => {
-  if (!requireCapability(req, res, "user:manage")) return;
+  const auth = requireCapability(req, res, "user:manage");
+  if (!auth) return;
   const result = AdminUserResetPinSchema.safeParse(req.body);
   if (!result.success) {
     res.status(400).json({ error: "Validation failed", issues: result.error.flatten() });
@@ -131,11 +196,14 @@ router.post("/admin/users/:userId/reset-pin", async (req, res) => {
   }
   if (!requireDbRepo(res)) return;
   try {
+    const target = await manageableTarget(auth, req.params.userId, res);
+    if (!target) return;
     const ok = await userRepository.resetPin(req.params.userId, result.data.pin);
     if (!ok) {
       res.status(404).json({ error: `No user found for ${req.params.userId}` });
       return;
     }
+    audit(auth, "PIN reset by administrator", `reset the PIN of ${target.badgeNumber}`, req.params.userId);
     res.json({ ok: true });
   } catch (error) {
     fail(res, error);

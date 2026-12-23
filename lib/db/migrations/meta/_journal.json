@@ -78,6 +78,13 @@
       "when": 1797985724838,
       "tag": "0010_user_contact_details",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798018230888,
+      "tag": "0011_session_validity",
+      "breakpoints": true
     }
   ]
 }

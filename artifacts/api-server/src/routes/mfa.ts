@@ -1,6 +1,6 @@
 import { Router, type IRouter, type Response } from "express";
 import { z } from "zod";
-import { capabilitiesForRole, revokeToken, signToken, type Role } from "../lib/auth";
+import { capabilitiesForRole, endSessionsForUser, revokeToken, signToken, userRepository, type Role } from "../lib/auth";
 import { recordAuditEvent } from "../lib/auditStore";
 import {
   MfaError,
@@ -245,7 +245,13 @@ router.post("/admin/users/:userId/mfa/reset", async (req, res) => {
   const admin = requireCapability(req, res, "mfa:reset");
   if (!admin) return;
   try {
+    const target = await userRepository.sessionState(String(req.params.userId));
+    if (target?.role === "super_admin" && admin.role !== "super_admin") {
+      res.status(403).json({ error: "Only a super administrator can change a super administrator's account." });
+      return;
+    }
     await resetMfaForUser(String(req.params.userId));
+    await endSessionsForUser(String(req.params.userId));
     recordAuditEvent({
       type: "admin",
       title: "Two-factor reset",
