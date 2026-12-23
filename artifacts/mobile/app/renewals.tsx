@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { ScreenHeader } from "@/components/ScreenHeader";
 import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
@@ -89,19 +90,11 @@ export default function RenewalsScreen() {
       style={[styles.root, { backgroundColor: colors.background }]}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
+      <ScreenHeader title="Renewal reminders" subtitle="Licence and vehicle papers" />
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + 14, paddingBottom: insets.bottom + 28 }]}
+        contentContainerStyle={[styles.content, { paddingTop: 16, paddingBottom: insets.bottom + 28 }]}
         keyboardShouldPersistTaps="handled"
       >
-        <TouchableOpacity
-          style={[styles.back, { backgroundColor: colors.card, borderColor: colors.border }]}
-          onPress={() => router.back()}
-          accessibilityLabel="Back"
-        >
-          <Feather name="arrow-left" size={20} color={colors.text} />
-        </TouchableOpacity>
-
-        <Text style={[styles.title, { color: colors.text }]}>Renewal reminders</Text>
         <Text style={[styles.sub, { color: colors.mutedForeground }]}>
           Add your licence and vehicle papers. Your phone reminds you 30 days before, 7 days before and on the day
           they expire. This list stays on your phone.

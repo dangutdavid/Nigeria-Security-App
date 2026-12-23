@@ -52,18 +52,18 @@ export interface TheftReport {
 const REFRESH_INTERVAL_MS = 60000;
 
 export interface NearbyTheftAlert extends TheftReport {
-  distanceMiles: number;
-  alertRadiusMiles: number;
+  distanceKm: number;
+  alertRadiusKm: number;
   minutesElapsed: number;
 }
 
-export function haversineMiles(
+export function haversineKm(
   lat1: number,
   lon1: number,
   lat2: number,
   lon2: number,
 ): number {
-  const R = 3958.8;
+  const R = 6371; // Earth radius in km
   const toRad = (d: number) => (d * Math.PI) / 180;
   const dLat = toRad(lat2 - lat1);
   const dLon = toRad(lon2 - lon1);
@@ -73,12 +73,12 @@ export function haversineMiles(
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-export function getAlertRadiusMiles(reportedAtMs: number): number {
+export function getAlertRadiusKm(reportedAtMs: number): number {
   const min = (Date.now() - reportedAtMs) / 60000;
-  if (min < 30) return 2;
-  if (min < 120) return 5;
-  if (min < 360) return 10;
-  return 20;
+  if (min < 30) return 3;
+  if (min < 120) return 8;
+  if (min < 360) return 15;
+  return 30;
 }
 
 export function formatMinutesAgo(reportedAt: string): string {
@@ -415,8 +415,8 @@ export function TheftReportProvider({
         const minElapsed = Math.floor((Date.now() - ms) / 60000);
         return {
           ...r,
-          distanceMiles: 0,
-          alertRadiusMiles: getAlertRadiusMiles(ms),
+          distanceKm: 0,
+          alertRadiusKm: getAlertRadiusKm(ms),
           minutesElapsed: minElapsed,
         };
       });
@@ -426,10 +426,10 @@ export function TheftReportProvider({
       .map((r) => {
         const ms = new Date(r.reportedAt).getTime();
         const minElapsed = Math.floor((Date.now() - ms) / 60000);
-        const radius = getAlertRadiusMiles(ms);
+        const radius = getAlertRadiusKm(ms);
         const dist =
           r.latitude != null && r.longitude != null
-            ? haversineMiles(
+            ? haversineKm(
                 userLocation.latitude,
                 userLocation.longitude,
                 r.latitude,
@@ -438,13 +438,13 @@ export function TheftReportProvider({
             : 0; // no position recorded: it cannot be ruled out as nearby, so show it
         return {
           ...r,
-          distanceMiles: dist,
-          alertRadiusMiles: radius,
+          distanceKm: dist,
+          alertRadiusKm: radius,
           minutesElapsed: minElapsed,
         };
       })
-      .filter((r) => r.distanceMiles <= r.alertRadiusMiles)
-      .sort((a, b) => a.distanceMiles - b.distanceMiles);
+      .filter((r) => r.distanceKm <= r.alertRadiusKm)
+      .sort((a, b) => a.distanceKm - b.distanceKm);
   }, [reports, userLocation, tick]);
 
   const addReport = useCallback(

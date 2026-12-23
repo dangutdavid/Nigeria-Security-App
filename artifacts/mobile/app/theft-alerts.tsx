@@ -1,5 +1,5 @@
 import { Feather } from "@expo/vector-icons";
-import { formatDistance, formatRadius } from "@/utils/distance";
+import { formatDistance } from "@/utils/distance";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
@@ -17,7 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import {
   formatMinutesAgo,
-  getAlertRadiusMiles,
+  getAlertRadiusKm,
   NearbyTheftAlert,
   useTheftReports,
 } from "@/context/TheftReportContext";
@@ -26,10 +26,10 @@ function RadiusBadge({ minutes }: { minutes: number }) {
   let radius: number;
   let color: string;
   let label: string;
-  if (minutes < 30) { radius = 2; color = "#1B5E3B"; label = formatRadius(2); }
-  else if (minutes < 120) { radius = 5; color = "#E67E22"; label = formatRadius(5); }
-  else if (minutes < 360) { radius = 10; color = "#C0392B"; label = formatRadius(10); }
-  else { radius = 20; color = "#8B0000"; label = formatRadius(20); }
+  if (minutes < 30) { radius = 3; color = "#1B5E3B"; label = "3 km"; }
+  else if (minutes < 120) { radius = 8; color = "#E67E22"; label = "8 km"; }
+  else if (minutes < 360) { radius = 15; color = "#C0392B"; label = "15 km"; }
+  else { radius = 30; color = "#8B0000"; label = "30 km"; }
   void radius;
   return (
     <View style={[styles.radiusBadge, { backgroundColor: color + "18" }]}>
@@ -82,9 +82,9 @@ function TheftCard({
         <Text style={[styles.locationText, { color: colors.mutedForeground }]} numberOfLines={1}>
           {report.location}
         </Text>
-        {report.distanceMiles > 0 && (
+        {report.distanceKm > 0 && (
           <Text style={[styles.distText, { color: colors.primary }]}>
-            {formatDistance(report.distanceMiles)}
+            {formatDistance(report.distanceKm)}
           </Text>
         )}
       </View>
@@ -217,10 +217,10 @@ export default function TheftAlertsScreen() {
         {/* Radius legend */}
         <View style={styles.legend}>
           {[
-            { label: "< 30m", radius: formatRadius(2), color: "#6EE39B" },
-            { label: "30m–2h", radius: formatRadius(5), color: "#FFC97A" },
-            { label: "2–6h", radius: formatRadius(10), color: "#FF8A80" },
-            { label: "> 6h", radius: formatRadius(20), color: "#EF9A9A" },
+            { label: "< 30m", radius: "3 km", color: "#6EE39B" },
+            { label: "30m–2h", radius: "8 km", color: "#FFC97A" },
+            { label: "2–6h", radius: "15 km", color: "#FF8A80" },
+            { label: "> 6h", radius: "30 km", color: "#EF9A9A" },
           ].map((l) => (
             <View key={l.label} style={styles.legendItem}>
               <View style={[styles.legendDot, { backgroundColor: l.color }]} />
@@ -249,8 +249,8 @@ export default function TheftAlertsScreen() {
       <FlatList
         data={userLocation ? nearbyAlerts : reports.filter((r) => r.status === "active").map((r) => ({
           ...r,
-          distanceMiles: 0,
-          alertRadiusMiles: getAlertRadiusMiles(new Date(r.reportedAt).getTime()),
+          distanceKm: 0,
+          alertRadiusKm: getAlertRadiusKm(new Date(r.reportedAt).getTime()),
           minutesElapsed: Math.floor((Date.now() - new Date(r.reportedAt).getTime()) / 60000),
         }))}
         keyExtractor={(r) => r.id}

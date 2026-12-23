@@ -186,11 +186,11 @@ export default function ReportTheftScreen() {
             </View>
             <View style={styles.successRow}>
               <Feather name="radio" size={14} color="#C0392B" />
-              <Text style={[styles.successRowText, { color: colors.text }]}>Within 16 km — after 2 hours</Text>
+              <Text style={[styles.successRowText, { color: colors.text }]}>Within 15 km — after 2 hours</Text>
             </View>
             <View style={styles.successRow}>
               <Feather name="radio" size={14} color="#8B0000" />
-              <Text style={[styles.successRowText, { color: colors.text }]}>Within 32 km — after 6 hours</Text>
+              <Text style={[styles.successRowText, { color: colors.text }]}>Within 30 km — after 6 hours</Text>
             </View>
           </View>
           <TouchableOpacity
@@ -463,7 +463,7 @@ export default function ReportTheftScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={[styles.broadcastTitle, { color: colors.text }]}>Broadcast Alert</Text>
                 <Text style={[styles.broadcastSub, { color: colors.mutedForeground }]}>
-                  Nearby app users will receive an immediate alert. The radius expands from 3 km to 32 km over 6 hours.
+                  Nearby app users will receive an immediate alert. The radius expands from 3 km to 30 km over 6 hours.
                 </Text>
               </View>
             </View>

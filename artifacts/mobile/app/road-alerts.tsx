@@ -1,11 +1,12 @@
 import { Feather } from "@expo/vector-icons";
+import { ScreenHeader } from "@/components/ScreenHeader";
 import * as Location from "expo-location";
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { haversineMiles } from "@/context/TheftReportContext";
+import { haversineKm } from "@/context/TheftReportContext";
 import { useColors } from "@/hooks/useColors";
 import { mobileApiFetch } from "@/services/apiClient";
 import { EmptyState } from "@/components/EmptyState";
@@ -62,26 +63,18 @@ export default function RoadAlertsScreen() {
   const rows = useMemo(() => {
     const list = (alerts ?? []).map((alert) => ({
       ...alert,
-      km: here ? haversineMiles(here.latitude, here.longitude, alert.latitude, alert.longitude) * 1.609 : null,
+      km: here ? haversineKm(here.latitude, here.longitude, alert.latitude, alert.longitude) : null,
     }));
     return here ? list.sort((a, b) => (a.km ?? 0) - (b.km ?? 0)) : list;
   }, [alerts, here]);
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
+      <ScreenHeader title="Road alerts" subtitle="Crashes and hazards near you" />
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + 14, paddingBottom: insets.bottom + 28 }]}
+        contentContainerStyle={[styles.content, { paddingTop: 16, paddingBottom: insets.bottom + 28 }]}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} />}
       >
-        <TouchableOpacity
-          style={[styles.back, { backgroundColor: colors.card, borderColor: colors.border }]}
-          onPress={() => router.back()}
-          accessibilityLabel="Back"
-        >
-          <Feather name="arrow-left" size={20} color={colors.text} />
-        </TouchableOpacity>
-
-        <Text style={[styles.title, { color: colors.text }]}>Road alerts</Text>
         <Text style={[styles.sub, { color: colors.mutedForeground }]}>
           Areas where crashes and road hazards were reported in the last 30 days. Positions are approximate, to
           about one kilometre.

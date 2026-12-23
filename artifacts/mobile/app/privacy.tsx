@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { ScreenHeader } from "@/components/ScreenHeader";
 import { useRouter } from "expo-router";
 import React from "react";
 import { Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
@@ -67,12 +68,9 @@ export default function PrivacyScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={[styles.scroll, { paddingTop: insets.top + (Platform.OS === "web" ? 16 : 16) }]}>
-      <TouchableOpacity onPress={() => router.back()} style={styles.back} accessibilityRole="button">
-        <Feather name="arrow-left" size={20} color={colors.text} />
-        <Text style={[styles.backText, { color: colors.text }]}>Back</Text>
-      </TouchableOpacity>
-      <Text style={[styles.title, { color: colors.text }]}>How we use your information</Text>
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+    <ScreenHeader title="Your information" subtitle="How we use it" />
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.scroll, { paddingTop: 16 }]}>
       {SECTIONS.map((section) => (
         <View key={section.title} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.cardTitle, { color: colors.text }]}>{section.title}</Text>
@@ -84,6 +82,7 @@ export default function PrivacyScreen() {
         </View>
       ))}
     </ScrollView>
+    </View>
   );
 }
 

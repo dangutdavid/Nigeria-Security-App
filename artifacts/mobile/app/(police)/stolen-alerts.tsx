@@ -9,7 +9,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useTheftReports, formatMinutesAgo, getAlertRadiusMiles } from "@/context/TheftReportContext";
+import { useTheftReports, formatMinutesAgo, getAlertRadiusKm } from "@/context/TheftReportContext";
 import { useColors } from "@/hooks/useColors";
 import {
   CitizenIncidentReceipt,
@@ -21,7 +21,6 @@ import {
 } from "@/services/reportRepository";
 import { useAuth } from "@/context/AuthContext";
 import { notify } from "@/utils/confirm";
-import { formatRadius } from "@/utils/distance";
 
 const PRIMARY = "#1A3A6C";
 
@@ -121,7 +120,7 @@ export default function PoliceStolenAlertsScreen() {
           </View>
         ) : (
           active.map((r) => {
-            const radius = getAlertRadiusMiles(new Date(r.reportedAt).getTime());
+            const radius = getAlertRadiusKm(new Date(r.reportedAt).getTime());
             return (
               <View key={r.id} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <View style={styles.cardHeader}>
@@ -130,7 +129,7 @@ export default function PoliceStolenAlertsScreen() {
                   </View>
                   <View style={[styles.radiusBadge, { backgroundColor: PRIMARY + "18" }]}>
                     <Feather name="radio" size={12} color={PRIMARY} />
-                    <Text style={[styles.radiusText, { color: PRIMARY }]}>{formatRadius(radius)} radius</Text>
+                    <Text style={[styles.radiusText, { color: PRIMARY }]}>{radius} km radius</Text>
                   </View>
                   <Text style={[styles.timeText, { color: colors.mutedForeground }]}>{formatMinutesAgo(r.reportedAt)}</Text>
                 </View>

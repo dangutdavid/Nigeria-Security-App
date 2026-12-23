@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import { useAuth } from "@/context/AuthContext";
 import { useIncidents } from "@/context/IncidentContext";
-import { formatMinutesAgo, getAlertRadiusMiles, useTheftReports } from "@/context/TheftReportContext";
+import { formatMinutesAgo, getAlertRadiusKm, useTheftReports } from "@/context/TheftReportContext";
 
 const DISMISSED_KEY = "@frsc_dismissed_alerts";
 const READ_KEY = "@frsc_read_alerts";

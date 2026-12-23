@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { ScreenHeader } from "@/components/ScreenHeader";
 import { randomId } from "@/utils/randomId";
 import { useRouter } from "expo-router";
 import React, { useMemo, useRef, useState } from "react";
@@ -86,19 +87,11 @@ export default function ReportOfficerScreen() {
       style={[styles.root, { backgroundColor: colors.background }]}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
+      <ScreenHeader title="Report an officer" subtitle="Goes to the oversight desk" />
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + 14, paddingBottom: insets.bottom + 28 }]}
+        contentContainerStyle={[styles.content, { paddingTop: 16, paddingBottom: insets.bottom + 28 }]}
         keyboardShouldPersistTaps="handled"
       >
-        <TouchableOpacity
-          style={[styles.back, { backgroundColor: colors.card, borderColor: colors.border }]}
-          onPress={() => router.back()}
-          accessibilityLabel="Back"
-        >
-          <Feather name="arrow-left" size={20} color={colors.text} />
-        </TouchableOpacity>
-
-        <Text style={[styles.title, { color: colors.text }]}>Report an officer</Text>
         <Text style={[styles.sub, { color: colors.mutedForeground }]}>
           Use this for bribery, extortion, harassment or other misconduct. Your complaint goes to the oversight
           desk. Officers of the agency you name cannot see it.
