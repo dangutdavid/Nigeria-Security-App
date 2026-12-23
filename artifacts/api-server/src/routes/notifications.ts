@@ -45,7 +45,8 @@ function authorizeNotificationFilter(
     res.status(403).json({ error: "You can only access your own agency's notifications." });
     return null;
   }
-  return filter;
+  // "Mine" means the signed-in user, whatever id the app holds for them.
+  return filter.userId ? { ...filter, userId: auth.sub } : filter;
 }
 
 /** Lookups without a session are by report reference: count them as guesses. */

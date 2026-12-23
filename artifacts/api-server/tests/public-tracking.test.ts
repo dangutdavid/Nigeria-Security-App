@@ -68,6 +68,17 @@ describe("public report tracking", () => {
     expect(res.status).toBe(404);
   });
 
+  it("does not spend the assistant's daily budget on requests that never reach it", async () => {
+    const app = await freshApp({ ASSISTANT_DAILY_BUDGET: "1", ASSISTANT_RATE_MAX: "50" });
+    const chat = (body: unknown) => request(app).post("/api/assistant/chat").send(body as object);
+    for (let n = 0; n < 3; n += 1) expect((await chat({ messages: [] })).status).toBe(400);
+    const long = await chat({ messages: Array.from({ length: 4 }, () => ({ role: "user", content: "a".repeat(3500) })) });
+    expect(long.status).toBe(400);
+    // Still answering "not configured", not "budget exhausted".
+    const res = await chat({ messages: [{ role: "user", content: "hello" }] });
+    expect(res.body.code).not.toBe("daily_budget_exhausted");
+  });
+
   it("refuses oversized report text", async () => {
     const app = await freshApp({});
     const res = await request(app).post("/api/citizen-reports").send({ ...report, description: "a".repeat(5001) });

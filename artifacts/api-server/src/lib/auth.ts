@@ -89,8 +89,11 @@ export function demoAuthEnabled(): boolean {
 const AUTH_SECRET = (() => {
   const secret = process.env.AUTH_SECRET;
   if (secret) {
-    if (secret.length < 16) {
-      throw new Error("AUTH_SECRET must be at least 16 characters.");
+    // Every session and signed link rests on this value. Production asks for
+    // the length of a generated secret (e.g. `openssl rand -base64 48`).
+    const minimum = process.env.NODE_ENV === "production" ? 32 : 16;
+    if (secret.length < minimum) {
+      throw new Error(`AUTH_SECRET must be at least ${minimum} characters.`);
     }
     return secret;
   }
@@ -254,8 +257,10 @@ export async function isTokenRevoked(claims: AuthClaims): Promise<boolean> {
         .limit(1);
       return Boolean(row);
     } catch (err) {
-      logger.warn({ err }, "Token revocation check failed — treating token as valid");
-      return false;
+      // A signed-out token must not come back to life because the record of
+      // its sign-out is briefly unreadable: the caller answers 503 instead.
+      logger.warn({ err }, "Token revocation check failed");
+      throw err;
     }
   }
   return false;

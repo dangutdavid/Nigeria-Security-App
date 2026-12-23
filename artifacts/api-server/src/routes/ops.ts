@@ -20,6 +20,7 @@ import { recordAuditEvent } from "../lib/auditStore";
 import {
   requireAdmin,
   requireAgencyAccess,
+  requireCapability,
   requireAuth,
 } from "../middlewares/authMiddleware";
 import { isAdminRole } from "../lib/auth";
@@ -82,7 +83,8 @@ router.post("/agency-units", async (req, res) => {
     res.status(400).json({ error: "Validation failed", issues: parsed.error.flatten() });
     return;
   }
-  const auth = requireAgencyAccess(req, res, parsed.data.agency);
+  // Units are an agency's structure, set by whoever administers the platform.
+  const auth = requireCapability(req, res, "agency:manage");
   if (!auth) return;
   const db = requireDb(res);
   if (!db) return;
