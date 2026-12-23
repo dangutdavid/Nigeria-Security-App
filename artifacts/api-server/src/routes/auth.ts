@@ -23,6 +23,7 @@ import { consumeResetGrant, issueOtp, verifyOtp } from "../lib/otpStore";
 import { rateLimit } from "../lib/rateLimit";
 import { deliverOtp } from "../lib/pushDispatch";
 import { getAuth, requireAuth } from "../middlewares/authMiddleware";
+import { clearSessionCookie, issueSession, tokenFromRequest } from "../lib/sessionCookie";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
@@ -113,7 +114,7 @@ router.post("/auth/login", loginLimiter, async (req, res) => {
   // only enrol (middlewares/mfaScope.ts), so the user is never locked out.
   const enrollmentRequired = mfa.required;
   res.json({
-    token: signToken(user, { amr: ["pin"], scope: enrollmentRequired ? "mfa_enroll" : "full" }),
+    token: issueSession(req, res, signToken(user, { amr: ["pin"], scope: enrollmentRequired ? "mfa_enroll" : "full" })),
     user,
     agency: user.agency,
     role: user.role,
@@ -125,8 +126,7 @@ router.post("/auth/login", loginLimiter, async (req, res) => {
 // POST /api/auth/refresh — rotate a still-valid token: issue a fresh one and
 // revoke the old. Expired tokens cannot refresh (client must log in again).
 router.post("/auth/refresh", async (req, res) => {
-  const header = req.header("authorization");
-  const raw = header?.startsWith("Bearer ") ? header.slice("Bearer ".length).trim() : null;
+  const raw = tokenFromRequest(req);
   const claims = raw ? verifyToken(raw) : null;
   if (!claims || (await isTokenRevoked(claims)) || !(await sessionStillValid(claims)) || sessionTooOld(claims)) {
     res.status(401).json({ error: "A valid session token is required to refresh." });
@@ -146,7 +146,7 @@ router.post("/auth/refresh", async (req, res) => {
     role: claims.role,
   }, { amr: claims.amr, scope: claims.scope, authTime: claims.authTime ?? claims.iat }); // rotation never upgrades or drops MFA state, nor restarts the clock
   await revokeToken(claims);
-  res.json({ token });
+  res.json({ token: issueSession(req, res, token) });
 });
 
 // POST /api/auth/logout — revoke the presented token server-side.
@@ -162,6 +162,7 @@ router.post("/auth/logout", async (req, res) => {
       actorAgency: auth.agency,
     });
   }
+  clearSessionCookie(res);
   res.json({ ok: true });
 });
 

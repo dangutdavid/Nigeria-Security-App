@@ -20,6 +20,7 @@ import {
 import { SmsDeliveryError } from "../lib/sms";
 import { envInt, rateLimit } from "../lib/rateLimit";
 import { getAuth, requireAuth, requireCapability } from "../middlewares/authMiddleware";
+import { issueSession } from "../lib/sessionCookie";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
@@ -96,7 +97,7 @@ router.post("/auth/mfa/verify", verifyLimiter, async (req, res) => {
       ...(method === "recovery" ? { severity: "warning" as const } : {}),
     });
     res.json({
-      token: signToken(user, { amr: ["pin", method === "totp" ? "otp" : method] }),
+      token: issueSession(req, res, signToken(user, { amr: ["pin", method === "totp" ? "otp" : method] })),
       user,
       agency: user.agency,
       role: user.role,
@@ -154,7 +155,7 @@ async function enrolmentCompleted(req: Parameters<typeof getAuth>[0], res: Respo
     status: await getMfaStatus(auth.sub, auth.role),
     ...(recoveryCodes ? { recoveryCodes } : {}),
     ...(upgraded
-      ? { token: signToken(user, { amr: ["pin", method] }), capabilities: capabilitiesForRole(auth.role) }
+      ? { token: issueSession(req, res, signToken(user, { amr: ["pin", method] })), capabilities: capabilitiesForRole(auth.role) }
       : {}),
   });
 }

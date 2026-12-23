@@ -1,4 +1,4 @@
-import { getMobileApiToken, mobileApiFetch } from "@/services/apiClient";
+import { getMobileApiToken, mobileApiFetch, sessionHeaders } from "@/services/apiClient";
 
 /**
  * The stolen-vehicle registry on the server (/stolen-vehicles). The public
@@ -29,8 +29,7 @@ export type NewRegistryVehicle = Omit<RegistryVehicle, "status" | "verified" | "
 
 /** These calls work signed out; a signed-in member of staff is identified so they get the staff view. */
 async function staffHeaders(): Promise<Record<string, string>> {
-  const token = await getMobileApiToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
+  return sessionHeaders(await getMobileApiToken());
 }
 
 /** Null when the server could not be reached (or the app runs without one). */

@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import { getMobileApiConfig, shouldUseApi } from "@/services/apiConfig";
 import { clearAuthToken, getAuthToken, saveAuthToken } from "@/services/authToken";
 
@@ -50,6 +51,38 @@ export async function getMobileApiToken(): Promise<string | null> {
   return getAuthToken();
 }
 
+/**
+ * In a browser the session lives in a cookie that scripts cannot read (the
+ * stored "token" is only the marker "cookie"), so nothing an injected script
+ * can reach is worth stealing. Every such request says so with X-Session,
+ * which the server requires before it will honour the cookie. Phone apps send
+ * the token itself, kept in the device keystore.
+ *
+ * Browsers only send the cookie to the page's own address, so this applies
+ * when the API is served from the same origin as the page (as deployed). A
+ * page that talks to an API elsewhere (local development) uses a token.
+ */
+const COOKIE_SESSION_MARKER = "cookie";
+
+function cookieSession(): boolean {
+  if (Platform.OS !== "web" || typeof window === "undefined") return false;
+  const base = getMobileApiConfig().baseUrl ?? "";
+  return base.startsWith("/") || base.startsWith(`${window.location.origin}/`);
+}
+
+/** Headers that identify the session, for requests made outside mobileApiFetch. */
+export function sessionHeaders(token: string | null): Record<string, string> {
+  return {
+    ...(cookieSession() ? { "X-Session": COOKIE_SESSION_MARKER } : {}),
+    ...(token && token !== COOKIE_SESSION_MARKER ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
+/** Spread into fetch() options beside sessionHeaders, so a browser sends its session cookie. */
+export function sessionFetchOptions(): { credentials?: RequestCredentials } {
+  return cookieSession() ? { credentials: "same-origin" } : {};
+}
+
 export async function mobileApiFetch<TResponse, TBody = unknown>(
   options: ApiRequestOptions<TBody>,
 ): Promise<ApiResult<TResponse>> {
@@ -70,6 +103,7 @@ export async function mobileApiFetch<TResponse, TBody = unknown>(
     const headers: Record<string, string> = {
       Accept: "application/json",
       ...options.headers,
+      ...sessionHeaders(token),
     };
 
     let body: string | undefined;
@@ -77,12 +111,11 @@ export async function mobileApiFetch<TResponse, TBody = unknown>(
       headers["Content-Type"] = "application/json";
       body = JSON.stringify(options.body);
     }
-    if (token) headers.Authorization = `Bearer ${token}`;
-
     const response = await fetch(`${config.baseUrl}${normalizePath(options.path)}`, {
       method: options.method ?? "GET",
       headers,
       body,
+      ...sessionFetchOptions(),
       signal: controller.signal,
     });
 

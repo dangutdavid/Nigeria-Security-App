@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/services/apiClient", () => ({ mobileApiFetch: vi.fn(), getMobileApiToken: vi.fn(async () => "staff-token") }));
+vi.mock("@/services/apiClient", () => ({
+  mobileApiFetch: vi.fn(),
+  getMobileApiToken: vi.fn(async () => "staff-token"),
+  sessionHeaders: (token: string | null) => (token ? { Authorization: `Bearer ${token}` } : {}),
+}));
 
 import { mobileApiFetch } from "@/services/apiClient";
 import {

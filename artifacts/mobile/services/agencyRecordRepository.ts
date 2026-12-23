@@ -1,4 +1,4 @@
-import { getMobileApiToken, mobileApiFetch } from "@/services/apiClient";
+import { getMobileApiToken, mobileApiFetch, sessionFetchOptions, sessionHeaders } from "@/services/apiClient";
 import { getMobileApiConfig } from "@/services/apiConfig";
 
 /**
@@ -119,7 +119,8 @@ export async function uploadRecordFile(
       `${baseUrl}/agency-records/${kind}/${encodeURIComponent(recordId)}/files/${encodeURIComponent(fileId)}`,
       {
         method: "PUT",
-        headers: { "Content-Type": photoType(uri, photo.type), Authorization: `Bearer ${token}` },
+        headers: { "Content-Type": photoType(uri, photo.type), ...sessionHeaders(token) },
+        ...sessionFetchOptions(),
         body: photo,
       },
     );

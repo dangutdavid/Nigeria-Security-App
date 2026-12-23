@@ -22,6 +22,14 @@ Additional gates:
 - **Sessions follow the account.** Every request checks the account behind the
   token. Suspending an account, changing its role or agency, or resetting its
   PIN or two-step verification ends its sessions at once.
+- **Browser sessions use a cookie.** In a browser the session token is kept in
+  an HttpOnly, SameSite=Strict cookie that page scripts cannot read, and the
+  server honours it only on requests carrying `X-Session: cookie` (which
+  another site cannot add). This needs the web app and the API on the same
+  origin; a browser build pointed at an API elsewhere falls back to a stored
+  token. Phone apps keep the token in the device keystore.
+- **Staff screens need a session.** A signed-out visitor who opens a staff
+  screen's address is sent to the home screen.
 - **Account lockout.** 10 failed PINs from one address lock that address out
   of the badge for 15 minutes; 50 from all addresses together lock the badge
   for everyone. A stranger guessing cannot keep an officer out.
