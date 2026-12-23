@@ -39,8 +39,14 @@ export function getMfaStatus() {
   return call<MfaStatus>("/auth/mfa", "GET");
 }
 
-export function startTotpSetup() {
-  return call<{ secret: string; otpauthUri: string }>("/auth/mfa/totp/setup", "POST", {});
+/** A current code, asked for when an account that already has a second step changes it. */
+export interface MfaProof {
+  proofMethod: "totp" | "recovery";
+  code: string;
+}
+
+export function startTotpSetup(proof?: MfaProof) {
+  return call<{ secret: string; otpauthUri: string }>("/auth/mfa/totp/setup", "POST", { ...proof });
 }
 
 interface EnrolResult {
@@ -59,8 +65,11 @@ export async function confirmTotpSetup(code: string) {
   return finishEnrolment(await call<EnrolResult>("/auth/mfa/totp/confirm", "POST", { code }));
 }
 
-export function startSmsSetup(phone: string) {
-  return call<{ maskedPhone: string; devCode?: string }>("/auth/mfa/sms/setup", "POST", { phone });
+export function startSmsSetup(phone: string, proof?: MfaProof) {
+  return call<{ maskedPhone: string; devCode?: string }>("/auth/mfa/sms/setup", "POST", {
+    phone,
+    ...(proof ? { proofMethod: proof.proofMethod, proofCode: proof.code } : {}),
+  });
 }
 
 export async function confirmSmsSetup(code: string) {
@@ -71,6 +80,6 @@ export function disableMfaMethod(method: "totp" | "sms", proofMethod: "totp" | "
   return call<{ status: MfaStatus }>("/auth/mfa/disable", "POST", { method, proofMethod, code });
 }
 
-export function regenerateRecoveryCodes() {
-  return call<{ recoveryCodes: string[] }>("/auth/mfa/recovery-codes", "POST", {});
+export function regenerateRecoveryCodes(proof?: MfaProof) {
+  return call<{ recoveryCodes: string[] }>("/auth/mfa/recovery-codes", "POST", { ...proof });
 }

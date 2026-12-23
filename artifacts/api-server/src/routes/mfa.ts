@@ -12,6 +12,7 @@ import {
   getMfaStatus,
   parseChallenge,
   regenerateRecoveryCodes,
+  requireProofIfEnrolled,
   resetMfaForUser,
   sendChallengeSms,
   verifyChallenge,
@@ -41,7 +42,11 @@ const code = z.string().trim().min(6).max(16);
 const VerifySchema = z.object({ challengeToken: z.string().min(20), method: z.enum(["totp", "sms", "recovery"]), code });
 const ChallengeSchema = z.object({ challengeToken: z.string().min(20) });
 const CodeSchema = z.object({ code });
-const PhoneSchema = z.object({ phone: z.string().trim().min(8).max(20) });
+const Proof = { proofMethod: z.enum(["totp", "recovery"]).optional(), code: code.optional() };
+const ProofSchema = z.object(Proof);
+const proofFrom = (data: { proofMethod?: "totp" | "recovery"; code?: string }) =>
+  data.proofMethod && data.code ? { method: data.proofMethod, code: data.code } : undefined;
+const PhoneSchema = z.object({ phone: z.string().trim().min(8).max(20), proofMethod: Proof.proofMethod, proofCode: code.optional() });
 const DisableSchema = z.object({ method: z.enum(["totp", "sms"]), proofMethod: z.enum(["totp", "recovery"]), code });
 
 function handle(res: Response, err: unknown): void {
@@ -117,10 +122,12 @@ router.get("/auth/mfa", async (req, res) => {
   }
 });
 
-router.post("/auth/mfa/totp/setup", async (req, res) => {
+router.post("/auth/mfa/totp/setup", verifyLimiter, async (req, res) => {
   const auth = requireAuth(req, res);
   if (!auth) return;
+  const proof = ProofSchema.safeParse(req.body ?? {});
   try {
+    await requireProofIfEnrolled(auth.sub, proof.success ? proofFrom(proof.data) : undefined);
     res.json(await beginTotpEnrolment({ id: auth.sub, badgeNumber: auth.badgeNumber }));
   } catch (err) {
     handle(res, err);
@@ -177,6 +184,7 @@ router.post("/auth/mfa/sms/setup", smsLimiter, async (req, res) => {
     return;
   }
   try {
+    await requireProofIfEnrolled(auth.sub, proofFrom({ proofMethod: parsed.data.proofMethod, code: parsed.data.proofCode }));
     res.json(await beginSmsEnrolment(auth.sub, parsed.data.phone));
   } catch (err) {
     handle(res, err);
@@ -230,7 +238,9 @@ router.post("/auth/mfa/recovery-codes", verifyLimiter, async (req, res) => {
     res.status(403).json({ error: "Sign in with your second factor to manage recovery codes.", code: "mfa_step_up_required" });
     return;
   }
+  const proof = ProofSchema.safeParse(req.body ?? {});
   try {
+    await requireProofIfEnrolled(auth.sub, proof.success ? proofFrom(proof.data) : undefined);
     const recoveryCodes = await regenerateRecoveryCodes(auth.sub);
     recordAuditEvent({ type: "auth", title: "Recovery codes regenerated", detail: `${auth.name} (${auth.badgeNumber})`, actorUserId: auth.sub, actorAgency: auth.agency });
     res.json({ recoveryCodes });

@@ -266,6 +266,26 @@ export async function confirmSmsEnrolment(userId: string, code: string): Promise
   return recovery ? { recoveryCodes: recovery.codes } : {};
 }
 
+export interface FactorProof {
+  method: MfaMethod;
+  code: string;
+}
+
+/**
+ * Once an account has a second step, changing it takes a current code. A
+ * session alone is not enough: whoever holds a stolen session could otherwise
+ * swap in their own authenticator or phone, or mint fresh recovery codes, and
+ * keep the account. First-time setup needs no proof (there is nothing to prove).
+ */
+export async function requireProofIfEnrolled(userId: string, proof: FactorProof | undefined): Promise<void> {
+  const record = await mfaStore.get(userId);
+  if (!record?.totpEnabled && !record?.smsEnabled) return;
+  if (!proof) throw new MfaError("proof_required", "Confirm with a current authenticator or recovery code.");
+  if (!(await checkFactor(userId, proof.method, proof.code, `mfa:none:${userId}`))) {
+    throw new MfaError("code_invalid", "That code is not correct.");
+  }
+}
+
 /** Disabling a factor requires a current TOTP or recovery code (step-up). */
 export async function disableFactor(userId: string, role: string, method: "totp" | "sms", proof: { method: MfaMethod; code: string }): Promise<MfaStatus> {
   if (!(await checkFactor(userId, proof.method, proof.code, `mfa:none:${userId}`))) {

@@ -67,6 +67,24 @@ describe("authenticator app (TOTP)", () => {
     const reuse = await request(app).post("/api/auth/mfa/verify").send({ challengeToken: second.body.challengeToken, method: "totp", code: nextCode });
     expect(reuse.status).toBe(400); // replayed TOTP step rejected first
 
+    // A session alone cannot change the second step once one is set: whoever
+    // holds a stolen session must not be able to swap in their own
+    // authenticator or phone, or mint fresh recovery codes.
+    const session = { Authorization: `Bearer ${ok.body.token}` };
+    for (const [path, body] of [
+      ["/api/auth/mfa/totp/setup", {}],
+      ["/api/auth/mfa/sms/setup", { phone: "08031234521" }],
+      ["/api/auth/mfa/recovery-codes", {}],
+    ] as const) {
+      const refused = await request(app).post(path).set(session).send(body);
+      expect(refused.status).toBe(400);
+      expect(refused.body.code).toBe("proof_required");
+    }
+    const wrongProof = await request(app).post("/api/auth/mfa/totp/setup").set(session).send({ proofMethod: "recovery", code: "AAAA-BBBB" });
+    expect(wrongProof.body.code).toBe("code_invalid");
+    const proven = await request(app).post("/api/auth/mfa/totp/setup").set(session).send({ proofMethod: "recovery", code: recoveryCodes[1] });
+    expect(proven.status).toBe(200);
+
     // Recovery code works once.
     const third = await login(...USERS.totp);
     const rec = await request(app).post("/api/auth/mfa/verify").send({ challengeToken: third.body.challengeToken, method: "recovery", code: recoveryCodes[0] });

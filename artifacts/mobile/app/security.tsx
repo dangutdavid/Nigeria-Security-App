@@ -27,6 +27,7 @@ import {
   regenerateRecoveryCodes,
   startSmsSetup,
   startTotpSetup,
+  type MfaProof,
   type MfaStatus,
 } from "@/services/mfaRepository";
 import { notify } from "@/utils/confirm";
@@ -36,7 +37,10 @@ type Flow =
   | { kind: "totp"; secret: string; uri: string }
   | { kind: "sms-phone" }
   | { kind: "sms-code"; maskedPhone: string; devCode?: string }
-  | { kind: "disable"; method: "totp" | "sms" };
+  | { kind: "disable"; method: "totp" | "sms" }
+  // An account that already has a second step confirms with a current code
+  // before changing it.
+  | { kind: "prove"; next: "totp" | "sms" | "codes" };
 
 export default function SecurityScreen() {
   const colors = useColors();
@@ -55,6 +59,8 @@ export default function SecurityScreen() {
   const [proofMethod, setProofMethod] = useState<"totp" | "recovery">("totp");
   // True when this visit is the mandatory first-time setup after sign-in.
   const [finishingRequiredSetup, setFinishingRequiredSetup] = useState(false);
+  // The code confirmed in a "prove" step, held until the change it allows is sent.
+  const [proof, setProof] = useState<MfaProof | undefined>();
 
   function goHome() {
     if (user) router.replace(routeForUser(user) as never);
@@ -81,6 +87,29 @@ export default function SecurityScreen() {
     setFlow({ kind: "none" });
     setCode("");
     setError("");
+    setProof(undefined);
+  }
+
+  /** Start a change; an account that is already protected confirms first. */
+  function begin(next: "totp" | "sms" | "codes") {
+    setError("");
+    if (status?.enrolled) return setFlow({ kind: "prove", next });
+    if (next === "totp") void beginTotp();
+    else if (next === "sms") setFlow({ kind: "sms-phone" });
+    else void newRecoveryCodes();
+  }
+
+  function proved(next: "totp" | "sms" | "codes") {
+    const given: MfaProof = { proofMethod, code: code.trim() };
+    if (given.code.length < 6) return setError("Enter a current code.");
+    setCode("");
+    setError("");
+    if (next === "totp") void beginTotp(given);
+    else if (next === "codes") void newRecoveryCodes(given);
+    else {
+      setProof(given);
+      setFlow({ kind: "sms-phone" });
+    }
   }
 
   async function enrolmentDone(next: MfaStatus, codes?: string[]) {
@@ -95,10 +124,10 @@ export default function SecurityScreen() {
     if (codes) setRecoveryCodes(codes);
   }
 
-  async function beginTotp() {
+  async function beginTotp(given?: MfaProof) {
     setBusy(true);
     setError("");
-    const res = await startTotpSetup();
+    const res = await startTotpSetup(given);
     setBusy(false);
     if (res.ok) setFlow({ kind: "totp", secret: res.data.secret, uri: res.data.otpauthUri });
     else setError(res.error);
@@ -116,7 +145,7 @@ export default function SecurityScreen() {
   async function sendSmsCode() {
     setBusy(true);
     setError("");
-    const res = await startSmsSetup(phone.trim());
+    const res = await startSmsSetup(phone.trim(), proof);
     setBusy(false);
     if (res.ok) setFlow({ kind: "sms-code", maskedPhone: res.data.maskedPhone, devCode: res.data.devCode });
     else setError(res.error);
@@ -141,11 +170,15 @@ export default function SecurityScreen() {
     } else setError(res.error);
   }
 
-  async function newRecoveryCodes() {
+  async function newRecoveryCodes(given?: MfaProof) {
     setBusy(true);
-    const res = await regenerateRecoveryCodes();
+    const res = await regenerateRecoveryCodes(given);
     setBusy(false);
-    if (res.ok) setRecoveryCodes(res.data.recoveryCodes);
+    if (res.ok) {
+      resetFlow();
+      setRecoveryCodes(res.data.recoveryCodes);
+      void refresh();
+    } else if (given) setError(res.error);
     else notify("Recovery codes", res.error);
   }
 
@@ -256,10 +289,12 @@ export default function SecurityScreen() {
               </View>
             ) : flow.kind === "disable" && flow.method === "totp" ? (
               <DisableForm colors={colors} code={code} setCode={setCode} proofMethod={proofMethod} setProofMethod={setProofMethod} error={error} busy={busy} onCancel={resetFlow} onConfirm={() => confirmDisable("totp")} />
+            ) : flow.kind === "prove" && flow.next === "totp" ? (
+              <DisableForm purpose="continue" colors={colors} code={code} setCode={setCode} proofMethod={proofMethod} setProofMethod={setProofMethod} error={error} busy={busy} onCancel={resetFlow} onConfirm={() => proved("totp")} />
             ) : (
               <TouchableOpacity
                 style={[status.totpEnabled ? styles.secondaryBtn : styles.primaryBtn, status.totpEnabled ? { borderColor: colors.fatal } : { backgroundColor: colors.primary }]}
-                onPress={() => (status.totpEnabled ? setFlow({ kind: "disable", method: "totp" }) : beginTotp())}
+                onPress={() => (status.totpEnabled ? setFlow({ kind: "disable", method: "totp" }) : begin("totp"))}
                 disabled={busy || flow.kind !== "none"}
               >
                 <Text style={status.totpEnabled ? [styles.secondaryText, { color: colors.fatal }] : styles.primaryText}>{status.totpEnabled ? "Remove" : "Set up authenticator"}</Text>
@@ -308,10 +343,12 @@ export default function SecurityScreen() {
               </View>
             ) : flow.kind === "disable" && flow.method === "sms" ? (
               <DisableForm colors={colors} code={code} setCode={setCode} proofMethod={proofMethod} setProofMethod={setProofMethod} error={error} busy={busy} onCancel={resetFlow} onConfirm={() => confirmDisable("sms")} />
+            ) : flow.kind === "prove" && flow.next === "sms" ? (
+              <DisableForm purpose="continue" colors={colors} code={code} setCode={setCode} proofMethod={proofMethod} setProofMethod={setProofMethod} error={error} busy={busy} onCancel={resetFlow} onConfirm={() => proved("sms")} />
             ) : (
               <TouchableOpacity
                 style={[status.smsEnabled ? styles.secondaryBtn : styles.primaryBtn, status.smsEnabled ? { borderColor: colors.fatal } : { backgroundColor: colors.primary }]}
-                onPress={() => (status.smsEnabled ? setFlow({ kind: "disable", method: "sms" }) : setFlow({ kind: "sms-phone" }))}
+                onPress={() => (status.smsEnabled ? setFlow({ kind: "disable", method: "sms" }) : begin("sms"))}
                 disabled={busy || flow.kind !== "none"}
               >
                 <Text style={status.smsEnabled ? [styles.secondaryText, { color: colors.fatal }] : styles.primaryText}>{status.smsEnabled ? "Remove" : "Set up SMS"}</Text>
@@ -327,9 +364,13 @@ export default function SecurityScreen() {
                 <Text style={[styles.badge, { color: colors.mutedForeground }]}>{status.recoveryCodesRemaining} left</Text>
               </View>
               <Text style={[styles.body, { color: colors.mutedForeground }]}>Single-use codes for when you can't reach your phone.</Text>
-              <TouchableOpacity style={[styles.secondaryBtn, { borderColor: colors.primary }]} onPress={newRecoveryCodes} disabled={busy}>
-                <Text style={[styles.secondaryText, { color: colors.primary }]}>Generate new codes</Text>
-              </TouchableOpacity>
+              {flow.kind === "prove" && flow.next === "codes" ? (
+                <DisableForm purpose="continue" colors={colors} code={code} setCode={setCode} proofMethod={proofMethod} setProofMethod={setProofMethod} error={error} busy={busy} onCancel={resetFlow} onConfirm={() => proved("codes")} />
+              ) : (
+                <TouchableOpacity style={[styles.secondaryBtn, { borderColor: colors.primary }]} onPress={() => begin("codes")} disabled={busy || flow.kind !== "none"}>
+                  <Text style={[styles.secondaryText, { color: colors.primary }]}>Generate new codes</Text>
+                </TouchableOpacity>
+              )}
             </View>
           )}
         </>
@@ -339,6 +380,8 @@ export default function SecurityScreen() {
 }
 
 function DisableForm(props: {
+  /** "remove" (default) takes the method away; "continue" confirms before a change. */
+  purpose?: "remove" | "continue";
   colors: ReturnType<typeof useColors>;
   code: string;
   setCode: (v: string) => void;
@@ -352,7 +395,9 @@ function DisableForm(props: {
   const { colors } = props;
   return (
     <View style={{ gap: 12 }}>
-      <Text style={[styles.step, { color: colors.text }]}>Confirm with a current code to remove this method.</Text>
+      <Text style={[styles.step, { color: colors.text }]}>
+        {props.purpose === "continue" ? "Confirm with a current code to change your two-step verification." : "Confirm with a current code to remove this method."}
+      </Text>
       <View style={styles.row}>
         {(["totp", "recovery"] as const).map((m) => (
           <TouchableOpacity key={m} onPress={() => props.setProofMethod(m)} style={[styles.secondaryBtn, { flex: 1, borderColor: props.proofMethod === m ? colors.primary : colors.border }]}>
@@ -374,8 +419,8 @@ function DisableForm(props: {
         <TouchableOpacity style={[styles.secondaryBtn, { borderColor: colors.border }]} onPress={props.onCancel}>
           <Text style={[styles.secondaryText, { color: colors.mutedForeground }]}>Cancel</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: colors.fatal, flex: 1 }]} onPress={props.onConfirm} disabled={props.busy}>
-          {props.busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>Remove</Text>}
+        <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: props.purpose === "continue" ? colors.primary : colors.fatal, flex: 1 }]} onPress={props.onConfirm} disabled={props.busy}>
+          {props.busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>{props.purpose === "continue" ? "Continue" : "Remove"}</Text>}
         </TouchableOpacity>
       </View>
     </View>
