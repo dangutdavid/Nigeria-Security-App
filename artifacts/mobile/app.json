@@ -51,6 +51,12 @@
         "projectId": "5ca14ec0-f8b8-493a-b347-be07e5fcd2b1"
       }
     },
-    "owner": "dangutdavid"
+    "owner": "dangutdavid",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/5ca14ec0-f8b8-493a-b347-be07e5fcd2b1"
+    }
   }
 }

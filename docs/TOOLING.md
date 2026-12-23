@@ -78,6 +78,14 @@ scripts/two-instance-check.sh      # two API copies behave as one service
 # Installable Android app (built in Expo's cloud, about 15 to 30 minutes).
 # Talks to the address in the "tester" profile of artifacts/mobile/eas.json.
 cd artifacts/mobile && npx eas-cli build --platform android --profile tester
+
+# Send changed screens and logic to the tester apps already installed (a few
+# minutes, no reinstall; the app picks it up on its second start afterwards).
+# Use the same values as the "tester" profile. A change to native packages or
+# to the version in app.json needs a new build instead.
+EXPO_PUBLIC_USE_API=true EXPO_PUBLIC_ALLOW_DEMO_USERS=true \
+  EXPO_PUBLIC_API_BASE_URL=https://field-ops-test.tester-worker.workers.dev/api \
+  npx eas-cli update --channel tester --platform android --message "what changed"
 ```
 
 The Android map needs a Google Maps key: set `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY`

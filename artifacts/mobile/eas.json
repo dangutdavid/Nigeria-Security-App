@@ -30,6 +30,7 @@
     },
     "tester": {
       "extends": "preview",
+      "channel": "tester",
       "android": { "buildType": "apk" },
       "env": {
         "EXPO_PUBLIC_USE_API": "true",
@@ -40,6 +41,7 @@
     },
     "production": {
       "autoIncrement": true,
+      "channel": "production",
       "env": {
         "EXPO_PUBLIC_USE_API": "true",
         "EXPO_PUBLIC_SENTRY_DSN": "https://b0dd087276b31f3de061c6c1f6b9b5a5@o4511796536279040.ingest.de.sentry.io/4511796557447248"
