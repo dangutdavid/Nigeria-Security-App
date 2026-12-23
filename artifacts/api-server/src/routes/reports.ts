@@ -5,7 +5,6 @@ import {
   ReportTimelineAppendSchema,
 } from "@workspace/api-zod";
 import {
-  agencyDashboardMetrics,
   citizenReportStore,
   currentAgency,
   toReportPayload,
@@ -56,8 +55,7 @@ router.get("/agencies/:agency/reports", async (req, res) => {
 router.get("/agencies/:agency/dashboard", async (req, res) => {
   if (!requireCapability(req, res, "agency:dashboard", { agency: req.params.agency })) return;
   try {
-    const reports = await citizenReportStore.listByAgency(req.params.agency);
-    res.json({ agency: req.params.agency, metrics: agencyDashboardMetrics(reports) });
+    res.json({ agency: req.params.agency, metrics: await citizenReportStore.dashboardMetrics(req.params.agency) });
   } catch (error) {
     fail(res, error);
   }

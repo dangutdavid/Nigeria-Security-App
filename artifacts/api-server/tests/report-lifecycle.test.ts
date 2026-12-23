@@ -3,6 +3,22 @@ import request from "supertest";
 import { app, loginAs, submitReport } from "./helpers";
 
 describe("citizen report lifecycle", () => {
+  it("counts a new report on its agency's dashboard", async () => {
+    const officer = await loginAs("FO-001");
+    const metrics = async () =>
+      (await request(app).get("/api/agencies/frsc/dashboard").set("Authorization", `Bearer ${officer}`)).body.metrics;
+    const before = await metrics();
+    await submitReport({ emergencyLevel: "high", latitude: 9.9, longitude: 8.9 });
+    const after = await metrics();
+    expect(after.total).toBe(before.total + 1);
+    expect(after.submitted).toBe(before.submitted + 1);
+    expect(after.withCoordinates + after.withoutCoordinates).toBe(after.total);
+    const byStatus = ["submitted", "triaged", "assigned", "in_progress", "resolved", "closed", "rejected"];
+    expect(byStatus.reduce((sum, status) => sum + after[status], 0)).toBe(after.total);
+    expect(after.highPriority).toBe(before.highPriority + 1);
+    expect(after.withCoordinates).toBe(before.withCoordinates + 1);
+  });
+
   it("submits, tracks, updates status, reassigns, and appends timeline", async () => {
     const { reference } = await submitReport();
     expect(reference).toMatch(/^CIR-/);

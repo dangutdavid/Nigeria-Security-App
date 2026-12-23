@@ -75,6 +75,8 @@ export interface CitizenReportStore {
   /** Road reports (crashes, hazards, obstructions, dangerous driving) submitted since `since`. */
   listRoadReportsSince(since: Date): Promise<CitizenReportRecord[]>;
   listByAgency(agency: string, limit?: number): Promise<CitizenReportRecord[]>;
+  /** Counts for an agency's dashboard, over all of its reports. */
+  dashboardMetrics(agency: string): Promise<AgencyDashboardMetrics>;
   updateStatus(
     idOrReference: string,
     status: ReportStatus,
@@ -370,6 +372,10 @@ class InMemoryCitizenReportStore implements CitizenReportStore {
     return limit ? matching.slice(0, limit) : matching;
   }
 
+  async dashboardMetrics(agency: string): Promise<AgencyDashboardMetrics> {
+    return agencyDashboardMetrics(await this.listByAgency(agency));
+  }
+
   async updateStatus(
     idOrReference: string,
     status: ReportStatus,
@@ -549,6 +555,32 @@ class DrizzleCitizenReportStore implements CitizenReportStore {
       .orderBy(desc(citizenReports.submittedAt));
     const rows = await (limit ? query.limit(limit) : query);
     return rows.map(mapRow);
+  }
+
+  // Counted by the database: an agency's reports only ever grow, and loading
+  // every row to count them would get slower with each one.
+  async dashboardMetrics(agency: string): Promise<AgencyDashboardMetrics> {
+    const rows = await this.db
+      .select({
+        status: citizenReports.status,
+        total: sql<number>`count(*)::int`,
+        highPriority: sql<number>`(count(*) filter (where ${citizenReports.emergencyLevel} in ('high', 'critical')))::int`,
+        withCoordinates: sql<number>`(count(*) filter (where ${citizenReports.latitude} is not null and ${citizenReports.longitude} is not null))::int`,
+      })
+      .from(citizenReports)
+      .where(
+        sql`lower(coalesce(${citizenReports.assignedAgency}, ${citizenReports.suggestedAgency})) = lower(${agency})`,
+      )
+      .groupBy(citizenReports.status);
+    const metrics = agencyDashboardMetrics([]);
+    for (const row of rows) {
+      metrics.total += row.total;
+      metrics[row.status as ReportStatus] += row.total;
+      metrics.highPriority += row.highPriority;
+      metrics.withCoordinates += row.withCoordinates;
+    }
+    metrics.withoutCoordinates = metrics.total - metrics.withCoordinates;
+    return metrics;
   }
 
   async updateStatus(

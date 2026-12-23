@@ -25,8 +25,16 @@
 	reverse_proxy api:8082 {
 		header_up X-Request-Id {http.request.uuid}
 	}
+	# File links carry a short-lived signature in the address; keep it out of logs.
 	log {
 		output stdout
-		format json
+		format filter {
+			wrap json
+			fields {
+				request>uri query {
+					replace sig REDACTED
+				}
+			}
+		}
 	}
 }
