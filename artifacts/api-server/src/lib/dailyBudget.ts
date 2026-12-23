@@ -30,6 +30,6 @@ export function dailyBudget(options: DailyBudgetOptions) {
         error: `The ${options.name} has reached today's usage limit. Please try again tomorrow.`,
         code: "daily_budget_exhausted",
       });
-    });
+    }).catch(next);
   };
 }

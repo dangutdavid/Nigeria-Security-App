@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import { ephemeralDelete, ephemeralGet, ephemeralSet } from "./ephemeralStore";
+import { ephemeralDelete, ephemeralGet, ephemeralIncrement, ephemeralSet } from "./ephemeralStore";
 
 /**
  * Short-lived one-time codes for self-service PIN reset. Held in the shared
@@ -13,7 +13,6 @@ const MAX_ATTEMPTS = 5;
 
 interface PendingOtp {
   codeHash: string;
-  attempts: number;
   expiresAt: number;
 }
 
@@ -28,8 +27,9 @@ function sameHash(a: string, b: string): boolean {
 
 export async function issueOtp(badgeNumber: string): Promise<string> {
   const code = randomInt(100000, 1000000).toString();
-  const pending: PendingOtp = { codeHash: sha256(code), attempts: 0, expiresAt: Date.now() + OTP_TTL_MS };
+  const pending: PendingOtp = { codeHash: sha256(code), expiresAt: Date.now() + OTP_TTL_MS };
   await ephemeralSet(otpKey(badgeNumber), JSON.stringify(pending), OTP_TTL_MS);
+  await ephemeralDelete(`${otpKey(badgeNumber)}:tries`);
   return code;
 }
 
@@ -49,15 +49,12 @@ export async function verifyOtp(badgeNumber: string, code: string): Promise<{ re
     await ephemeralDelete(key);
     return { result: "expired" };
   }
-  pending.attempts += 1;
-  if (pending.attempts > MAX_ATTEMPTS) {
+  // Counted in one atomic step, so guesses sent together cannot share a turn.
+  if ((await ephemeralIncrement(`${key}:tries`, remaining)) > MAX_ATTEMPTS) {
     await ephemeralDelete(key);
     return { result: "invalid" };
   }
-  if (!sameHash(pending.codeHash, sha256(code.trim()))) {
-    await ephemeralSet(key, JSON.stringify(pending), remaining);
-    return { result: "invalid" };
-  }
+  if (!sameHash(pending.codeHash, sha256(code.trim()))) return { result: "invalid" };
   await ephemeralDelete(key);
   const resetToken = randomBytes(24).toString("base64url");
   await ephemeralSet(grantKey(badgeNumber), sha256(resetToken), RESET_GRANT_TTL_MS);

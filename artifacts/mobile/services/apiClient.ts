@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform } from "react-native";
 import { getMobileApiConfig, shouldUseApi } from "@/services/apiConfig";
 import { clearAuthToken, getAuthToken, saveAuthToken } from "@/services/authToken";
@@ -11,6 +12,11 @@ export interface ApiRequestOptions<TBody = unknown> {
   headers?: Record<string, string>;
   timeoutMs?: number;
   requireAuth?: boolean;
+  /**
+   * Browser only: let the server read or set the session cookie on a request
+   * made without a stored session (sign-in, second step, a retried sign-out).
+   */
+  withSessionCookie?: boolean;
 }
 
 export interface ApiSuccess<T> {
@@ -40,10 +46,17 @@ export function setMobileAuthTokenGetter(getter: AuthTokenGetter | null) {
 // expo-secure-store (device keychain/keystore) and falls back to AsyncStorage.
 export { saveAuthToken, getAuthToken, clearAuthToken, hasAuthToken } from "@/services/authToken";
 
+/** Set when a sign-out could not reach the server; see authRepository.retryPendingLogout. */
+export const LOGOUT_PENDING_KEY = "@security_logout_pending";
+
 /** Store (or clear) the bearer token for the next launch. */
 export async function setMobileApiToken(token: string | null): Promise<void> {
-  if (token) await saveAuthToken(token);
-  else await clearAuthToken();
+  if (token) {
+    await saveAuthToken(token);
+    // A new session replaces whatever an unfinished sign-out left behind;
+    // retrying that sign-out now would end the new session instead.
+    await AsyncStorage.removeItem(LOGOUT_PENDING_KEY).catch(() => undefined);
+  } else await clearAuthToken();
 }
 
 /** Read the bearer token (lazily restored from secure storage on first use). */
@@ -70,10 +83,16 @@ function cookieSession(): boolean {
   return base.startsWith("/") || base.startsWith(`${window.location.origin}/`);
 }
 
-/** Headers that identify the session, for requests made outside mobileApiFetch. */
-export function sessionHeaders(token: string | null): Record<string, string> {
+/**
+ * Headers that identify the session, for requests made outside mobileApiFetch.
+ * The cookie is offered only by a request that belongs to a session, so after
+ * sign-out the app's requests are anonymous even if the cookie could not be
+ * cleared (the sign-out call failed).
+ */
+export function sessionHeaders(token: string | null, withSessionCookie = false): Record<string, string> {
+  const cookie = cookieSession() && (withSessionCookie || token === COOKIE_SESSION_MARKER);
   return {
-    ...(cookieSession() ? { "X-Session": COOKIE_SESSION_MARKER } : {}),
+    ...(cookie ? { "X-Session": COOKIE_SESSION_MARKER } : {}),
     ...(token && token !== COOKIE_SESSION_MARKER ? { Authorization: `Bearer ${token}` } : {}),
   };
 }
@@ -103,7 +122,7 @@ export async function mobileApiFetch<TResponse, TBody = unknown>(
     const headers: Record<string, string> = {
       Accept: "application/json",
       ...options.headers,
-      ...sessionHeaders(token),
+      ...sessionHeaders(token, options.withSessionCookie),
     };
 
     let body: string | undefined;

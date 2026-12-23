@@ -5,7 +5,8 @@ import type {
   OtpVerifyResult,
   User,
 } from "@/context/AuthContext";
-import { hasAuthToken, mobileApiFetch, setMobileApiToken } from "@/services/apiClient";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { LOGOUT_PENDING_KEY, hasAuthToken, mobileApiFetch, setMobileApiToken } from "@/services/apiClient";
 import { shouldUseApi } from "@/services/apiConfig";
 
 export interface AuthRepositoryLocalAdapter {
@@ -60,6 +61,7 @@ export async function establishApiSession(
     method: "POST",
     path: "/auth/login",
     body: { badgeNumber, pin, agency },
+    withSessionCookie: true,
     // Short timeout so a slow/unreachable backend never blocks offline login.
     timeoutMs: options.timeoutMs ?? 4000,
   });
@@ -132,12 +134,24 @@ async function runValidateApiSession(): Promise<boolean> {
   return false;
 }
 
-/** Clear the persisted backend session (best-effort logout + token wipe). */
+/**
+ * Clear the persisted backend session. If the server could not be told (no
+ * network), the sign-out is remembered and retried: a browser cannot delete
+ * its own session cookie, only the server can.
+ */
 export async function clearApiSession(): Promise<void> {
-  if (shouldUseApi()) {
-    await mobileApiFetch<{ ok: boolean }>({ method: "POST", path: "/auth/logout", requireAuth: true, timeoutMs: 4000 });
+  if (shouldUseApi() && (await hasAuthToken())) {
+    const api = await mobileApiFetch<{ ok: boolean }>({ method: "POST", path: "/auth/logout", requireAuth: true, timeoutMs: 4000 });
+    if (!api.ok && api.status === undefined) await AsyncStorage.setItem(LOGOUT_PENDING_KEY, "1").catch(() => undefined);
   }
   await setMobileApiToken(null);
+}
+
+/** Finish a sign-out the server never heard about. Call when the app starts. */
+export async function retryPendingLogout(): Promise<void> {
+  if (!shouldUseApi() || !(await AsyncStorage.getItem(LOGOUT_PENDING_KEY).catch(() => null))) return;
+  const api = await mobileApiFetch<{ ok: boolean }>({ method: "POST", path: "/auth/logout", withSessionCookie: true, timeoutMs: 4000 });
+  if (api.ok || api.status !== undefined) await AsyncStorage.removeItem(LOGOUT_PENDING_KEY).catch(() => undefined);
 }
 
 export function createAuthRepository(local: AuthRepositoryLocalAdapter = {}) {
@@ -161,6 +175,7 @@ export async function login(
     method: "POST",
     path: "/auth/login",
     body: { badgeNumber, pin, agency },
+    withSessionCookie: true,
   });
 
   if (api.ok && api.data.user) {

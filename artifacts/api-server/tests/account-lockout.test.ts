@@ -29,6 +29,32 @@ describe("lockout after repeated wrong PINs", () => {
     vi.unstubAllEnvs();
   });
 
+  it("cannot be primed against a real badge by guessing at a made-up one", async () => {
+    const { isLockedOut, recordLoginFailure } = await import("../src/lib/accountLockout");
+    vi.stubEnv("LOCKOUT_THRESHOLD", "3");
+    // A fake badge spelled like another badge's per-address key must not count toward it.
+    for (let i = 0; i < 6; i += 1) await recordLoginFailure("LOCK-T2@198.51.100.7", "203.0.113.50");
+    for (let i = 0; i < 6; i += 1) await recordLoginFailure("src:198.51.100.7|LOCK-T2", "203.0.113.51");
+    expect(await isLockedOut("LOCK-T2", "198.51.100.7")).toBe(false);
+    vi.unstubAllEnvs();
+  });
+
+  it("counts guesses sent at the same moment, and treats one IPv6 network as one address", async () => {
+    const { isLockedOut, recordLoginFailure } = await import("../src/lib/accountLockout");
+    const { addressGroup } = await import("../src/lib/rateLimit");
+    vi.stubEnv("LOCKOUT_THRESHOLD", "5");
+    await Promise.all(
+      Array.from({ length: 5 }, (_, i) => recordLoginFailure("LOCK-T3", `2001:db8:aa:bb::${i + 1}`)),
+    );
+    expect(await isLockedOut("LOCK-T3", "2001:db8:aa:bb:ffff:ffff:ffff:ffff")).toBe(true);
+    expect(await isLockedOut("LOCK-T3", "2001:db8:aa:cc::1")).toBe(false);
+    expect(addressGroup("2001:0DB8:00aa:bb::1")).toBe("2001:db8:aa:bb::/64");
+    expect(addressGroup("::1")).toBe("0:0:0:0::/64");
+    expect(addressGroup("::ffff:203.0.113.9")).toBe("203.0.113.9");
+    expect(addressGroup("203.0.113.9")).toBe("203.0.113.9");
+    vi.unstubAllEnvs();
+  });
+
   it("locks unknown badges the same way (no account enumeration)", async () => {
     // Lower threshold so this test stays under the separate per-IP login limit.
     vi.stubEnv("LOCKOUT_THRESHOLD", "3");

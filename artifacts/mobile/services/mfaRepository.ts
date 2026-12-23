@@ -19,7 +19,8 @@ export interface MfaStatus {
 export type MfaResult<T> = { ok: true; data: T } | { ok: false; error: string; code?: string };
 
 async function call<T>(path: string, method: "GET" | "POST", body?: unknown, requireAuth = true): Promise<MfaResult<T>> {
-  const res = await mobileApiFetch<T & { error?: string; code?: string }>({ method, path, body, requireAuth, timeoutMs: 10000 });
+  // A call made before the session exists (the second sign-in step) is where a browser receives its session cookie.
+  const res = await mobileApiFetch<T & { error?: string; code?: string }>({ method, path, body, requireAuth, withSessionCookie: !requireAuth, timeoutMs: 10000 });
   if (res.ok) return { ok: true, data: res.data };
   return { ok: false, error: res.error || "Request failed. Check your connection.", code: undefined };
 }

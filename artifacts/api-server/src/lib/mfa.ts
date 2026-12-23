@@ -3,7 +3,7 @@ import { runAsSystem } from "@workspace/db";
 import type { AuthUser, Role } from "./auth";
 import { signPayload, verifyPayloadSignature } from "./auth";
 import { decryptField, encryptField, maskPhone } from "./fieldCrypto";
-import { ephemeralClaimOnce, ephemeralDelete, ephemeralGet, ephemeralSet } from "./ephemeralStore";
+import { ephemeralClaimOnce, ephemeralDelete, ephemeralGet, ephemeralIncrement, ephemeralSet } from "./ephemeralStore";
 import { mfaStore, type MfaRecord } from "./mfaStore";
 import { normalizePhone, sendSms } from "./sms";
 import { base32Encode, generateTotpSecret, otpauthUri, verifyTotp } from "./totp";
@@ -118,10 +118,13 @@ export function parseChallenge(token: string): ChallengePayload | null {
 }
 
 async function recordFailure(key: string): Promise<boolean> {
-  const current = Number((await ephemeralGet(`mfa:fail:${key}`)) ?? 0) + 1;
-  await ephemeralSet(`mfa:fail:${key}`, String(current), CHALLENGE_TTL_MS);
-  return current >= MAX_ATTEMPTS;
+  return (await ephemeralIncrement(`mfa:fail:${key}`, CHALLENGE_TTL_MS)) >= MAX_ATTEMPTS;
 }
+
+// Each sign-in attempt allows MAX_ATTEMPTS codes; without a count per account,
+// someone who knows the PIN could start attempt after attempt and keep guessing.
+const ACCOUNT_MAX_WRONG_CODES = 15;
+const ACCOUNT_WINDOW_MS = 15 * 60 * 1000;
 
 async function attemptsExhausted(key: string): Promise<boolean> {
   return Number((await ephemeralGet(`mfa:fail:${key}`)) ?? 0) >= MAX_ATTEMPTS;
@@ -161,10 +164,14 @@ export async function verifyChallenge(token: string, method: MfaMethod, code: st
   if (!challenge) throw new MfaError("challenge_invalid", "This sign-in attempt has expired. Please sign in again.");
   if (!challenge.m.includes(method)) throw new MfaError("method_unavailable", "That verification method is not enabled for this account.");
   if (await attemptsExhausted(challenge.n)) throw new MfaError("too_many_attempts", "Too many incorrect codes. Please sign in again.");
+  if (Number((await ephemeralGet(`mfa:userfail:${challenge.u.id}`)) ?? 0) >= ACCOUNT_MAX_WRONG_CODES) {
+    throw new MfaError("too_many_attempts", "Too many incorrect codes. Try again in 15 minutes.");
+  }
 
   const ok = await runAsSystem(() => checkFactor(challenge.u.id, method, code, `mfa:sms:${challenge.n}`));
   if (!ok) {
     const locked = await recordFailure(challenge.n);
+    await ephemeralIncrement(`mfa:userfail:${challenge.u.id}`, ACCOUNT_WINDOW_MS);
     throw new MfaError(locked ? "too_many_attempts" : "code_invalid", locked ? "Too many incorrect codes. Please sign in again." : "That code is not correct.");
   }
   if (!(await ephemeralClaimOnce(`mfa:used:${challenge.n}`, CHALLENGE_TTL_MS))) {

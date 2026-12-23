@@ -5,6 +5,7 @@ import { AppState } from "react-native";
 import { createAuditEvent } from "@/services/auditLogService";
 import {
   clearApiSession,
+  retryPendingLogout,
   establishApiSession,
   requestOtp as requestOtpOnApi,
   resetPin as resetPinOnApi,
@@ -359,6 +360,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   async function loadAll() {
     try {
+      void retryPendingLogout();
       const [storedUser, storedUsers] = await Promise.all([
         AsyncStorage.getItem(AUTH_STORAGE_KEY),
         AsyncStorage.getItem(USERS_STORAGE_KEY),

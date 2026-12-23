@@ -55,9 +55,26 @@ local ttl = redis.call('PTTL', KEYS[1])
 return {count, ttl}
 `;
 
+/**
+ * The key an address is counted under. One IPv6 subscriber is handed a whole
+ * /64 (18 quintillion addresses), so counting each address separately would
+ * let a single machine look like unlimited visitors: IPv6 counts by /64.
+ */
+export function addressGroup(ip: string | undefined): string {
+  if (!ip) return "unknown";
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
+  if (mapped) return mapped[1];
+  if (!ip.includes(":")) return ip;
+  const [head, tail] = ip.split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const groups = tail === undefined ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
+  return `${groups.slice(0, 4).map((g) => g.toLowerCase().replace(/^0+(?=.)/, "")).join(":")}::/64`;
+}
+
 export function rateLimit(options: RateLimitOptions) {
   const buckets = new Map<string, WindowEntry>();
-  const keyFor = options.keyFor ?? ((req: Request) => req.ip ?? "unknown");
+  const keyFor = options.keyFor ?? ((req: Request) => addressGroup(req.ip));
   const limiterName = options.name ?? "unnamed";
 
   // Opportunistic sweep so the map doesn't grow unbounded.

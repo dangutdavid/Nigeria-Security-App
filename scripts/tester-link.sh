@@ -35,7 +35,8 @@ case "${1:-}" in
     echo "Building the app for testers..."
     (cd "$ROOT/artifacts/mobile" && EXPO_PUBLIC_USE_API=true EXPO_PUBLIC_API_BASE_URL=/api EXPO_PUBLIC_ALLOW_DEMO_USERS=true CI=1 \
       pnpm exec expo export --clear --platform web --output-dir "$STATE/tester-web" >"$STATE/tester-build.log" 2>&1)
-    nohup node "$ROOT/scripts/tester-server.mjs" "$STATE/tester-web" "$PORT" >"$STATE/tester-server.log" 2>&1 </dev/null &
+    openssl rand -hex 24 >"$STATE/tester-proxy.key"
+    TESTER_PROXY_KEY="$(cat "$STATE/tester-proxy.key")" nohup node "$ROOT/scripts/tester-server.mjs" "$STATE/tester-web" "$PORT" >"$STATE/tester-server.log" 2>&1 </dev/null &
     echo $! >"$STATE/tester-server.pid"
     : >"$STATE/tester-tunnel.log"
     nohup cloudflared tunnel --no-autoupdate --url "http://127.0.0.1:$PORT" >"$STATE/tester-tunnel.log" 2>&1 </dev/null &
@@ -56,6 +57,7 @@ export default {
     if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
       const passed = new Request(API + url.pathname + url.search, request);
       passed.headers.set("x-tester-ip", request.headers.get("cf-connecting-ip") || "");
+      passed.headers.set("x-tester-key", "$(cat "$STATE/tester-proxy.key")");
       return fetch(passed);
     }
     return env.ASSETS.fetch(request);
