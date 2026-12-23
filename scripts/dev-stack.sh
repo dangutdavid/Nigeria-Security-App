@@ -54,7 +54,8 @@ cmd_start() {
   (cd "$ROOT/artifacts/api-server" && pnpm run build >/dev/null) && echo "  api built"
 
   echo "Processes:"
-  start_bg api "$ROOT/artifacts/api-server" env NODE_ENV=development PORT=8082 \
+  # TRUST_PROXY=1: the tester link (scripts/tester-server.mjs) names each tester's address.
+  start_bg api "$ROOT/artifacts/api-server" env NODE_ENV=development PORT=8082 TRUST_PROXY=1 \
     DATABASE_URL="$APP_URL" REDIS_URL=redis://localhost:6379/0 \
     ${SENTRY_DSN:+SENTRY_DSN="$SENTRY_DSN"} \
     node --enable-source-maps ./dist/index.mjs

@@ -54,7 +54,9 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
-      return fetch(new Request(API + url.pathname + url.search, request));
+      const passed = new Request(API + url.pathname + url.search, request);
+      passed.headers.set("x-tester-ip", request.headers.get("cf-connecting-ip") || "");
+      return fetch(passed);
     }
     return env.ASSETS.fetch(request);
   },

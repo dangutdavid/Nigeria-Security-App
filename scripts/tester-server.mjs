@@ -11,7 +11,10 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", "
 http
   .createServer((req, res) => {
     if (req.url.startsWith("/api/") || req.url === "/api") {
-      const upstream = http.request({ host: "127.0.0.1", port: apiPort, path: req.url, method: req.method, headers: req.headers }, (answer) => {
+      // The published page passes each tester's own address along, so the API's
+      // per-address limits count testers separately instead of as one visitor.
+      const tester = req.headers["x-tester-ip"] || req.headers["cf-connecting-ip"] || "";
+      const upstream = http.request({ host: "127.0.0.1", port: apiPort, path: req.url, method: req.method, headers: { ...req.headers, "x-forwarded-for": tester } }, (answer) => {
         res.writeHead(answer.statusCode ?? 502, answer.headers);
         answer.pipe(res);
       });
