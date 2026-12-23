@@ -38,14 +38,36 @@ case "${1:-}" in
     openssl rand -hex 24 >"$STATE/tester-proxy.key"
     TESTER_PROXY_KEY="$(cat "$STATE/tester-proxy.key")" nohup node "$ROOT/scripts/tester-server.mjs" "$STATE/tester-web" "$PORT" >"$STATE/tester-server.log" 2>&1 </dev/null &
     echo $! >"$STATE/tester-server.pid"
-    : >"$STATE/tester-tunnel.log"
-    nohup cloudflared tunnel --no-autoupdate --url "http://127.0.0.1:$PORT" >"$STATE/tester-tunnel.log" 2>&1 </dev/null &
-    echo $! >"$STATE/tester-tunnel.pid"
-    for _ in $(seq 1 30); do [ -n "$(address)" ] && break; sleep 1; done
-    [ -n "$(address)" ] && echo "Tester address: $(address)" || { echo "The tunnel did not start. See .dev-stack/tester-tunnel.log"; exit 1; }
+    # A quick tunnel is sometimes handed an address that never becomes
+    # reachable. Check it really answers, and ask for one more if it does not
+    # (Cloudflare limits how often new ones may be requested). The check asks a
+    # public name server, because a home router can take minutes to learn a
+    # brand-new name.
+    for attempt in 1 2; do
+      stop_one tester-tunnel
+      : >"$STATE/tester-tunnel.log"
+      nohup cloudflared tunnel --no-autoupdate --url "http://127.0.0.1:$PORT" >"$STATE/tester-tunnel.log" 2>&1 </dev/null &
+      echo $! >"$STATE/tester-tunnel.pid"
+      for _ in $(seq 1 30); do [ -n "$(address)" ] && break; sleep 1; done
+      if [ -z "$(address)" ]; then
+        grep -q "status 429" "$STATE/tester-tunnel.log" && { echo "Cloudflare is limiting new tunnels. Wait about ten minutes and try again."; exit 1; }
+        continue
+      fi
+      host="$(address)"; host="${host#https://}"
+      for _ in $(seq 1 30); do
+        ip="$(dig +short @1.1.1.1 "$host" 2>/dev/null | grep -E '^[0-9.]+$' | head -1 || true)"
+        if [ -n "$ip" ] && curl -sf --max-time 10 --resolve "$host:443:$ip" "https://$host/api/healthz" >/dev/null 2>&1; then
+          echo "Tester address: $(address)"; exit 0
+        fi
+        sleep 3
+      done
+      echo "Tunnel $attempt did not become reachable; trying another."
+    done
+    echo "The tunnel did not start. See .dev-stack/tester-tunnel.log"; exit 1
     ;;
   publish)
-    "$0" start
+    # TESTER_KEEP_TUNNEL=1 republishes over the tunnel and build already running.
+    if [ "${TESTER_KEEP_TUNNEL:-}" != "1" ] || ! running tester-tunnel || ! running tester-server; then "$0" start || exit 1; fi
     # Published as a Cloudflare Worker: it serves the app's files and passes
     # /api to this computer through the tunnel.
     W="$STATE/tester-worker"; mkdir -p "$W"
