@@ -64,3 +64,22 @@ pnpm --filter @workspace/db run migrate        # apply migrations
 pnpm --filter @workspace/mobile run dev        # Expo dev server
 pnpm --filter @workspace/api-server run dev    # API on :8081
 ```
+
+## Putting a build in testers' hands
+
+Both routes use the local dev stack as the server, so they work only while
+this machine is awake and `scripts/dev-stack.sh start` is running.
+
+```sh
+scripts/tester-link.sh publish     # browser build → https://<project>.<account>.workers.dev
+scripts/tester-link.sh status      # is it up, and at which address
+scripts/two-instance-check.sh      # two API copies behave as one service
+
+# Installable Android app (built in Expo's cloud, about 15 to 30 minutes).
+# Talks to the address in the "tester" profile of artifacts/mobile/eas.json.
+cd artifacts/mobile && npx eas-cli build --platform android --profile tester
+```
+
+The Android map needs a Google Maps key: set `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY`
+for the build (an EAS environment variable, never a committed file). Without
+it the map screens show their list view instead.
