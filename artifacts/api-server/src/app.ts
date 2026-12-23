@@ -71,6 +71,16 @@ app.use(enforceMfaScope);
 // Stamp the caller's identity on its database connection (row-level security).
 app.use(dbContext);
 
+// RFC 9116: where to report a vulnerability. Served only when an operator has
+// set a real contact (a mailto: or https: address), never a placeholder.
+const securityContact = process.env["SECURITY_CONTACT"]?.trim();
+if (securityContact && /^(mailto:|https:\/\/)\S+$/.test(securityContact)) {
+  const expires = new Date(Date.now() + 180 * 24 * 60 * 60 * 1000).toISOString();
+  app.get("/.well-known/security.txt", (_req, res) => {
+    res.type("text/plain").send(`Contact: ${securityContact}\nExpires: ${expires}\nPreferred-Languages: en\n`);
+  });
+}
+
 app.use("/api", router);
 
 // Consistent JSON error surface for unknown paths and uncaught errors.

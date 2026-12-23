@@ -72,8 +72,6 @@ export * from "./loginRequest";
 export * from "./markAllNotificationsRead200";
 export * from "./notFoundResponse";
 export * from "./notification";
-export * from "./notificationCreateRequest";
-export * from "./notificationCreateRequestMetadata";
 export * from "./notificationMetadata";
 export * from "./notificationType";
 export * from "./refreshToken200";

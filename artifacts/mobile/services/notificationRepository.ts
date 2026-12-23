@@ -2,8 +2,6 @@ import type { AgencyType } from "@/context/AuthContext";
 import { mobileApiFetch } from "@/services/apiClient";
 import {
   AppNotification,
-  createNotification,
-  CreateNotificationInput,
   getUnreadNotificationCount,
   listAdminNotifications,
   listCitizenNotifications,
@@ -14,18 +12,6 @@ import {
   NotificationAudience,
 } from "@/services/notificationService";
 import { savePushToken as saveLocalPushToken } from "@/services/pushNotificationService";
-
-export async function createAppNotification(input: CreateNotificationInput): Promise<AppNotification | null> {
-  const api = await mobileApiFetch<{ notification?: AppNotification }, CreateNotificationInput>({
-    method: "POST",
-    path: "/notifications",
-    body: input,
-    requireAuth: input.audience !== "citizen",
-  });
-
-  if (api.ok) return api.data.notification ?? null;
-  return createNotification(input);
-}
 
 /** Everything a signed-in staff member should see: admin feed, or agency plus personal. */
 export async function listStaffNotifications(user: { id: string; agency: AgencyType; role: string }): Promise<AppNotification[]> {

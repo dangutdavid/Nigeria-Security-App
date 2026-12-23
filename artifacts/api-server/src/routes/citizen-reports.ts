@@ -4,6 +4,8 @@ import {
   citizenReportStore,
   citizenStatusMessage,
   currentAgency,
+  publicTimeline,
+  toPublicReportPayload,
   toReportPayload,
 } from "../lib/citizenReportStore";
 import { routableAgency } from "../lib/agencyStore";
@@ -20,6 +22,15 @@ const submitLimiter = rateLimit({
   windowMs: envInt("CITIZEN_SUBMIT_RATE_WINDOW_MS", 60 * 60 * 1000),
   max: envInt("CITIZEN_SUBMIT_RATE_MAX", 30),
   message: "Too many reports submitted from this device. Try again later.",
+});
+
+// A reference is the only thing protecting a report from strangers, so guesses
+// are counted per address across every route that looks one up.
+export const referenceLookupLimiter = rateLimit({
+  name: "report_reference_lookup",
+  windowMs: envInt("REFERENCE_LOOKUP_RATE_WINDOW_MS", 10 * 60 * 1000),
+  max: envInt("REFERENCE_LOOKUP_RATE_MAX", 120),
+  message: "Too many lookups from this device. Try again in a few minutes.",
 });
 
 function fail(res: Response, error: unknown) {
@@ -53,16 +64,16 @@ router.post("/citizen-reports", submitLimiter, async (req, res) => {
 });
 
 // PART 2 — Track a citizen report by its public reference number.
-router.get("/citizen-reports/track/:reference", async (req, res) => {
+router.get("/citizen-reports/track/:reference", referenceLookupLimiter, async (req, res) => {
   try {
-    const report = await citizenReportStore.findByReference(req.params.reference);
+    const report = await citizenReportStore.findByReference(String(req.params.reference));
     if (!report) {
       res.status(404).json({ error: `No report found for reference ${req.params.reference}` });
       return;
     }
     res.json({
       reference: report.reference,
-      report: toReportPayload(report),
+      report: toPublicReportPayload(report),
       citizenMessage: citizenStatusMessage(report.status),
       currentAgency: currentAgency(report),
     });
@@ -72,14 +83,14 @@ router.get("/citizen-reports/track/:reference", async (req, res) => {
 });
 
 // PART 3 — Report timeline / history.
-router.get("/citizen-reports/:id/timeline", async (req, res) => {
+router.get("/citizen-reports/:id/timeline", referenceLookupLimiter, async (req, res) => {
   try {
-    const report = await citizenReportStore.findByIdOrReference(req.params.id);
+    const report = await citizenReportStore.findByIdOrReference(String(req.params.id));
     if (!report) {
       res.status(404).json({ error: `No report found for ${req.params.id}` });
       return;
     }
-    res.json({ reference: report.reference, timeline: report.timeline });
+    res.json({ reference: report.reference, timeline: publicTimeline(report) });
   } catch (error) {
     fail(res, error);
   }

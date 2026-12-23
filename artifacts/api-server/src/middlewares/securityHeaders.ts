@@ -10,6 +10,10 @@ export function securityHeaders(_req: Request, res: Response, next: NextFunction
   res.setHeader("Referrer-Policy", "no-referrer");
   res.setHeader("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
   res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+  // Responses carry session tokens, case data and one-time secrets: nothing
+  // here may be kept by a browser or a shared cache. A route that serves a
+  // public file sets its own value afterwards.
+  res.setHeader("Cache-Control", "no-store");
   if (process.env.NODE_ENV === "production") {
     res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   }

@@ -20,7 +20,7 @@
 		-Server
 	}
 	# /api/metrics is for the Prometheus scraper only — never public.
-	@metrics path /api/metrics
+	@metrics path /api/metrics /api/metrics/*
 	respond @metrics 404
 	reverse_proxy api:8082 {
 		header_up X-Request-Id {http.request.uuid}

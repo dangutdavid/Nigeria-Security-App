@@ -364,18 +364,6 @@ export interface Notification {
   metadata?: NotificationMetadata;
 }
 
-export type NotificationCreateRequestMetadata = { [key: string]: unknown };
-
-export interface NotificationCreateRequest {
-  type: NotificationType;
-  title: string;
-  body: string;
-  recipientUserId?: string;
-  recipientAgency?: AgencyType;
-  reportReference?: string;
-  metadata?: NotificationCreateRequestMetadata;
-}
-
 export interface Agency {
   id: AgencyType;
   name: string;

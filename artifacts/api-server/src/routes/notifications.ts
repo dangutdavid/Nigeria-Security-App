@@ -1,13 +1,14 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import {
-  NotificationCreateSchema,
   NotificationFilterSchema,
   PushTokenSchema,
 } from "@workspace/api-zod";
 import { notificationStore, type NotificationFilterInput } from "../lib/notificationStore";
 import { logger } from "../lib/logger";
 import { isAdminRole } from "../lib/auth";
-import { requireAuth } from "../middlewares/authMiddleware";
+import { getAuth, requireAuth } from "../middlewares/authMiddleware";
+import { referenceLookupLimiter } from "./citizen-reports";
+import type { NextFunction } from "express";
 
 const router: IRouter = Router();
 
@@ -47,6 +48,12 @@ function authorizeNotificationFilter(
   return filter;
 }
 
+/** Lookups without a session are by report reference: count them as guesses. */
+function limitPublicLookups(req: Request, res: Response, next: NextFunction) {
+  if (getAuth(req)) next();
+  else void referenceLookupLimiter(req, res, next);
+}
+
 function filterFromQuery(query: Record<string, unknown>): NotificationFilterInput {
   const get = (key: string): string | undefined => {
     const value = query[key];
@@ -65,7 +72,7 @@ function filterFromQuery(query: Record<string, unknown>): NotificationFilterInpu
 }
 
 // List notifications — citizen-by-reference is public; agency/admin require auth + scope.
-router.get("/notifications", async (req, res) => {
+router.get("/notifications", limitPublicLookups, async (req, res) => {
   const filter = authorizeNotificationFilter(req, res, filterFromQuery(req.query as Record<string, unknown>));
   if (!filter) return;
   try {
@@ -75,23 +82,8 @@ router.get("/notifications", async (req, res) => {
   }
 });
 
-// Create a notification — requires auth (server creates report notifications via hooks).
-router.post("/notifications", async (req, res) => {
-  if (!requireAuth(req, res)) return;
-  const result = NotificationCreateSchema.safeParse(req.body);
-  if (!result.success) {
-    res.status(400).json({ error: "Validation failed", issues: result.error.flatten() });
-    return;
-  }
-  try {
-    res.status(201).json({ notification: await notificationStore.create(result.data) });
-  } catch (error) {
-    fail(res, error);
-  }
-});
-
 // Unread count — same scoping as list.
-router.post("/notifications/unread-count", async (req, res) => {
+router.post("/notifications/unread-count", limitPublicLookups, async (req, res) => {
   const result = NotificationFilterSchema.safeParse(req.body ?? {});
   if (!result.success) {
     res.status(400).json({ error: "Validation failed", issues: result.error.flatten() });
@@ -107,7 +99,7 @@ router.post("/notifications/unread-count", async (req, res) => {
 });
 
 // Mark all matching notifications read — same scoping as list.
-router.patch("/notifications/read-all", async (req, res) => {
+router.patch("/notifications/read-all", limitPublicLookups, async (req, res) => {
   const result = NotificationFilterSchema.safeParse(req.body ?? {});
   if (!result.success) {
     res.status(400).json({ error: "Validation failed", issues: result.error.flatten() });

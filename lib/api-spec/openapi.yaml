@@ -557,23 +557,6 @@ paths:
                     items:
                       $ref: "#/components/schemas/Notification"
                 required: [notifications]
-    post:
-      operationId: createNotification
-      tags: [notifications]
-      summary: Create a notification
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/NotificationCreateRequest"
-      responses:
-        "201":
-          description: Notification created
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Notification"
 
   /notifications/{notificationId}/read:
     patch:
@@ -1608,25 +1591,6 @@ components:
           type: object
           additionalProperties: true
       required: [id, type, title, body, createdAt]
-    NotificationCreateRequest:
-      type: object
-      properties:
-        type:
-          $ref: "#/components/schemas/NotificationType"
-        title:
-          type: string
-        body:
-          type: string
-        recipientUserId:
-          type: string
-        recipientAgency:
-          $ref: "#/components/schemas/AgencyType"
-        reportReference:
-          type: string
-        metadata:
-          type: object
-          additionalProperties: true
-      required: [type, title, body]
     Agency:
       type: object
       properties:

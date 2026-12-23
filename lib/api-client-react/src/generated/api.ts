@@ -63,7 +63,6 @@ import type {
   MarkAllNotificationsRead200,
   NotFoundResponse,
   Notification,
-  NotificationCreateRequest,
   RefreshToken200,
   ReportDetail,
   ReportReassignmentRequest,
@@ -2382,100 +2381,6 @@ export function useListNotifications<
 
   return withQueryKey(query, queryOptions.queryKey);
 }
-
-export const getCreateNotificationUrl = () => {
-  return `/api/notifications`;
-};
-
-/**
- * @summary Create a notification
- */
-export const createNotification = async (
-  notificationCreateRequest: NotificationCreateRequest,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<Notification> => {
-  return customFetch<Notification>(getCreateNotificationUrl(), {
-    ...options,
-    method: "POST",
-    headers: getHeaders(
-      { "Content-Type": "application/json" },
-      options?.headers,
-    ),
-    body: JSON.stringify(notificationCreateRequest),
-  });
-};
-
-export const getCreateNotificationMutationKey = () =>
-  ["createNotification"] as const;
-
-export const getCreateNotificationMutationOptions = <
-  TError = ErrorType<unknown>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof createNotification>>,
-    TError,
-    CreateNotificationMutationVariables,
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof createNotification>>,
-  TError,
-  CreateNotificationMutationVariables,
-  TContext
-> => {
-  const mutationKey = getCreateNotificationMutationKey();
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation &&
-      "mutationKey" in options.mutation &&
-      options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof createNotification>>,
-    CreateNotificationMutationVariables
-  > = (props) => {
-    const { data } = props ?? {};
-
-    return createNotification(data, requestOptions);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type CreateNotificationMutationResult = NonNullable<
-  Awaited<ReturnType<typeof createNotification>>
->;
-export type CreateNotificationMutationBody =
-  BodyType<NotificationCreateRequest>;
-export type CreateNotificationMutationError = ErrorType<unknown>;
-export type CreateNotificationMutationVariables = {
-  data: BodyType<NotificationCreateRequest>;
-};
-
-/** @summary Create a notification */
-export const useCreateNotification = <
-  TError = ErrorType<unknown>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof createNotification>>,
-    TError,
-    CreateNotificationMutationVariables,
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationResult<
-  Awaited<ReturnType<typeof createNotification>>,
-  TError,
-  CreateNotificationMutationVariables,
-  TContext
-> => {
-  return useMutation(getCreateNotificationMutationOptions(options));
-};
 
 export const getMarkNotificationReadUrl = (notificationId: string) => {
   return `/api/notifications/${notificationId}/read`;

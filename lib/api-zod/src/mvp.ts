@@ -171,25 +171,25 @@ export const CitizenIncidentStatusSchema = z.enum([
 
 export const CitizenReportSubmissionSchema = z.object({
   incidentType: CitizenIncidentTypeSchema,
-  description: z.string().min(1),
-  location: z.string().min(1),
+  description: z.string().min(1).max(5000),
+  location: z.string().min(1).max(500),
   latitude: z.number().min(-90).max(90).optional(),
   longitude: z.number().min(-180).max(180).optional(),
-  address: z.string().optional(),
-  state: z.string().optional(),
-  lga: z.string().optional(),
+  address: z.string().max(500).optional(),
+  state: z.string().max(80).optional(),
+  lga: z.string().max(120).optional(),
   locationSource: CitizenLocationSourceSchema.optional(),
   accuracy: z.number().optional(),
   photoUri: z.string().optional(),
-  vehicleRegistration: z.string().optional(),
+  vehicleRegistration: z.string().max(40).optional(),
   // Tolerated alias for the same field used by some contract callers.
-  vehicleRegistrationNumber: z.string().optional(),
+  vehicleRegistrationNumber: z.string().max(40).optional(),
   emergencyLevel: CitizenEmergencyLevelSchema,
   suggestedAgency: CitizenAgencyRouteSchema,
   // Optional contact / evidence metadata, stored as-is when provided.
-  contactName: z.string().optional(),
-  contactPhone: z.string().optional(),
-  evidence: z.array(z.record(z.string(), z.unknown())).optional(),
+  contactName: z.string().max(160).optional(),
+  contactPhone: z.string().max(40).optional(),
+  evidence: z.array(z.record(z.string(), z.unknown())).max(20).optional(),
   // Client-generated idempotency key: resubmitting with the same clientId
   // returns the existing report instead of creating a duplicate.
   clientId: z.string().min(8).max(80).optional(),
@@ -212,9 +212,9 @@ export type CitizenReportTimelineEntry = z.infer<typeof CitizenReportTimelineEnt
 // ---- Auth ----
 // Demo login: badge + PIN, with optional agency id (also accepts dynamic agency ids).
 export const AuthLoginSchema = z.object({
-  badgeNumber: z.string().min(1),
-  pin: z.string().min(1),
-  agency: z.string().optional(),
+  badgeNumber: z.string().min(1).max(40),
+  pin: z.string().min(1).max(64),
+  agency: z.string().max(80).optional(),
 });
 export type AuthLogin = z.infer<typeof AuthLoginSchema>;
 
@@ -231,9 +231,9 @@ const AdminUserDetails = {
 };
 
 export const AdminUserCreateSchema = z.object({
-  badgeNumber: z.string().min(1),
-  displayName: z.string().min(1),
-  agency: z.string().min(1),
+  badgeNumber: z.string().min(1).max(40),
+  displayName: z.string().min(1).max(160),
+  agency: z.string().min(1).max(80),
   role: RoleSchema,
   pin: z.string().min(4).max(12),
   isActive: z.boolean().optional(),
@@ -243,8 +243,8 @@ export type AdminUserCreate = z.infer<typeof AdminUserCreateSchema>;
 
 export const AdminUserUpdateSchema = z
   .object({
-    displayName: z.string().min(1).optional(),
-    agency: z.string().min(1).optional(),
+    displayName: z.string().min(1).max(160).optional(),
+    agency: z.string().min(1).max(80).optional(),
     role: RoleSchema.optional(),
     isActive: z.boolean().optional(),
     ...AdminUserDetails,
@@ -317,8 +317,8 @@ export type ReportTimelineAppend = z.infer<typeof ReportTimelineAppendSchema>;
 export const NotificationAudienceSchema = z.enum(["citizen", "agency", "admin", "user"]);
 export const NotificationPrioritySchema = z.enum(["low", "normal", "high", "critical"]);
 
-// Lenient by design — mirrors the mobile `AppNotification`/`CreateNotificationInput`
-// shape so a notification round-trips to the app with no transform.
+// The shape the server builds for its own notifications. No route accepts it
+// from a client.
 export const NotificationCreateSchema = z.object({
   id: z.string().optional(),
   createdAt: z.string().optional(),
@@ -338,15 +338,15 @@ export const NotificationCreateSchema = z.object({
 });
 
 export const NotificationFilterSchema = z.object({
-  userId: z.string().optional(),
-  agency: z.string().optional(),
+  userId: z.string().max(80).optional(),
+  agency: z.string().max(80).optional(),
   audience: NotificationAudienceSchema.optional(),
-  reportReference: z.string().optional(),
+  reportReference: z.string().max(80).optional(),
 });
 
 export const PushTokenSchema = z.object({
-  token: z.string().min(1),
-  platform: z.string().optional(),
+  token: z.string().min(1).max(400),
+  platform: z.string().max(20).optional(),
   userId: z.string().optional(),
   agency: z.string().optional(),
 });

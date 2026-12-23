@@ -1,0 +1,76 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import request from "supertest";
+import { onLoopback } from "./loopback";
+
+async function freshApp(env: Record<string, string>) {
+  vi.resetModules();
+  for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
+  return onLoopback((await import("../src/app")).default);
+}
+
+const report = {
+  incidentType: "road_crash",
+  description: "Two cars collided near the junction.",
+  location: "Airport Road, Abuja",
+  emergencyLevel: "high",
+  suggestedAgency: "frsc",
+};
+
+async function signIn(app: Parameters<typeof request>[0]) {
+  const res = await request(app).post("/api/auth/login").send({ badgeNumber: "FO-001", pin: "1234", agency: "frsc" });
+  return res.body.token as string;
+}
+
+describe("public report tracking", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it("names the agency, not the officer, to whoever holds the reference", async () => {
+    const app = await freshApp({});
+    const created = await request(app).post("/api/citizen-reports").send(report);
+    const reference = created.body.reference as string;
+    expect(reference).toMatch(/^CIR-FRS-\d{4}-[A-Z0-9]{8}$/);
+
+    const token = await signIn(app);
+    const update = await request(app)
+      .patch(`/api/reports/${reference}/status`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ status: "triaged", note: "Patrol sent", actorName: "Inspector Okafor" });
+    expect(update.status).toBe(200);
+
+    for (const path of [`/api/citizen-reports/track/${reference}`, `/api/citizen-reports/${reference}/timeline`]) {
+      const res = await request(app).get(path);
+      expect(res.status).toBe(200);
+      expect(res.headers["cache-control"]).toBe("no-store");
+      expect(JSON.stringify(res.body)).not.toContain("Okafor");
+      expect(JSON.stringify(res.body)).toContain("The agency marked report");
+    }
+  });
+
+  it("stops repeated guesses at a reference", async () => {
+    const app = await freshApp({ REFERENCE_LOOKUP_RATE_MAX: "3" });
+    const guess = (n: number) => request(app).get(`/api/citizen-reports/track/CIR-FRS-2026-GUESS00${n}`);
+    for (let n = 0; n < 3; n += 1) expect((await guess(n)).status).toBe(404);
+    expect((await guess(9)).status).toBe(429);
+    // The limit is shared by the other by-reference routes.
+    expect((await request(app).get("/api/notifications?reportReference=CIR-FRS-2026-GUESS009")).status).toBe(429);
+  });
+
+  it("no longer lets a signed-in user create notifications", async () => {
+    const app = await freshApp({});
+    const token = await signIn(app);
+    const res = await request(app)
+      .post("/api/notifications")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ type: "x", audience: "admin", title: "Reset code", message: "Confirm at ..." });
+    expect(res.status).toBe(404);
+  });
+
+  it("refuses oversized report text", async () => {
+    const app = await freshApp({});
+    const res = await request(app).post("/api/citizen-reports").send({ ...report, description: "a".repeat(5001) });
+    expect(res.status).toBe(400);
+  });
+});

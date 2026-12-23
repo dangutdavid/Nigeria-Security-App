@@ -197,6 +197,20 @@ export function toReportPayload(report: CitizenReportRecord) {
   };
 }
 
+/**
+ * What anyone holding a reference may see: the reporter's own submission and
+ * its progress, with the receiving agency named in place of the officer.
+ */
+export function toPublicReportPayload(report: CitizenReportRecord) {
+  return { ...toReportPayload(report), timeline: publicTimeline(report) };
+}
+
+export function publicTimeline(report: CitizenReportRecord): CitizenReportTimelineEntry[] {
+  return report.timeline.map((entry) =>
+    entry.by === "Citizen" || !entry.by ? entry : { ...entry, by: "Agency", action: entry.action.split(entry.by).join("The agency") },
+  );
+}
+
 export function agencyDashboardMetrics(reports: CitizenReportRecord[]): AgencyDashboardMetrics {
   const metrics: AgencyDashboardMetrics = {
     total: reports.length,
@@ -236,13 +250,13 @@ const REFERENCE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
  *  - Concurrency: the old count(*)+1 scheme raced under parallel submits and
  *    500'd on the reference unique index (16% of submits at ~22/s).
  *  - Enumeration: sequential references let anyone walk /track/:reference and
- *    leak total report volume. 6 random chars = ~1e9 combinations per
- *    agency-year; the unique index plus one retry covers the residual risk.
+ *    leak total report volume. 8 random chars = ~1e12 combinations per
+ *    agency-year, and the by-reference routes are rate-limited per address.
  */
 function makeReference(agency: CitizenAgencyRoute): string {
   const prefix = AGENCY_LABELS[agency]?.slice(0, 3).toUpperCase() ?? "CIR";
   const year = new Date().getUTCFullYear();
-  const bytes = randomBytes(6);
+  const bytes = randomBytes(8);
   let suffix = "";
   for (const b of bytes) suffix += REFERENCE_ALPHABET[b % 32];
   return `CIR-${prefix}-${year}-${suffix}`;
