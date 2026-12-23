@@ -20,6 +20,8 @@ import { useColors } from "@/hooks/useColors";
 
 // Ordered citizen-first. The two `primary` actions (report, emergency) are
 // drawn as large filled tiles; the rest follow in a two-column grid.
+// `color` tints a tile's border and icon background; `tint` is a lighter shade
+// of it for the icon itself, which must stand out on the dark screen.
 const PUBLIC_ACTIONS = [
   {
     icon: "edit-3" as const,
@@ -40,48 +42,56 @@ const PUBLIC_ACTIONS = [
     label: "Track Report",
     route: "/track-report",
     color: "#2E7D52",
+    tint: "#5FCB93",
   },
   {
     icon: "alert-triangle" as const,
     label: "Report Stolen Vehicle",
     route: "/report-theft",
     color: "#C0392B",
+    tint: "#F1786B",
   },
   {
     icon: "radio" as const,
     label: "View Nearby Alerts",
     route: "/theft-alerts",
     color: "#8B4513",
+    tint: "#E0956A",
   },
   {
     icon: "shield-off" as const,
     label: "Report an Officer",
     route: "/report-officer",
     color: "#5B4B8A",
+    tint: "#A99BE0",
   },
   {
     icon: "navigation" as const,
     label: "Road Alerts",
     route: "/road-alerts",
     color: "#B25E00",
+    tint: "#F5A040",
   },
   {
     icon: "calendar" as const,
     label: "Renewal Reminders",
     route: "/renewals",
     color: "#0B7A3B",
+    tint: "#4FCB85",
   },
   {
     icon: "message-circle" as const,
     label: "Ask Assistant",
     route: "/assistant",
     color: "#0F4C81",
+    tint: "#6FB1EA",
   },
   {
     icon: "bell" as const,
     label: "Notifications",
     route: "/notifications",
     color: "#0F4C81",
+    tint: "#6FB1EA",
   },
 ];
 
@@ -182,7 +192,7 @@ export default function AgencySelectScreen() {
               <View
                 style={[styles.publicIcon, { backgroundColor: a.color + "22" }]}
               >
-                <Feather name={a.icon} size={16} color={a.color} />
+                <Feather name={a.icon} size={16} color={a.tint} />
               </View>
               <Text style={[styles.publicLabel, { color: "#e8e8e8" }]}>
                 {a.label}
