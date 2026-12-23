@@ -84,6 +84,20 @@ describe("demo credentials are gated out of production", () => {
       }
     });
 
+    it.skipIf(!dbMode)("is not created with a demo badge, which could never sign in", async () => {
+      const { authUsers, getDb, runAsSystem } = await import("@workspace/db");
+      const { inArray } = await import("drizzle-orm");
+      const admins = inArray(authUsers.role, ["admin", "super_admin"]);
+      const activeAdmins = () =>
+        runAsSystem(() => getDb()!.select({ badge: authUsers.badgeNumber, isActive: authUsers.isActive }).from(authUsers).where(admins));
+      const before = await activeAdmins();
+      const app = await freshApp({ ...prodEnv, BOOTSTRAP_ADMIN_BADGE: "ADMIN-001", BOOTSTRAP_ADMIN_PIN: "73915528" });
+      await (await import("../src/lib/auth")).initAuth();
+      expect(await activeAdmins()).toEqual(before);
+      const res = await request(app).post("/api/auth/login").send({ badgeNumber: "ADMIN-001", pin: "73915528" });
+      expect(res.status).toBe(401);
+    });
+
     it("is not created when an administrator already exists, or the PIN is too short", async () => {
       const withAdmins = await freshApp({ ...prodEnv, ...bootstrap, ALLOW_DEMO_USERS: "true" });
       await (await import("../src/lib/auth")).initAuth();

@@ -678,8 +678,16 @@ async function bootstrapFirstAdmin(): Promise<void> {
     logger.error("BOOTSTRAP_ADMIN_PIN must be 6 to 12 characters — first administrator not created.");
     return;
   }
+  // Demo badges cannot sign in when demo accounts are off, so one must not be
+  // chosen here, and a demo administrator left in the table does not count as
+  // an administrator who can create the real accounts.
+  const canSignIn = (badgeNumber: string) => demoAuthEnabled() || !SEED_BADGES.has(badgeNumber.toUpperCase());
+  if (!canSignIn(badge)) {
+    logger.error({ badge }, "BOOTSTRAP_ADMIN_BADGE is a demo badge, which cannot sign in here. Choose another badge — first administrator not created.");
+    return;
+  }
   const users = await userRepository.listUsers();
-  if (users.some((user) => isAdminRole(user.role) && user.isActive)) return;
+  if (users.some((user) => isAdminRole(user.role) && user.isActive && canSignIn(user.badgeNumber))) return;
   if (users.some((user) => user.badgeNumber.toUpperCase() === badge)) {
     logger.error({ badge }, "BOOTSTRAP_ADMIN_BADGE is already used by another account — first administrator not created.");
     return;
