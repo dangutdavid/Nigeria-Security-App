@@ -121,7 +121,7 @@ export default function ResetPinScreen() {
                 onChangeText={(v) => setNewPin(v.replace(/[^0-9]/g, ""))}
                 secureTextEntry={!showNew}
                 keyboardType="number-pad"
-                maxLength={8}
+                maxLength={12}
               />
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Show or hide PIN" onPress={() => setShowNew((s) => !s)}>
                 <Feather
@@ -207,7 +207,7 @@ export default function ResetPinScreen() {
                 onChangeText={(v) => setConfirmPin(v.replace(/[^0-9]/g, ""))}
                 secureTextEntry={!showConfirm}
                 keyboardType="number-pad"
-                maxLength={8}
+                maxLength={12}
               />
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Show or hide PIN" onPress={() => setShowConfirm((s) => !s)}>
                 <Feather

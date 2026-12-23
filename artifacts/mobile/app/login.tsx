@@ -180,7 +180,7 @@ export default function LoginScreen() {
                 placeholderTextColor={colors.mutedForeground}
                 keyboardType="numeric"
                 secureTextEntry={!showPin}
-                maxLength={6}
+                maxLength={12}
                 returnKeyType="done"
                 onSubmitEditing={handleLogin}
               />

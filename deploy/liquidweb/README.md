@@ -109,7 +109,7 @@ The API refuses to start in production if any of these are wrong:
 ### First sign-in
 
 A new database has no users. Set `BOOTSTRAP_ADMIN_BADGE` and
-`BOOTSTRAP_ADMIN_PIN` (6-12 characters) in `secrets/api.env` before the first
+`BOOTSTRAP_ADMIN_PIN` (6-12 digits) in `secrets/api.env` before the first
 start: the API then creates one super admin, but only while no administrator
 exists. Pick a badge that is not one of the demo badges (`ADMIN-001`,
 `SUPER-001`, `FO-001` and so on), because production refuses those. Sign in

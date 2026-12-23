@@ -550,7 +550,7 @@ export default function CasesScreen() {
           activeOpacity={0.75}
         >
           <Text style={[styles.statChipNum, { color: severityFilter === "fatal" ? "#fff" : colors.fatal }]}>{quickStats.fatal}</Text>
-          <Text style={[styles.statChipLabel, { color: severityFilter === "fatal" ? "rgba(255,255,255,0.85)" : colors.mutedForeground }]}>Fatal</Text>
+          <Text style={[styles.statChipLabel, { color: severityFilter === "fatal" ? "rgba(255,255,255,0.85)" : colors.mutedForeground }]}>Critical</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.statChip, { backgroundColor: todayOnly ? colors.primary : colors.card, borderColor: todayOnly ? colors.primary : colors.border }]}

@@ -254,7 +254,7 @@ function PinField({
           secureTextEntry={!show}
           placeholder="••••"
           placeholderTextColor={colors.border}
-          maxLength={8}
+          maxLength={12}
         />
         <TouchableOpacity accessibilityRole="button" accessibilityLabel="Show or hide PIN" onPress={onToggleShow} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
           <Feather name={show ? "eye-off" : "eye"} size={18} color={colors.mutedForeground} />

@@ -674,8 +674,9 @@ async function bootstrapFirstAdmin(): Promise<void> {
     logger.error("BOOTSTRAP_ADMIN_* needs DATABASE_URL — first administrator not created.");
     return;
   }
-  if (pin.length < 6 || pin.length > 12) {
-    logger.error("BOOTSTRAP_ADMIN_PIN must be 6 to 12 characters — first administrator not created.");
+  // Digits only: the app's PIN box has a numeric keypad.
+  if (!/^\d{6,12}$/.test(pin)) {
+    logger.error("BOOTSTRAP_ADMIN_PIN must be 6 to 12 digits — first administrator not created.");
     return;
   }
   // Demo badges cannot sign in when demo accounts are off, so one must not be

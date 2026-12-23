@@ -433,7 +433,7 @@ export default function UserFormScreen() {
                   icon="lock"
                   value={form.pin}
                   onChangeText={(v) => set("pin", v)}
-                  placeholder="4-digit PIN"
+                  placeholder="4 to 12 digits"
                   keyboardType="numeric"
                   secureTextEntry={!showPin}
                   rightIcon={showPin ? "eye-off" : "eye"}
@@ -505,7 +505,7 @@ export default function UserFormScreen() {
                         placeholderTextColor={colors.mutedForeground}
                         keyboardType="numeric"
                         secureTextEntry
-                        maxLength={8}
+                        maxLength={12}
                       />
                     </View>
                     <View style={styles.resetActions}>

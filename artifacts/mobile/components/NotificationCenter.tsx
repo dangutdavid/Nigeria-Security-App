@@ -24,6 +24,7 @@ import {
 } from "@/services/notificationService";
 import {
   listNotifications,
+  listStaffNotifications,
   markAllRead as markAllReadApi,
   markRead,
   savePushToken as savePushTokenApi,
@@ -58,15 +59,8 @@ export function NotificationCenter({ bottomPadding = 28 }: { bottomPadding?: num
       setPreferences(prefs);
       if (!user) {
         setNotifications(await listNotifications({ audience: "citizen", reportReference: reference.trim() || undefined }));
-      } else if (user.agency === "admin" || user.role === "admin" || user.role === "super_admin") {
-        setNotifications(await listNotifications({ audience: "admin", agency: "admin" }));
       } else {
-        const [agencyNotifications, userNotifications] = await Promise.all([
-          listNotifications({ agency: user.agency }),
-          listNotifications({ userId: user.id }),
-        ]);
-        const byId = new Map([...agencyNotifications, ...userNotifications].map((item) => [item.id, item]));
-        setNotifications([...byId.values()].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+        setNotifications(await listStaffNotifications(user));
       }
     } finally {
       setLoading(false);

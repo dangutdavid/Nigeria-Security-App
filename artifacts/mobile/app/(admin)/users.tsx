@@ -11,13 +11,14 @@ import { User, useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import { roleLabel } from "@/lib/permissions";
 import * as userRepo from "@/services/userRepository";
+import { confirmAction } from "@/utils/confirm";
 
 export default function AdminUsersScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { agencies } = useAgency();
-  const { allUsers, updateUser, deleteUser, resetPin, mergeApiUsers } = useAuth();
+  const { user: me, allUsers, updateUser, deleteUser, resetPin, mergeApiUsers } = useAuth();
 
   // Local adapter the repository falls back to (and merges API users into).
   const adapter = useMemo<userRepo.UserRepositoryLocalAdapter>(
@@ -42,7 +43,11 @@ export default function AdminUsersScreen() {
   );
 
   const grouped = useMemo(
-    () => agencies.map((agency) => ({ agency, users: allUsers.filter((u) => u.agency === agency.id) })),
+    () =>
+      agencies
+        .map((agency) => ({ agency, users: allUsers.filter((u) => u.agency === agency.id) }))
+        // A switched-off agency is listed only while it still has accounts to manage.
+        .filter((group) => group.agency.isActive !== false || group.users.length > 0),
     [agencies, allUsers],
   );
 
@@ -72,7 +77,7 @@ export default function AdminUsersScreen() {
               <Text style={styles.addText}>Add</Text>
             </TouchableOpacity>
           </View>
-          {group.users.map((user) => <UserCard key={user.id} user={user} onStatus={updateStatus} />)}
+          {group.users.map((user) => <UserCard key={user.id} user={user} isSelf={user.badgeNumber === me?.badgeNumber} onStatus={updateStatus} />)}
           {group.users.length === 0 && <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>No users onboarded yet.</Text>}
         </View>
       ))}
@@ -80,7 +85,7 @@ export default function AdminUsersScreen() {
   );
 }
 
-function UserCard({ user, onStatus }: { user: User; onStatus: (user: User, status: User["status"]) => Promise<void> }) {
+function UserCard({ user, isSelf, onStatus }: { user: User; isSelf: boolean; onStatus: (user: User, status: User["status"]) => Promise<void> }) {
   return (
     <View style={styles.card}>
       <View style={styles.avatar}><Feather name="user" size={16} color="#344054" /></View>
@@ -89,8 +94,24 @@ function UserCard({ user, onStatus }: { user: User; onStatus: (user: User, statu
         <Text style={styles.meta}>{user.badgeNumber} · {roleLabel(user.agency, user.role)} · {user.status}</Text>
       </View>
       <View style={styles.actions}>
-        <TouchableOpacity style={styles.action} onPress={() => onStatus(user, "active")}><Text style={styles.actionText}>Activate</Text></TouchableOpacity>
-        <TouchableOpacity style={styles.action} onPress={() => onStatus(user, "suspended")}><Text style={styles.actionText}>Suspend</Text></TouchableOpacity>
+        {user.status !== "active" ? (
+          <TouchableOpacity style={styles.action} onPress={() => onStatus(user, "active")}><Text style={styles.actionText}>Activate</Text></TouchableOpacity>
+        ) : isSelf ? null : (
+          <TouchableOpacity
+            style={styles.action}
+            onPress={() =>
+              confirmAction({
+                title: `Suspend ${user.name}?`,
+                message: "They will be signed out and cannot sign in until you activate the account again.",
+                confirmText: "Suspend",
+                destructive: true,
+                onConfirm: () => void onStatus(user, "suspended"),
+              })
+            }
+          >
+            <Text style={styles.actionText}>Suspend</Text>
+          </TouchableOpacity>
+        )}
       </View>
     </View>
   );

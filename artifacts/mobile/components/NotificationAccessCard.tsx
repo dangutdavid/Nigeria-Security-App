@@ -5,7 +5,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
-import { getUnreadNotificationCount } from "@/services/notificationService";
+import { listStaffNotifications } from "@/services/notificationRepository";
 
 export function NotificationAccessCard({
   accentColor,
@@ -22,9 +22,8 @@ export function NotificationAccessCard({
   useFocusEffect(
     useCallback(() => {
       if (!user) return;
-      void getUnreadNotificationCount({
-        agency: user.agency === "admin" || user.role === "admin" || user.role === "super_admin" ? "admin" : user.agency,
-      }).then(setUnread);
+      // Same list the Notification Centre shows, so the two counts agree.
+      void listStaffNotifications(user).then((list) => setUnread(list.filter((n) => !n.readAt).length));
     }, [user]),
   );
 

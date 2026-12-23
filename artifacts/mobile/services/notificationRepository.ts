@@ -27,12 +27,28 @@ export async function createAppNotification(input: CreateNotificationInput): Pro
   return createNotification(input);
 }
 
+/** Everything a signed-in staff member should see: admin feed, or agency plus personal. */
+export async function listStaffNotifications(user: { id: string; agency: AgencyType; role: string }): Promise<AppNotification[]> {
+  if (user.agency === "admin" || user.role === "admin" || user.role === "super_admin") {
+    return listNotifications({ audience: "admin", agency: "admin" });
+  }
+  const [agencyNotifications, userNotifications] = await Promise.all([
+    listNotifications({ agency: user.agency }),
+    listNotifications({ userId: user.id }),
+  ]);
+  const byId = new Map([...agencyNotifications, ...userNotifications].map((item) => [item.id, item]));
+  return [...byId.values()].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+}
+
 export async function listNotifications(options: {
   userId?: string;
   agency?: AgencyType;
   audience?: NotificationAudience | "admin";
   reportReference?: string;
 }): Promise<AppNotification[]> {
+  // The server only answers a citizen who gives a report reference.
+  if (options.audience === "citizen" && !options.reportReference) return listCitizenNotifications();
+
   const query = new URLSearchParams();
   if (options.userId) query.set("userId", options.userId);
   if (options.agency) query.set("agency", options.agency);

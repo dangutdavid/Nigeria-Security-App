@@ -179,6 +179,15 @@ passes against the real stack at target load.
 5. Staged rollout: TestFlight / Play internal track → closed pilot → production with
    phased rollout percentage.
 
+**Rehearsed in a browser, December 2026:** a release build with no demo accounts,
+against a production-mode API and an empty database: the first administrator signs
+in and sets up two-step verification, creates an officer, the officer sets up
+two-step verification, a citizen submits a report, the officer triages it, and the
+citizen sees the new status. The rehearsal found and fixed three faults (a demo
+badge suggested for the first administrator, a sign-in PIN box shorter than the
+PINs allowed elsewhere, and an unread count read from the device instead of the
+server). Physical devices still need their own pass.
+
 **Exit criteria:** the ten flows in the README's test list pass on physical devices
 against production infrastructure.
 
