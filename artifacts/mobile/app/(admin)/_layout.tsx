@@ -57,7 +57,7 @@ export default function AdminLayout() {
       <Tabs.Screen name="users" options={{ href: null }} />
       <Tabs.Screen name="referrals" options={{ href: null }} />
       <Tabs.Screen name="audit" options={{ href: null }} />
-      <Tabs.Screen name="privacy" options={{ href: null }} />
+      <Tabs.Screen name="erase-data" options={{ href: null }} />
     </Tabs>
   );
 }

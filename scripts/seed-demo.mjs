@@ -107,6 +107,8 @@ const REPORTS = [
     key: "police-phone-theft-wuse", agency: "police",
     body: { incidentType: "theft", emergencyLevel: "low", description: "My phone was snatched at Wuse Market near the fabric section.", location: "Wuse Market, fabric section", state: "FCT", lga: "AMAC", locationSource: "manual" },
     to: "resolved", notes: ["Phone recovered and returned to the owner."],
+    // The citizen then asks for their details to be removed (admin › Erase Citizen Data).
+    erasureRequest: "My phone is back. Please remove my details from this report.",
   },
   {
     key: "police-sos-gwarinpa", agency: "police",
@@ -253,6 +255,10 @@ async function main() {
       await writeFile(STATE_FILE, JSON.stringify(state, null, 2));
     }
     const report = { reference };
+    if (isNew && item.erasureRequest) {
+      const res = await call("POST", "/privacy/citizen-reports/erasure-request", { body: { reference, clientId, reason: item.erasureRequest } });
+      if (res.status !== 202) throw new Error(`${reference} erasure request: ${res.status} ${res.data.error ?? ""}`);
+    }
     let photos = 0;
     if (item.photos) photos = await addPhotos(report, clientId, item.photos, [tokens[item.agency], item.passTo && tokens[item.passTo]].filter(Boolean));
 
