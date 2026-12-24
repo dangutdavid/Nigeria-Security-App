@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { demoAccountsEnabled } from "@/services/apiConfig";
 import React, { createContext, useCallback, useContext, useState } from "react";
 import { useAgencyRecordSync } from "@/hooks/useAgencyRecordSync";
+import type { UnsentRecord } from "@/services/agencyRecordQueue";
 import { useStaffData } from "@/hooks/useStaffData";
 
 export type CrimeType =
@@ -251,6 +252,12 @@ interface CrimeReportContextType {
   addReport: (r: Omit<CrimeReport, "id" | "caseNumber" | "reportedAt">) => Promise<CrimeReport>;
   updateReport: (id: string, updates: Partial<CrimeReport>) => Promise<void>;
   getReport: (id: string) => CrimeReport | undefined;
+  /** Reports whose change the server has not confirmed, with the reason when it refused one. */
+  unsent: ReadonlyMap<string, UnsentRecord>;
+  /** For a conflict: drop this device's change and take the server's copy. */
+  takeTheirs: (id: string) => void;
+  /** For a conflict: send this device's change over the newer copy. */
+  sendMine: (id: string) => void;
 }
 
 const CrimeReportContext = createContext<CrimeReportContextType>({
@@ -258,6 +265,9 @@ const CrimeReportContext = createContext<CrimeReportContextType>({
   addReport: async () => ({} as CrimeReport),
   updateReport: async () => {},
   getReport: () => undefined,
+  unsent: new Map(),
+  takeTheirs: () => {},
+  sendMine: () => {},
 });
 
 export function useCrimeReports() {
@@ -273,7 +283,7 @@ function makeCaseNumber(state: string) {
 
 export function CrimeReportProvider({ children }: { children: React.ReactNode }) {
   const [reports, setReports] = useState<CrimeReport[]>([]);
-  const { saved } = useAgencyRecordSync<CrimeReport>("crime_report", "police", reports, (merge) =>
+  const { saved, unsent, takeTheirs, sendMine } = useAgencyRecordSync<CrimeReport>("crime_report", "police", reports, (merge) =>
     setReports((current) => {
       const next = merge(current);
       void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -302,6 +312,8 @@ export function CrimeReportProvider({ children }: { children: React.ReactNode })
       });
     },
     () => setReports([]),
+    undefined,
+    "police",
   );
 
   const addReport = useCallback(async (data: Omit<CrimeReport, "id" | "caseNumber" | "reportedAt">): Promise<CrimeReport> => {
@@ -333,7 +345,7 @@ export function CrimeReportProvider({ children }: { children: React.ReactNode })
   const getReport = useCallback((id: string) => reports.find((r) => r.id === id), [reports]);
 
   return (
-    <CrimeReportContext.Provider value={{ reports, addReport, updateReport, getReport }}>
+    <CrimeReportContext.Provider value={{ reports, addReport, updateReport, getReport, unsent, takeTheirs, sendMine }}>
       {children}
     </CrimeReportContext.Provider>
   );

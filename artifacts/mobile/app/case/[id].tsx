@@ -24,6 +24,8 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { useAuth } from "@/context/AuthContext";
 import { confirmAction, notify } from "@/utils/confirm";
 import { EvidenceImage } from "@/components/EvidenceImage";
+import { NotSentNotice } from "@/components/NotSentNotice";
+import { durablePhotoUri } from "@/services/agencyRecordRepository";
 import {
   EvidenceItem,
   Incident,
@@ -659,12 +661,14 @@ function SingleEvidencePicker({
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images", "videos"],
+      // Photos only: the server stores evidence photos, not videos.
+      mediaTypes: ["images"],
       allowsMultipleSelection: false,
       quality: 0.85,
+      base64: Platform.OS === "web",
     });
     if (!result.canceled && result.assets.length > 0) {
-      onPickedUri(result.assets[0].uri);
+      onPickedUri(durablePhotoUri(result.assets[0]));
     }
   }
 
@@ -674,9 +678,9 @@ function SingleEvidencePicker({
       notify("Permission needed", "Allow camera access to capture evidence photos.");
       return;
     }
-    const result = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.85 });
+    const result = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.85, base64: Platform.OS === "web" });
     if (!result.canceled && result.assets.length > 0) {
-      onPickedUri(result.assets[0].uri);
+      onPickedUri(durablePhotoUri(result.assets[0]));
     }
   }
 
@@ -742,9 +746,9 @@ function EvidenceTab({
       notify("Permission needed", "Allow camera access to capture evidence photos.");
       return;
     }
-    const result = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.85 });
+    const result = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.85, base64: Platform.OS === "web" });
     if (!result.canceled && result.assets.length > 0) {
-      setStaged((prev) => [...prev, result.assets[0].uri]);
+      setStaged((prev) => [...prev, durablePhotoUri(result.assets[0])]);
     }
   }
 
@@ -755,12 +759,14 @@ function EvidenceTab({
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images", "videos"],
+      // Photos only: the server stores evidence photos, not videos.
+      mediaTypes: ["images"],
       allowsMultipleSelection: true,
       quality: 0.85,
+      base64: Platform.OS === "web",
     });
     if (!result.canceled && result.assets.length > 0) {
-      setStaged((prev) => [...prev, ...result.assets.map((a) => a.uri)]);
+      setStaged((prev) => [...prev, ...result.assets.map(durablePhotoUri)]);
     }
   }
 
@@ -1080,7 +1086,7 @@ export default function CaseDetailScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { getIncident, updateIncident, deleteIncident, incidents } = useIncidents();
+  const { getIncident, updateIncident, deleteIncident, incidents, unsent, takeTheirs, sendMine } = useIncidents();
   const { user, allUsers } = useAuth();
   const { can } = usePermissions();
 
@@ -1270,6 +1276,8 @@ export default function CaseDetailScreen() {
           <StatusBadge type="severity" value={inc.severity} />
           <StatusBadge type="status" value={inc.status} />
         </View>
+
+        <NotSentNotice info={unsent.get(inc.id)} onTakeTheirs={() => takeTheirs(inc.id)} onSendMine={() => sendMine(inc.id)} />
 
         <View style={{ gap: 5 }}>
           {inc.location ? (

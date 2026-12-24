@@ -272,7 +272,8 @@ export default function ReportScreen() {
       const result = await ImagePicker.launchImageLibraryAsync({
         quality: 0.75,
         allowsMultipleSelection: true,
-        mediaTypes: ["images", "videos"],
+        // Photos only: the server stores evidence photos, not videos.
+        mediaTypes: ["images"],
       });
       if (!result.canceled && result.assets.length > 0) {
         const newUris = result.assets.map((a) => a.uri);

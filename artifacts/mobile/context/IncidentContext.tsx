@@ -1,32 +1,20 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { demoAccountsEnabled } from "@/services/apiConfig";
 import * as Network from "expo-network";
-import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useAgencyRecordSync } from "@/hooks/useAgencyRecordSync";
 import { useStaffData } from "@/hooks/useStaffData";
 import { uploadRecordFile } from "@/services/agencyRecordRepository";
+import type { UnsentRecord } from "@/services/agencyRecordQueue";
+import { repairRecord } from "@/services/recordShape";
 import { useAuth } from "@/context/AuthContext";
-import { submitCitizenReport } from "@/services/reportRepository";
-import { randomId } from "@/utils/randomId";
-import type { CitizenEmergencyLevel, CitizenIncidentType } from "@/services/citizenIncidentApi";
 
 export type IncidentType = "crash" | "breakdown" | "hazard" | "flooding";
 export type SeverityLevel = "fatal" | "serious" | "minor" | "property_only";
 
-/** Mapping into the backend citizen-report vocabulary for offline sync. */
-const INCIDENT_TYPE_TO_REPORT_TYPE: Record<IncidentType, CitizenIncidentType> = {
-  crash: "road_crash",
-  breakdown: "vehicle_breakdown",
-  hazard: "road_hazard",
-  flooding: "road_hazard",
-};
+/** A photo that did not upload is tried again after this long. */
+const PHOTO_RETRY_MS = 5 * 60 * 1000;
 
-const SEVERITY_TO_EMERGENCY: Record<SeverityLevel, CitizenEmergencyLevel> = {
-  fatal: "critical",
-  serious: "high",
-  minor: "medium",
-  property_only: "low",
-};
 export type IncidentStatus =
   | "draft"
   | "submitted"
@@ -160,9 +148,26 @@ export interface Incident {
   assignedTo?: string;
   assignedToName?: string;
   timeline: TimelineEntry[];
+  /**
+   * Whether this device has a change to it that the server has not confirmed.
+   * Set by IncidentProvider from the upload queue; what is stored is ignored.
+   */
   pendingSync: boolean;
-  /** Random key this incident is submitted under; see syncPending. */
+  /** Random key kept from older versions of the app. */
   syncKey?: string;
+}
+
+/** Fill in what an incident from another device lacks, or null when it cannot be shown. */
+export function repairIncident(payload: unknown): Incident | null {
+  return repairRecord<Incident>(payload, {
+    lists: ["probableCauses", "vehicles", "victims", "evidence", "timeline"],
+    texts: ["title", "location", "lga", "state", "dateTime", "description", "reportedBy", "reportedByName"],
+    allowed: {
+      type: ["crash", "breakdown", "hazard", "flooding"],
+      severity: ["fatal", "serious", "minor", "property_only"],
+      status: ["draft", "submitted", "assigned", "under_review", "closed"],
+    },
+  });
 }
 
 export interface DraftReport {
@@ -188,7 +193,12 @@ interface IncidentContextType {
   updateIncident: (id: string, updates: Partial<Incident>) => Promise<void>;
   deleteIncident: (id: string) => Promise<void>;
   getIncident: (id: string) => Incident | undefined;
-  syncPending: () => Promise<void>;
+  /** Incidents whose change the server has not confirmed, with the reason when it refused one. */
+  unsent: ReadonlyMap<string, UnsentRecord>;
+  /** For a conflict: drop this device's change and take the server's copy. */
+  takeTheirs: (id: string) => void;
+  /** For a conflict: send this device's change over the newer copy. */
+  sendMine: (id: string) => void;
   draft: DraftReport;
   updateDraft: (updates: Partial<DraftReport>) => void;
   clearDraft: () => void;
@@ -202,7 +212,9 @@ const IncidentContext = createContext<IncidentContextType>({
   updateIncident: async () => {},
   deleteIncident: async () => {},
   getIncident: () => undefined,
-  syncPending: async () => {},
+  unsent: new Map(),
+  takeTheirs: () => {},
+  sendMine: () => {},
   draft: { probableCauses: [], vehicles: [], victims: [] },
   updateDraft: () => {},
   clearDraft: () => {},
@@ -517,8 +529,10 @@ export function groupProbableCauses(type: IncidentType | null) {
 
 export function IncidentProvider({ children }: { children: React.ReactNode }) {
   // Empty until an officer signs in, and again after sign-out (useStaffData below).
-  const [incidents, setIncidents] = useState<Incident[]>([]);
-  const [pendingCount, setPendingCount] = useState(0);
+  const [stored, setIncidents] = useState<Incident[]>([]);
+  /** The latest list, ahead of the next render. */
+  const incidentsRef = useRef(stored);
+  incidentsRef.current = stored;
   const [isOffline, setIsOffline] = useState(false);
   const [draft, setDraft] = useState<DraftReport>(DEFAULT_DRAFT);
   const syncTimer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -536,26 +550,26 @@ export function IncidentProvider({ children }: { children: React.ReactNode }) {
 
   async function load(isCurrent: () => boolean) {
     try {
-      const stored = await AsyncStorage.getItem(STORAGE_KEY);
+      const raw = await AsyncStorage.getItem(STORAGE_KEY);
       if (!isCurrent()) return;
-      const parsed = stored ? (JSON.parse(stored) as Incident[]) : [];
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        const storedIds = new Set(parsed.map((i) => i.id));
+      const parsed: unknown = raw ? JSON.parse(raw) : [];
+      // A malformed record saved by an older version must not break the screens.
+      const kept = Array.isArray(parsed) ? parsed.flatMap((item) => repairIncident(item) ?? []) : [];
+      if (kept.length > 0) {
+        const storedIds = new Set(kept.map((i) => i.id));
         const newSeedIncs = SEED_INCIDENTS.filter((i) => !storedIds.has(i.id));
         if (newSeedIncs.length > 0) {
-          const merged = [...newSeedIncs, ...parsed];
+          const merged = [...newSeedIncs, ...kept];
           setIncidents(merged);
           await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
         } else {
-          setIncidents(parsed);
+          setIncidents(kept);
         }
       } else {
         setIncidents(SEED_INCIDENTS);
       }
     } catch {
       setIncidents(SEED_INCIDENTS);
-    } finally {
-      setPendingCount(0);
     }
   }
 
@@ -564,49 +578,63 @@ export function IncidentProvider({ children }: { children: React.ReactNode }) {
     // incident up there, and must find nothing to write back.
     incidentsRef.current = [];
     setIncidents([]);
-    setPendingCount(0);
     setDraft(DEFAULT_DRAFT);
   }
 
-  // Sign-out first gives incidents queued without network one more try.
-  const syncPendingRef = useRef(syncPending);
-  syncPendingRef.current = syncPending;
-  useStaffData(load, clear, async () => {
-    if (incidentsRef.current.some((incident) => incident.pendingSync)) await syncPendingRef.current();
-  });
+  // Uploads (and the last try at sign-out) are the record sync's.
+  useStaffData(load, clear, undefined, "frsc");
 
-  const { saved, removed } = useAgencyRecordSync<Incident>("incident", "frsc", incidents, (merge) =>
-    setIncidents((current) => {
-      // pendingSync is this device's own upload queue flag; keep ours, not a colleague's.
-      const queued = new Set(current.filter((i) => i.pendingSync).map((i) => i.id));
-      const next = merge(current).map((i) =>
-        i.pendingSync === queued.has(i.id) ? i : { ...i, pendingSync: queued.has(i.id) },
-      );
-      void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      return next;
-    }),
+  /**
+   * Change the list from its latest state and save it. Every change goes
+   * through the ref, which is updated at once, so changes made one after
+   * another (for example submitting several drafts) all stay.
+   */
+  function change(update: (current: Incident[]) => Incident[]): Incident[] {
+    const next = update(incidentsRef.current);
+    incidentsRef.current = next;
+    setIncidents(next);
+    void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    return next;
+  }
+
+  const { saved, removed, unsent, takeTheirs, sendMine } = useAgencyRecordSync<Incident>(
+    "incident",
+    "frsc",
+    stored,
+    (merge) => change(merge),
+    undefined,
+    repairIncident,
   );
 
-  // Upload photos attached on this device so colleagues can see them. Each
-  // photo is tried once per change to the list; the 30-second sync refreshes
-  // the list, so a failed upload is retried on the next cycle.
+  // What the screens see: pendingSync says whether the server has this device's latest change.
+  const incidents = useMemo(
+    () => stored.map((i) => (i.pendingSync === unsent.has(i.id) ? i : { ...i, pendingSync: unsent.has(i.id) })),
+    [stored, unsent],
+  );
+
+  // Upload photos attached on this device so colleagues can see them. A photo
+  // that failed is tried again on a later change to the list, at most once
+  // every few minutes; one that can never be sent (not a photo, too large) is
+  // not tried again.
   const { user, apiSessionEstablished } = useAuth();
   const canUpload = apiSessionEstablished && user?.agency === "frsc";
   const uploading = useRef(new Set<string>());
   const unreadable = useRef(new Set<string>());
-  const incidentsRef = useRef(incidents);
-  incidentsRef.current = incidents;
+  const lastTried = useRef(new Map<string, number>());
   useEffect(() => {
     if (!canUpload) return;
-    for (const incident of incidents) {
+    for (const incident of stored) {
       for (const item of incident.evidence ?? []) {
         const key = `${incident.id}/${item.id}`;
         const local = item.uri && !/^https?:/i.test(item.uri);
         if (item.remote || !local || uploading.current.has(key) || unreadable.current.has(key)) continue;
+        if (Date.now() - (lastTried.current.get(key) ?? 0) < PHOTO_RETRY_MS) continue;
         uploading.current.add(key);
+        lastTried.current.set(key, Date.now());
         void uploadRecordFile("incident", incident.id, item.id, item.uri).then((result) => {
           uploading.current.delete(key);
-          if (result === "unreadable") unreadable.current.add(key);
+          if (result === "unreadable" || result === "refused") unreadable.current.add(key);
+          if (result === "refused") console.warn(`[incidents] photo ${key} cannot be uploaded (not a photo, or too large)`);
           if (typeof result === "string") return;
           const withRemote = (target: Incident): Incident => ({
             ...target,
@@ -617,95 +645,41 @@ export function IncidentProvider({ children }: { children: React.ReactNode }) {
           });
           const latest = incidentsRef.current.find((i) => i.id === incident.id);
           if (!latest) return;
-          setIncidents((current) => {
-            const next = current.map((i) => (i.id === incident.id ? withRemote(i) : i));
-            void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-            return next;
-          });
+          change((current) => current.map((i) => (i.id === incident.id ? withRemote(i) : i)));
           saved(withRemote(latest));
         });
       }
     }
-  }, [incidents, canUpload, saved]);
+  }, [stored, canUpload, saved]);
 
-  async function persist(next: Incident[]) {
-    setIncidents(next);
+  async function persist(update: (current: Incident[]) => Incident[]): Promise<Incident[]> {
+    const next = change(update);
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     await AsyncStorage.removeItem(STORAGE_RESET_KEY);
-    setPendingCount(next.filter((i) => i.pendingSync).length);
+    return next;
   }
 
   async function addIncident(incident: Incident) {
-    const added = { ...incident, syncKey: randomId("frsc-incident"), pendingSync: isOffline || incident.pendingSync, probableCauses: incident.probableCauses ?? [] };
-    await persist([added, ...incidents]);
+    const added = { ...incident, pendingSync: false, probableCauses: incident.probableCauses ?? [] };
+    await persist((current) => [added, ...current.filter((i) => i.id !== added.id)]);
     saved(added);
   }
 
   async function updateIncident(id: string, updates: Partial<Incident>) {
-    const next = incidents.map((incident) => (incident.id === id ? { ...incident, ...updates } : incident));
-    await persist(next);
+    const next = await persist((current) =>
+      current.map((incident) => (incident.id === id ? { ...incident, ...updates } : incident)),
+    );
     const updated = next.find((incident) => incident.id === id);
     if (updated) saved(updated);
   }
 
   async function deleteIncident(id: string) {
-    const next = incidents.filter((incident) => incident.id !== id);
-    await persist(next);
+    await persist((current) => current.filter((incident) => incident.id !== id));
     removed(id);
   }
 
   function getIncident(id: string) {
     return incidents.find((incident) => incident.id === id);
-  }
-
-  /**
-   * Push queued (pendingSync) incidents to the backend through the citizen
-   * report pipeline, routed to FRSC. Each incident is retried once; only
-   * successfully submitted incidents lose their pendingSync flag, so failures
-   * stay queued for the next sync. Conflict handling is last-write-wins: the
-   * device's current copy is what gets submitted.
-   */
-  async function syncPending() {
-    const pending = incidents.filter((incident) => incident.pendingSync);
-    if (pending.length === 0) {
-      setIsOffline(false);
-      return;
-    }
-
-    const syncedIds = new Set<string>();
-    for (const incident of pending) {
-      for (let attempt = 0; attempt < 2 && !syncedIds.has(incident.id); attempt += 1) {
-        try {
-          await submitCitizenReport({
-            // One key per incident, so a retry after a lost response can
-            // never create a duplicate. It also proves ownership of the
-            // report later, so it is random; incidents saved before the key
-            // existed fall back to their id.
-            clientId: incident.syncKey ?? `frsc-incident-${incident.id}`,
-            incidentType: INCIDENT_TYPE_TO_REPORT_TYPE[incident.type] ?? "road_crash",
-            description: `${incident.title}. ${incident.description}`.trim(),
-            location: incident.location,
-            latitude: incident.latitude,
-            longitude: incident.longitude,
-            address: incident.location,
-            state: incident.state,
-            lga: incident.lga,
-            locationSource: "gps",
-            emergencyLevel: SEVERITY_TO_EMERGENCY[incident.severity] ?? "medium",
-            suggestedAgency: "frsc",
-          });
-          syncedIds.add(incident.id);
-        } catch {
-          // Leave pendingSync set; the incident stays queued.
-        }
-      }
-    }
-
-    const next = incidents.map((incident) =>
-      syncedIds.has(incident.id) ? { ...incident, pendingSync: false } : incident,
-    );
-    await persist(next);
-    if (syncedIds.size === pending.length) setIsOffline(false);
   }
 
   function updateDraft(updates: Partial<DraftReport>) {
@@ -722,8 +696,10 @@ export function IncidentProvider({ children }: { children: React.ReactNode }) {
     setDraft(DEFAULT_DRAFT);
   }
 
+  const pendingCount = unsent.size;
+
   return (
-    <IncidentContext.Provider value={{ incidents, pendingCount, isOffline, addIncident, updateIncident, deleteIncident, getIncident, syncPending, draft, updateDraft, clearDraft }}>
+    <IncidentContext.Provider value={{ incidents, pendingCount, isOffline, addIncident, updateIncident, deleteIncident, getIncident, unsent, takeTheirs, sendMine, draft, updateDraft, clearDraft }}>
       {children}
     </IncidentContext.Provider>
   );

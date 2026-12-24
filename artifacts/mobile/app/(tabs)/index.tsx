@@ -37,7 +37,7 @@ export default function HomeScreen() {
   const { primary: brandPrimary } = useAgencyBrand("frsc", { primary: colors.primary });
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { incidents } = useIncidents();
+  const { incidents, unsent } = useIncidents();
   const { isOnDuty, activeSession, sessions } = usePatrol();
   const { user } = useAuth();
   const { nearbyAlerts, reports: theftReports, locationPermission, requestLocationPermission } = useTheftReports();
@@ -84,6 +84,7 @@ export default function HomeScreen() {
   );
 
   const pendingSyncCount = useMemo(() => incidents.filter((i) => i.pendingSync).length, [incidents]);
+  const refusedCount = useMemo(() => incidents.filter((i) => unsent.get(i.id)?.problem).length, [incidents, unsent]);
   const oldestOpenCase = useMemo(() => {
     const open = incidents.filter((i) => i.status !== "closed" && i.status !== "draft");
     if (open.length === 0) return null;
@@ -235,7 +236,9 @@ export default function HomeScreen() {
           <View style={[styles.syncBanner, { backgroundColor: colors.warningLight, borderColor: colors.warning + "40" }]}>
             <Feather name="cloud-off" size={15} color={colors.warning} />
             <Text style={[styles.syncBannerText, { color: colors.warning }]}>
-              {pendingSyncCount} incident{pendingSyncCount !== 1 ? "s" : ""} pending sync — will upload when connected
+              {refusedCount > 0
+                ? `${refusedCount} incident${refusedCount !== 1 ? "s" : ""} could not be sent. Open ${refusedCount !== 1 ? "them" : "it"} to see why.`
+                : `${pendingSyncCount} incident${pendingSyncCount !== 1 ? "s" : ""} not sent yet. They upload when the server can be reached.`}
             </Text>
           </View>
         )}

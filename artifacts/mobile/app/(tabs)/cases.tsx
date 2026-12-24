@@ -19,7 +19,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useIncidents, IncidentStatus, SeverityLevel, groupProbableCauses } from "@/context/IncidentContext";
 import { useAuth } from "@/context/AuthContext";
-import { confirmAction } from "@/utils/confirm";
+import { confirmAction, notifyNotSaved } from "@/utils/confirm";
 import { useColors } from "@/hooks/useColors";
 import { IncidentCard } from "@/components/IncidentCard";
 import {
@@ -448,13 +448,14 @@ export default function CasesScreen() {
   async function advanceCitizenReport(report: CitizenIncidentReceipt) {
     const nextStatus = CITIZEN_STATUS_FLOW[report.status];
     if (!nextStatus) return;
-    await updateReportStatus({
+    const updated = await updateReportStatus({
       reference: report.reference,
       status: nextStatus,
       actorName: user?.name ?? "FRSC",
       actorAgencyLabel: "FRSC",
     });
-    await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    if (updated) await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    else notifyNotSaved();
     await loadCitizenReports();
   }
 
@@ -476,7 +477,6 @@ export default function CasesScreen() {
           if (!inc) continue;
           await updateIncident(id, {
             status: "submitted",
-            pendingSync: true,
             timeline: [
               ...inc.timeline,
               { id: `TL-${Date.now()}`, action: "Draft submitted", by: user?.name ?? "Unknown", timestamp: now },
