@@ -20,20 +20,51 @@ import { recordAuditEvent } from "../lib/auditStore";
 import { createChallenge, getMfaStatusForLogin } from "../lib/mfa";
 import { clearLoginFailures, isLockedOut, lockoutMinutes, recordLoginFailure } from "../lib/accountLockout";
 import { consumeResetGrant, issueOtp, verifyOtp } from "../lib/otpStore";
-import { rateLimit } from "../lib/rateLimit";
+import { addressGroup, envInt, rateLimit } from "../lib/rateLimit";
 import { deliverOtp } from "../lib/pushDispatch";
 import { getAuth, requireAuth } from "../middlewares/authMiddleware";
 import { clearSessionCookie, issueSession, tokenFromRequest } from "../lib/sessionCookie";
-import { claimKnownDevice, issueDeviceToken, returnDeviceAttempt } from "../lib/deviceToken";
+import { claimKnownDevice, issueDeviceToken, presentsDeviceToken, returnDeviceAttempt } from "../lib/deviceToken";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
 
+const bodyBadge = (req: { body?: unknown }) =>
+  String((req.body as { badgeNumber?: unknown } | undefined)?.badgeNumber ?? "").trim().toUpperCase().slice(0, 40);
+
+// Sign-in limits count failed attempts only, so a station or carrier address
+// where many officers sign in at shift change is never held up by successes.
+// Per address and badge: guessing one badge from one place.
 const loginLimiter = rateLimit({
   name: "login",
   windowMs: 15 * 60 * 1000,
   max: 20,
+  keyFor: (req) => `${addressGroup(req.ip)}|${bodyBadge(req)}`,
+  countFailuresOnly: true,
   message: "Too many login attempts. Try again in a few minutes.",
+});
+
+// Per address across all badges: trying common PINs on many badges. A device
+// that has signed in to the badge before is not held by it (its wrong PINs are
+// bounded by its own token, deviceToken.ts), so junk from one machine cannot
+// keep the officers who share its address out.
+const loginAddressLimiter = rateLimit({
+  name: "login_address",
+  windowMs: 15 * 60 * 1000,
+  max: envInt("LOGIN_ADDRESS_RATE_MAX", 60),
+  countFailuresOnly: true,
+  skip: (req) => presentsDeviceToken(req, bodyBadge(req)),
+  message: "Too many login attempts. Try again in a few minutes.",
+});
+
+// Changing your own PIN is counted per signed-in user (wrong PINs also count
+// towards the account lockout).
+const pinChangeLimiter = rateLimit({
+  name: "pin_change",
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  keyFor: (req) => `user:${(req as { auth?: { sub?: string } }).auth?.sub ?? addressGroup(req.ip)}`,
+  message: "Too many attempts. Try again in a few minutes.",
 });
 
 const otpLimiter = rateLimit({
@@ -47,7 +78,7 @@ const otpLimiter = rateLimit({
 // POST /api/auth/login — badge + PIN login (DB-backed or demo). Returns a bearer
 // token + user, and a known-device token for later sign-ins (deviceToken.ts).
 // PIN hashes are never returned.
-router.post("/auth/login", loginLimiter, async (req, res) => {
+router.post("/auth/login", loginAddressLimiter, loginLimiter, async (req, res) => {
   const result = AuthLoginSchema.safeParse(req.body);
   if (!result.success) {
     res.status(400).json({ error: "Validation failed", issues: result.error.flatten() });
@@ -355,7 +386,7 @@ const PinChangeSchema = z.object({
 // POST /api/auth/pin/change — a signed-in user sets a new PIN after proving the
 // current one. A wrong current PIN counts towards the account lockout, so a
 // stolen session cannot be used to guess the PIN.
-router.post("/auth/pin/change", loginLimiter, async (req, res) => {
+router.post("/auth/pin/change", pinChangeLimiter, async (req, res) => {
   const auth = requireAuth(req, res);
   if (!auth) return;
   const parsed = PinChangeSchema.safeParse(req.body);

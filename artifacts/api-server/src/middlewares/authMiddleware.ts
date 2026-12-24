@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { isAdminRole, isTokenRevoked, sessionStillValid, verifyToken, type AuthClaims } from "../lib/auth";
+import { isAgencyActive } from "../lib/agencyStore";
 import { logger } from "../lib/logger";
 import { tokenFromRequest } from "../lib/sessionCookie";
 import { hasCapability, type Capability } from "../lib/permissions";
@@ -12,14 +13,15 @@ export type AuthedRequest = Request & { auth?: AuthClaims };
  * request. Non-blocking — unauthenticated requests still pass through so public
  * endpoints keep working. Security decisions use these server-verified claims,
  * never client-supplied agency/role headers. Revoked tokens (logout / refresh
- * rotation) are rejected here.
+ * rotation) are rejected here, and so are sessions of an agency that has been
+ * switched off since they were issued.
  */
 export async function attachAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
   const token = tokenFromRequest(req);
   if (token) {
     const claims = verifyToken(token);
     try {
-      if (claims && !(await isTokenRevoked(claims)) && (await sessionStillValid(claims))) {
+      if (claims && !(await isTokenRevoked(claims)) && (await sessionStillValid(claims)) && (await isAgencyActive(claims.agency))) {
         (req as AuthedRequest).auth = claims;
       }
     } catch (err) {

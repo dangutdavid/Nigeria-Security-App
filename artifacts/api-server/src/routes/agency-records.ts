@@ -8,7 +8,7 @@ import { evidenceStorage } from "../lib/evidenceStorage";
 import { isAdminRole, signPayload, verifyPayloadSignature, type AuthClaims } from "../lib/auth";
 import { logger } from "../lib/logger";
 import { hasCapability } from "../lib/permissions";
-import { envInt, rateLimit } from "../lib/rateLimit";
+import { envInt, rateLimit, userOrAddress } from "../lib/rateLimit";
 import { requireCapability } from "../middlewares/authMiddleware";
 
 /**
@@ -182,6 +182,8 @@ const FileNameSchema = z.string().max(90).regex(/^[\w-]+\.(jpg|png|webp|heic)$/)
 
 const fileUploadLimiter = rateLimit({
   name: "agency_record_file_upload",
+  // Per signed-in officer, so one station's address is not one shared allowance.
+  keyFor: userOrAddress,
   windowMs: envInt("EVIDENCE_UPLOAD_RATE_WINDOW_MS", 60 * 60 * 1000),
   max: envInt("EVIDENCE_UPLOAD_RATE_MAX", 60),
   message: "Too many photo uploads from this device. Try again later.",

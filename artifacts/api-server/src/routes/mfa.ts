@@ -18,24 +18,38 @@ import {
   verifyChallenge,
 } from "../lib/mfa";
 import { SmsDeliveryError } from "../lib/sms";
-import { envInt, rateLimit } from "../lib/rateLimit";
+import { envInt, rateLimit, userOrAddress } from "../lib/rateLimit";
 import { getAuth, requireAuth, requireCapability } from "../middlewares/authMiddleware";
 import { issueSession } from "../lib/sessionCookie";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
 
+/**
+ * Whose allowance a two-step request uses: the user a validly signed sign-in
+ * challenge names, else the signed-in user, else the address. Officers behind
+ * one address each have their own, and a made-up challenge (which is refused
+ * on its signature) only uses up the sender's address bucket.
+ */
+function mfaCaller(req: Parameters<typeof userOrAddress>[0]): string {
+  const token = (req.body as { challengeToken?: unknown } | undefined)?.challengeToken;
+  const challenge = typeof token === "string" ? parseChallenge(token) : null;
+  return challenge ? `user:${challenge.u.id}` : userOrAddress(req);
+}
+
 // Brute-force guards on top of the per-challenge attempt cap (5).
 const verifyLimiter = rateLimit({
   name: "mfa_verify",
   windowMs: envInt("MFA_VERIFY_RATE_WINDOW_MS", 15 * 60 * 1000),
   max: envInt("MFA_VERIFY_RATE_MAX", 20),
+  keyFor: mfaCaller,
   message: "Too many verification attempts. Try again in a few minutes.",
 });
 const smsLimiter = rateLimit({
   name: "mfa_sms_send",
   windowMs: 15 * 60 * 1000,
   max: envInt("MFA_SMS_RATE_MAX", 5),
+  keyFor: mfaCaller,
   message: "Too many SMS codes requested. Try again in a few minutes.",
 });
 

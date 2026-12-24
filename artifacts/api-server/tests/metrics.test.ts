@@ -36,4 +36,13 @@ describe("metrics endpoint", () => {
     // The tracked reference must not appear verbatim as a route label.
     expect(res.text).not.toContain("NSA-2026-DOESNOTEXIST");
   });
+
+  it("labels requests that matched no route with one fixed label, not their path", async () => {
+    await request(app).get("/api/zz-invented-path-one");
+    await request(app).get("/outside/zz-invented-path-two");
+    const res = await request(app).get("/api/metrics");
+    expect(res.text).not.toContain("zz-invented-path-one");
+    expect(res.text).not.toContain("zz-invented-path-two");
+    expect(res.text).toContain('route="unmatched"');
+  });
 });

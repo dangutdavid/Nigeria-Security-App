@@ -71,6 +71,16 @@ function readDeviceToken(token: string, badge: string): DevicePayload | null {
 }
 
 /**
+ * Whether the request carries a well-signed, unexpired token for this badge.
+ * It says nothing about whether the token is used up (claimKnownDevice does),
+ * so it may only lift limits that the token's own count already bounds.
+ */
+export function presentsDeviceToken(req: Request, badge: string): boolean {
+  const token = req.header(HEADER) ?? cookieFromRequest(req, COOKIE);
+  return Boolean(token && readDeviceToken(token, badge));
+}
+
+/**
  * The known device behind a sign-in to this badge, or null when the request
  * is to be treated like any other. Recognising one takes an attempt from the
  * token's allowance before the PIN is looked at, so guesses sent at the same

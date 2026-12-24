@@ -3,7 +3,7 @@ import { z } from "zod";
 import { isAdminRole, type AuthClaims } from "../lib/auth";
 import { recordAuditEvent } from "../lib/auditStore";
 import { logger } from "../lib/logger";
-import { envInt, rateLimit } from "../lib/rateLimit";
+import { envInt, rateLimit, userOrAddress } from "../lib/rateLimit";
 import { STOLEN_VEHICLE_STATUSES, stolenVehicleStore, type StolenVehicle } from "../lib/stolenVehicleStore";
 import { getAuth, requireCapability } from "../middlewares/authMiddleware";
 
@@ -61,9 +61,12 @@ function fail(res: Response, error: unknown) {
   res.status(500).json({ error: "Internal error processing the request." });
 }
 
-// Open to the public, so it is counted per address like the other public reads.
+// Open to the public, so anonymous callers are counted per address like the
+// other public reads. Signed-in staff are counted each on their own: a station
+// behind one address must not lose the registry because its devices poll it.
 const listLimiter = rateLimit({
   name: "stolen_vehicle_list",
+  keyFor: userOrAddress,
   windowMs: 10 * 60 * 1000,
   max: envInt("STOLEN_VEHICLE_LIST_RATE_MAX", 120),
   message: "Too many requests. Try again in a few minutes.",
