@@ -36,6 +36,62 @@ describe("citizen report lifecycle", () => {
     for (const n of [1, 2, 3, 4, 5, 6]) expect(actions).toContain(`concurrent note ${n}`);
   });
 
+  it("answers a repeated submission with the same report and notifies once", async () => {
+    const clientId = `dup-${Math.random().toString(36).slice(2, 12)}`;
+    const body = {
+      incidentType: "road_crash",
+      description: "Duplicate submission test report",
+      location: "Test Junction, Jos",
+      emergencyLevel: "low",
+      suggestedAgency: "frsc",
+      clientId,
+    };
+    const results = await Promise.all([1, 2, 3, 4].map(() => request(app).post("/api/citizen-reports").send(body)));
+    for (const res of results) expect([200, 201]).toContain(res.status);
+    expect(new Set(results.map((r) => r.body.reference)).size).toBe(1);
+    const again = await request(app).post("/api/citizen-reports").send(body);
+    expect(again.status).toBe(200);
+    const reference = again.body.reference as string;
+    const officer = await loginAs("FO-001");
+    const notes = await request(app)
+      .get(`/api/notifications?audience=agency&agency=frsc&reportReference=${reference}`)
+      .set("Authorization", `Bearer ${officer}`);
+    const routed = (notes.body.notifications as Array<{ type: string }>).filter((n) => n.type === "agency_referral_received");
+    expect(routed).toHaveLength(1);
+  });
+
+  it("moves a report only forward, and refuses stale or repeated changes", async () => {
+    const { reference } = await submitReport();
+    const officer = await loginAs("FO-001");
+    const status = (body: Record<string, unknown>) =>
+      request(app).patch(`/api/reports/${reference}/status`).set("Authorization", `Bearer ${officer}`).send(body);
+    expect((await status({ status: "in_progress" })).status).toBe(200);
+    expect((await status({ status: "in_progress" })).status).toBe(409); // no change
+    expect((await status({ status: "triaged" })).status).toBe(409); // backwards
+    // A screen that still shows "submitted" is told the report moved on.
+    expect((await status({ status: "resolved", expectedStatus: "submitted" })).status).toBe(409);
+    expect((await status({ status: "closed", expectedStatus: "in_progress" })).status).toBe(200);
+    expect((await status({ status: "submitted" })).status).toBe(409); // closed is final for officers
+    const admin = await loginAs("ADMIN-001");
+    const reopened = await request(app)
+      .patch(`/api/reports/${reference}/status`)
+      .set("Authorization", `Bearer ${admin}`)
+      .send({ status: "in_progress" });
+    expect(reopened.status).toBe(200);
+  });
+
+  it("reassigns only to another active agency, in any letter case", async () => {
+    const { reference } = await submitReport();
+    const admin = await loginAs("ADMIN-001");
+    const reassign = (agency: string) =>
+      request(app).post(`/api/reports/${reference}/reassign`).set("Authorization", `Bearer ${admin}`).send({ agency });
+    expect((await reassign("zz-no-such-agency")).status).toBe(400);
+    expect((await reassign("frsc")).status).toBe(409);
+    const moved = await reassign("POLICE");
+    expect(moved.status).toBe(200);
+    expect(moved.body.report.suggestedAgency).toBe("police");
+  });
+
   it("submits, tracks, updates status, reassigns, and appends timeline", async () => {
     const { reference } = await submitReport();
     expect(reference).toMatch(/^CIR-/);

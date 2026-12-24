@@ -67,7 +67,8 @@ export interface AgencyDashboardMetrics {
  */
 export interface CitizenReportStore {
   /** `assignedAgency` places the new report with a desk other than the one suggested. */
-  create(input: CitizenReportSubmission, assignedAgency?: string): Promise<CitizenReportRecord>;
+  /** A retry with a clientId already held returns that report, marked `replayed`. */
+  create(input: CitizenReportSubmission, assignedAgency?: string): Promise<CitizenReportRecord & { replayed?: boolean }>;
   findByReference(reference: string): Promise<CitizenReportRecord | undefined>;
   findByIdOrReference(idOrReference: string): Promise<CitizenReportRecord | undefined>;
   /** Newest first in the database; `limit` keeps only the most recent. */
@@ -84,6 +85,8 @@ export interface CitizenReportStore {
     status: ReportStatus,
     note: string | undefined,
     actorName: string | undefined,
+    /** Change only while the report still has this status (else undefined). */
+    fromStatus?: ReportStatus,
   ): Promise<CitizenReportRecord | undefined>;
   reassign(
     idOrReference: string,
@@ -336,11 +339,11 @@ function reassignTimelineEntry(
 class InMemoryCitizenReportStore implements CitizenReportStore {
   private reports: CitizenReportRecord[] = [];
 
-  async create(input: CitizenReportSubmission, assignedAgency?: string): Promise<CitizenReportRecord> {
+  async create(input: CitizenReportSubmission, assignedAgency?: string): Promise<CitizenReportRecord & { replayed?: boolean }> {
     // Idempotency: a retry carrying the same clientId returns the original.
     if (input.clientId) {
       const existing = this.reports.find((r) => r.clientId === input.clientId);
-      if (existing) return existing;
+      if (existing) return { ...existing, replayed: true };
     }
     const submittedAt = nowIso();
     const record: CitizenReportRecord = {
@@ -413,9 +416,11 @@ class InMemoryCitizenReportStore implements CitizenReportStore {
     status: ReportStatus,
     note: string | undefined,
     actorName: string | undefined,
+    /** Change only while the report still has this status (else undefined). */
+    fromStatus?: ReportStatus,
   ): Promise<CitizenReportRecord | undefined> {
     const report = await this.findByIdOrReference(idOrReference);
-    if (!report) return undefined;
+    if (!report || (fromStatus && report.status !== fromStatus)) return undefined;
     report.timeline.push(statusTimelineEntry(report, status, note, actorName));
     report.status = status;
     return report;
@@ -481,19 +486,24 @@ function mapRow(row: typeof citizenReports.$inferSelect): CitizenReportRecord {
 class DrizzleCitizenReportStore implements CitizenReportStore {
   constructor(private readonly db: Database) {}
 
-  async create(input: CitizenReportSubmission, assignedAgency?: string): Promise<CitizenReportRecord> {
+  private async findByClientId(clientId: string): Promise<CitizenReportRecord | undefined> {
+    const [existing] = await this.db
+      .select()
+      .from(citizenReports)
+      .where(eq(citizenReports.clientId, clientId))
+      .limit(1);
+    return existing ? mapRow(existing) : undefined;
+  }
+
+  async create(input: CitizenReportSubmission, assignedAgency?: string): Promise<CitizenReportRecord & { replayed?: boolean }> {
     // Idempotency: a retry carrying the same clientId returns the original
     // report instead of creating a duplicate (unique index on client_id).
     if (input.clientId) {
       // RLS: an anonymous submitter may see only the report bearing its own
       // offline clientId.
       await setScopedLookup("client_id", input.clientId);
-      const [existing] = await this.db
-        .select()
-        .from(citizenReports)
-        .where(eq(citizenReports.clientId, input.clientId))
-        .limit(1);
-      if (existing) return mapRow(existing);
+      const existing = await this.findByClientId(input.clientId);
+      if (existing) return { ...existing, replayed: true };
     }
     const submittedAt = new Date();
     // Random references collide with ~1e-9 probability per attempt; the unique
@@ -531,6 +541,11 @@ class DrizzleCitizenReportStore implements CitizenReportStore {
         return mapRow(row);
       } catch (err) {
         const message = err instanceof Error ? `${err.message} ${String((err as { cause?: unknown }).cause ?? "")}` : "";
+        // The same clientId sent twice at once: the other request saved it.
+        if (input.clientId && message.includes("citizen_reports_client_id_idx")) {
+          const saved = await this.findByClientId(input.clientId);
+          if (saved) return { ...saved, replayed: true };
+        }
         const isReferenceCollision = message.includes("citizen_reports_reference_idx");
         if (!isReferenceCollision || attempt >= 2) throw err;
         logger.warn("Citizen report reference collision — regenerating");
@@ -633,6 +648,7 @@ class DrizzleCitizenReportStore implements CitizenReportStore {
     reportId: string,
     entry: CitizenReportTimelineEntry,
     changes: Partial<typeof citizenReports.$inferInsert> = {},
+    fromStatus?: ReportStatus,
   ): Promise<CitizenReportRecord | undefined> {
     const [row] = await this.db
       .update(citizenReports)
@@ -641,7 +657,13 @@ class DrizzleCitizenReportStore implements CitizenReportStore {
         timeline: sql`coalesce(${citizenReports.timeline}, '[]'::jsonb) || ${JSON.stringify([entry])}::jsonb`,
         updatedAt: sql`now()`,
       })
-      .where(and(eq(citizenReports.id, reportId), ne(citizenReports.description, ANONYMIZED_TEXT)))
+      .where(
+        and(
+          eq(citizenReports.id, reportId),
+          ne(citizenReports.description, ANONYMIZED_TEXT),
+          fromStatus ? eq(citizenReports.status, fromStatus) : undefined,
+        ),
+      )
       .returning();
     return row ? mapRow(row) : undefined;
   }
@@ -651,10 +673,12 @@ class DrizzleCitizenReportStore implements CitizenReportStore {
     status: ReportStatus,
     note: string | undefined,
     actorName: string | undefined,
+    /** Change only while the report still has this status (else undefined). */
+    fromStatus?: ReportStatus,
   ): Promise<CitizenReportRecord | undefined> {
     const report = await this.findByIdOrReference(idOrReference);
     if (!report) return undefined;
-    return this.appendEntry(report.id, statusTimelineEntry(report, status, note, actorName), { status });
+    return this.appendEntry(report.id, statusTimelineEntry(report, status, note, actorName), { status }, fromStatus);
   }
 
   async reassign(
