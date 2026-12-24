@@ -370,7 +370,6 @@ export default function ProfileScreen() {
 
       <View style={styles.appFooter}>
         <Text style={[styles.appFooterText, { color: colors.mutedForeground }]}>FRSC Field Operations · v1.0.0</Text>
-        <Text style={[styles.appFooterText, { color: colors.mutedForeground }]}>Offline-first · Expo SDK 53</Text>
       </View>
     </ScrollView>
   );

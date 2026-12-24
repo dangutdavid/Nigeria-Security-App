@@ -74,20 +74,20 @@ export function MyDataCard({ reference }: { reference: string }) {
   return (
     <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
       <View style={styles.header}>
-        <Feather name="shield" size={18} color={colors.primary} />
+        <Feather name="shield" size={18} color={colors.tint} />
         <Text style={[styles.title, { color: colors.text }]}>Your data</Text>
       </View>
       <Text style={[styles.body, { color: colors.mutedForeground }]}>You submitted this report from this phone, so you can get a copy of it or ask for it to be deleted.</Text>
       <View style={styles.row}>
         <TouchableOpacity style={[styles.btn, { borderColor: colors.primary }]} onPress={download} disabled={busy !== null}>
-          {busy === "export" ? <ActivityIndicator color={colors.primary} /> : <Text style={[styles.btnText, { color: colors.primary }]}>Download my data</Text>}
+          {busy === "export" ? <ActivityIndicator color={colors.tint} /> : <Text style={[styles.btnText, { color: colors.tint }]}>Download my data</Text>}
         </TouchableOpacity>
         <TouchableOpacity style={[styles.btn, { borderColor: colors.fatal }]} onPress={erase} disabled={busy !== null}>
           {busy === "erase" ? <ActivityIndicator color={colors.fatal} /> : <Text style={[styles.btnText, { color: colors.fatal }]}>Request deletion</Text>}
         </TouchableOpacity>
       </View>
       <TouchableOpacity onPress={() => router.push("/privacy" as never)}>
-        <Text style={[styles.link, { color: colors.primary }]}>How we use your information</Text>
+        <Text style={[styles.link, { color: colors.tint }]}>How we use your information</Text>
       </TouchableOpacity>
     </View>
   );

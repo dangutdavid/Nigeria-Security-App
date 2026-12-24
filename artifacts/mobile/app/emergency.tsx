@@ -388,7 +388,7 @@ export default function EmergencyScreen() {
                       <Feather
                         name={copiedId === contact.id ? "check" : "copy"}
                         size={16}
-                        color={colors.primary}
+                        color={colors.tint}
                       />
                     </TouchableOpacity>
                   </View>
@@ -405,7 +405,7 @@ export default function EmergencyScreen() {
           ]}
         >
           <View style={styles.checklistTitleRow}>
-            <Feather name="check-circle" size={20} color={colors.primary} />
+            <Feather name="check-circle" size={20} color={colors.tint} />
             <Text style={[styles.checklistTitle, { color: colors.text }]}>
               Before responders arrive
             </Text>
@@ -419,7 +419,7 @@ export default function EmergencyScreen() {
                 ]}
               >
                 <Text
-                  style={[styles.checkNumberText, { color: colors.primary }]}
+                  style={[styles.checkNumberText, { color: colors.tint }]}
                 >
                   {index + 1}
                 </Text>

@@ -105,7 +105,7 @@ export default function ChangePinScreen() {
         <View style={styles.body}>
           {/* Icon */}
           <View style={[styles.iconWrap, { backgroundColor: colors.muted }]}>
-            <Feather name="lock" size={36} color={colors.primary} />
+            <Feather name="lock" size={36} color={colors.tint} />
           </View>
           <Text style={[styles.description, { color: colors.mutedForeground }]}>
             Enter your current PIN to verify your identity, then set a new PIN of at least {minPinLength()} digits.

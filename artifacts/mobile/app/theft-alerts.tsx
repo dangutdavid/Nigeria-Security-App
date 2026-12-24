@@ -68,7 +68,7 @@ function TheftCard({
           {report.location}
         </Text>
         {report.distanceKm > 0 && (
-          <Text style={[styles.distText, { color: colors.primary }]}>
+          <Text style={[styles.distText, { color: colors.tint }]}>
             {formatDistance(report.distanceKm)} away
           </Text>
         )}

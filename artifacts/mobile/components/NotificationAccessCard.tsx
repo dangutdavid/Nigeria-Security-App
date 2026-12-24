@@ -4,6 +4,7 @@ import React, { useCallback, useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 import { useAuth } from "@/context/AuthContext";
+import { useBrandText } from "@/hooks/useBrandText";
 import { useColors } from "@/hooks/useColors";
 import { listStaffNotifications } from "@/services/notificationRepository";
 
@@ -27,6 +28,8 @@ export function NotificationAccessCard({
     }, [user]),
   );
 
+  // Agency colours are dark; on the dark theme the icon uses the text colour.
+  const brandText = useBrandText(accentColor);
   if (!user) return null;
 
   return (
@@ -36,7 +39,7 @@ export function NotificationAccessCard({
       activeOpacity={0.82}
     >
       <View style={[styles.icon, { backgroundColor: accentColor + "18" }]}>
-        <Feather name="bell" size={18} color={accentColor} />
+        <Feather name="bell" size={18} color={brandText} />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={[styles.title, { color: colors.text }]}>Notification Centre</Text>
