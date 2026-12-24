@@ -1,9 +1,10 @@
 import { Router, type IRouter, type Request, type Response } from "express";
+import { runAsSystem } from "@workspace/db";
 import {
   NotificationFilterSchema,
   PushTokenSchema,
 } from "@workspace/api-zod";
-import { notificationStore, type NotificationFilterInput } from "../lib/notificationStore";
+import { notificationStore, type NotificationFilterInput, type NotificationRecord } from "../lib/notificationStore";
 import { logger } from "../lib/logger";
 import { isAdminRole } from "../lib/auth";
 import { getAuth, requireAuth } from "../middlewares/authMiddleware";
@@ -45,8 +46,34 @@ function authorizeNotificationFilter(
     res.status(403).json({ error: "You can only access your own agency's notifications." });
     return null;
   }
+  // The scope is built here, not left to the database alone: naming only an
+  // audience must not match every agency's or every citizen's notifications.
+  const reportReference = filter.reportReference;
+  if (filter.agency || filter.audience === "agency") {
+    return { audience: "agency", agency: auth.agency.toLowerCase(), reportReference };
+  }
+  if (filter.audience === "citizen") {
+    res.status(403).json({ error: "Citizen notifications are looked up by report reference." });
+    return null;
+  }
   // "Mine" means the signed-in user, whatever id the app holds for them.
-  return filter.userId ? { ...filter, userId: auth.sub } : filter;
+  if (filter.userId || filter.audience === "user") return { userId: auth.sub, reportReference };
+  return filter;
+}
+
+/** Whether a staff caller may see this one notification (same scope as above). */
+function canSee(auth: { role: string; agency: string; sub: string }, n: NotificationRecord): boolean {
+  if (isAdminRole(auth.role as never)) return true;
+  if (n.audience === "agency" && n.agency?.toLowerCase() === auth.agency.toLowerCase()) return true;
+  return Boolean(n.userId) && n.userId === auth.sub;
+}
+
+/** Optional paging for the list: at most `limit` (default 200), older than `before`. */
+function pageFromQuery(query: Record<string, unknown>): { limit: number; before?: string } {
+  const asked = Number(query.limit);
+  const limit = Number.isInteger(asked) && asked > 0 ? Math.min(asked, 500) : 200;
+  const before = typeof query.before === "string" && !Number.isNaN(Date.parse(query.before)) ? new Date(query.before).toISOString() : undefined;
+  return { limit, before };
 }
 
 /** Lookups without a session are by report reference: count them as guesses. */
@@ -77,7 +104,13 @@ router.get("/notifications", limitPublicLookups, async (req, res) => {
   const filter = authorizeNotificationFilter(req, res, filterFromQuery(req.query as Record<string, unknown>));
   if (!filter) return;
   try {
-    res.json({ notifications: await notificationStore.list(filter) });
+    const page = pageFromQuery(req.query as Record<string, unknown>);
+    const notifications = await notificationStore.list(filter, page);
+    // Pass nextBefore as ?before= to read the next, older page.
+    res.json({
+      notifications,
+      nextBefore: notifications.length === page.limit ? notifications[notifications.length - 1]?.createdAt : undefined,
+    });
   } catch (error) {
     fail(res, error);
   }
@@ -117,9 +150,11 @@ router.patch("/notifications/read-all", limitPublicLookups, async (req, res) => 
 
 // Mark a single notification read — requires an authenticated user.
 router.patch("/notifications/:id/read", async (req, res) => {
-  if (!requireAuth(req, res)) return;
+  const auth = requireAuth(req, res);
+  if (!auth) return;
   try {
-    const found = await notificationStore.markRead(req.params.id);
+    const existing = await notificationStore.get(req.params.id);
+    const found = existing && canSee(auth, existing) ? await notificationStore.markRead(req.params.id) : false;
     if (!found) {
       res.status(404).json({ error: `No notification found for ${req.params.id}` });
       return;
@@ -140,12 +175,35 @@ router.post("/push-tokens", async (req, res) => {
     return;
   }
   try {
-    const record = await notificationStore.savePushToken({
-      ...result.data,
-      userId: auth.sub,
-      agency: auth.agency,
-    });
+    // PRIVILEGE BOUNDARY: a device belongs to whoever signed in on it last.
+    // When another officer signs in on a shared phone, the token's row still
+    // names the previous owner, which row-level security would not let this
+    // caller update. Owner and agency come only from the verified session.
+    const record = await runAsSystem(() =>
+      notificationStore.savePushToken({
+        ...result.data,
+        userId: auth.sub,
+        agency: auth.agency,
+      }),
+    );
     res.status(201).json({ ok: true, token: record.token });
+  } catch (error) {
+    fail(res, error);
+  }
+});
+
+// Unregister this device (on sign-out): only the caller's own token.
+router.delete("/push-tokens", async (req, res) => {
+  const auth = requireAuth(req, res);
+  if (!auth) return;
+  const token = (req.body as { token?: unknown } | undefined)?.token;
+  if (typeof token !== "string" || token.length === 0 || token.length > 512) {
+    res.status(400).json({ error: "A push token is required." });
+    return;
+  }
+  try {
+    const removed = await notificationStore.deletePushTokens({ userId: auth.sub, tokens: [token] });
+    res.json({ ok: true, removed });
   } catch (error) {
     fail(res, error);
   }

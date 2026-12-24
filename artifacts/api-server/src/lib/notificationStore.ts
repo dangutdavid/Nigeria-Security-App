@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, isNull, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lt, sql, type SQL } from "drizzle-orm";
 import {
   citizenNotifications,
   getDb,
@@ -42,6 +42,12 @@ export interface NotificationFilterInput {
   reportReference?: string;
 }
 
+export interface NotificationPage {
+  limit?: number;
+  /** ISO time: only notifications created before it. */
+  before?: string;
+}
+
 export interface PushTokenRecord {
   token: string;
   platform?: string;
@@ -57,7 +63,9 @@ export interface PushTokenRecord {
  */
 export interface NotificationStore {
   create(input: NotificationCreate): Promise<NotificationRecord>;
-  list(filter: NotificationFilterInput): Promise<NotificationRecord[]>;
+  /** Newest first; `page` limits the count and starts before a creation time. */
+  list(filter: NotificationFilterInput, page?: NotificationPage): Promise<NotificationRecord[]>;
+  get(id: string): Promise<NotificationRecord | undefined>;
   markRead(id: string): Promise<boolean>;
   markAllRead(filter: NotificationFilterInput): Promise<number>;
   unreadCount(filter: NotificationFilterInput): Promise<number>;
@@ -65,6 +73,8 @@ export interface NotificationStore {
   listPushTokens(filter: { userId?: string; agency?: string }): Promise<PushTokenRecord[]>;
   /** Erasure: remove every notification about one report; returns how many. */
   deleteByReport(reference: string): Promise<number>;
+  /** Forget devices: by token, by owner, or one token of one owner. Returns how many. */
+  deletePushTokens(filter: { userId?: string; tokens?: string[] }): Promise<number>;
 }
 
 function nowIso(): string {
@@ -75,6 +85,8 @@ function matchesFilter(notification: NotificationRecord, filter: NotificationFil
   if (filter.reportReference) {
     if (notification.reportReference?.toUpperCase() !== filter.reportReference.toUpperCase()) return false;
     if (filter.audience && notification.audience !== filter.audience) return false;
+    if (filter.agency && notification.agency !== filter.agency) return false;
+    if (filter.userId && notification.userId !== filter.userId) return false;
     return true;
   }
   if (filter.audience === "admin" || filter.agency === "admin") {
@@ -118,10 +130,16 @@ class InMemoryNotificationStore implements NotificationStore {
     return record;
   }
 
-  async list(filter: NotificationFilterInput): Promise<NotificationRecord[]> {
-    return this.notifications
-      .filter((notification) => matchesFilter(notification, filter))
+  async list(filter: NotificationFilterInput, page: NotificationPage = {}): Promise<NotificationRecord[]> {
+    const before = page.before ? new Date(page.before).getTime() : Infinity;
+    const rows = this.notifications
+      .filter((notification) => matchesFilter(notification, filter) && new Date(notification.createdAt).getTime() < before)
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    return page.limit ? rows.slice(0, page.limit) : rows;
+  }
+
+  async get(id: string): Promise<NotificationRecord | undefined> {
+    return this.notifications.find((item) => item.id === id);
   }
 
   async markRead(id: string): Promise<boolean> {
@@ -168,6 +186,15 @@ class InMemoryNotificationStore implements NotificationStore {
     return before - this.notifications.length;
   }
 
+  async deletePushTokens(filter: { userId?: string; tokens?: string[] }): Promise<number> {
+    if (!filter.userId && !filter.tokens?.length) return 0;
+    const before = this.tokens.length;
+    this.tokens = this.tokens.filter(
+      (t) => !((!filter.userId || t.userId === filter.userId) && (!filter.tokens || filter.tokens.includes(t.token))),
+    );
+    return before - this.tokens.length;
+  }
+
   async listPushTokens(filter: { userId?: string; agency?: string }): Promise<PushTokenRecord[]> {
     return this.tokens.filter(
       (t) =>
@@ -210,8 +237,11 @@ async function grantReferenceLookup(filter: NotificationFilterInput): Promise<vo
 /** SQL predicate mirroring matchesFilter(); `false` matches nothing. */
 function notificationFilterSql(filter: NotificationFilterInput): SQL {
   if (filter.reportReference) {
-    const ref = sql`upper(${citizenNotifications.reportReference}) = upper(${filter.reportReference})`;
-    return filter.audience ? and(ref, eq(citizenNotifications.audience, filter.audience))! : ref;
+    const conditions: SQL[] = [sql`upper(${citizenNotifications.reportReference}) = upper(${filter.reportReference})`];
+    if (filter.audience) conditions.push(eq(citizenNotifications.audience, filter.audience));
+    if (filter.agency) conditions.push(eq(citizenNotifications.agency, filter.agency));
+    if (filter.userId) conditions.push(eq(citizenNotifications.userId, filter.userId));
+    return and(...conditions)!;
   }
   if (filter.audience === "admin" || filter.agency === "admin") {
     return eq(citizenNotifications.audience, "admin");
@@ -255,14 +285,20 @@ class DrizzleNotificationStore implements NotificationStore {
     return notificationRow(row);
   }
 
-  async list(filter: NotificationFilterInput): Promise<NotificationRecord[]> {
+  async list(filter: NotificationFilterInput, page: NotificationPage = {}): Promise<NotificationRecord[]> {
     await grantReferenceLookup(filter);
-    const rows = await this.db
-      .select()
-      .from(citizenNotifications)
-      .where(notificationFilterSql(filter))
-      .orderBy(desc(citizenNotifications.createdAt));
+    const where = page.before
+      ? and(notificationFilterSql(filter), lt(citizenNotifications.createdAt, new Date(page.before)))
+      : notificationFilterSql(filter);
+    const query = this.db.select().from(citizenNotifications).where(where).orderBy(desc(citizenNotifications.createdAt));
+    const rows = await (page.limit ? query.limit(page.limit) : query);
     return rows.map(notificationRow);
+  }
+
+  async get(id: string): Promise<NotificationRecord | undefined> {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return undefined;
+    const [row] = await this.db.select().from(citizenNotifications).where(eq(citizenNotifications.id, id)).limit(1);
+    return row ? notificationRow(row) : undefined;
   }
 
   async markRead(id: string): Promise<boolean> {
@@ -331,6 +367,15 @@ class DrizzleNotificationStore implements NotificationStore {
     return rows.length;
   }
 
+  async deletePushTokens(filter: { userId?: string; tokens?: string[] }): Promise<number> {
+    const conditions: SQL[] = [];
+    if (filter.userId) conditions.push(eq(pushTokens.userId, filter.userId));
+    if (filter.tokens?.length) conditions.push(inArray(pushTokens.token, filter.tokens));
+    if (conditions.length === 0) return 0;
+    const rows = await this.db.delete(pushTokens).where(and(...conditions)).returning({ token: pushTokens.token });
+    return rows.length;
+  }
+
   async listPushTokens(filter: { userId?: string; agency?: string }): Promise<PushTokenRecord[]> {
     const conditions: SQL[] = [];
     if (filter.userId) conditions.push(eq(pushTokens.userId, filter.userId));
@@ -375,13 +420,15 @@ export const notificationStore: NotificationStore = {
       .catch((err) => logger.warn({ err }, "Push dispatch import failed"));
     return record;
   },
-  list: (filter) => baseNotificationStore.list(filter),
+  list: (filter, page) => baseNotificationStore.list(filter, page),
+  get: (id) => baseNotificationStore.get(id),
   markRead: (id) => baseNotificationStore.markRead(id),
   markAllRead: (filter) => baseNotificationStore.markAllRead(filter),
   unreadCount: (filter) => baseNotificationStore.unreadCount(filter),
   savePushToken: (input) => baseNotificationStore.savePushToken(input),
   listPushTokens: (filter) => baseNotificationStore.listPushTokens(filter),
   deleteByReport: (reference) => baseNotificationStore.deleteByReport(reference),
+  deletePushTokens: (filter) => baseNotificationStore.deletePushTokens(filter),
 };
 
 // ---- Report event hooks (PART 5) ----------------------------------------------

@@ -8,20 +8,28 @@ import { logger } from "./logger";
  * separate from notificationStore/pushSender to avoid import cycles.
  */
 
+/** Forget devices Expo says are gone (app removed, token replaced). */
+function forgetUnregistered(tokens: string[]): void {
+  // PRIVILEGE BOUNDARY: these rows belong to other users.
+  runAsSystem(() => notificationStore.deletePushTokens({ tokens })).catch((err) =>
+    logger.warn({ err }, "Could not remove unregistered push tokens"),
+  );
+}
+
 /** Push to every device registered for a user id. */
 export async function sendPushToUser(userId: string, message: PushMessage): Promise<number> {
   // PRIVILEGE BOUNDARY: delivery targets OTHER users' devices (e.g. a citizen
   // submission alerting agency phones), which the caller's RLS scope can't see.
   // Tokens never leave the server.
   const tokens = await runAsSystem(() => notificationStore.listPushTokens({ userId }));
-  return sendPushToTokens(tokens.map((t) => t.token), message);
+  return sendPushToTokens(tokens.map((t) => t.token), message, forgetUnregistered);
 }
 
 /** Push to every device registered under an agency. */
 export async function sendPushToAgency(agency: string, message: PushMessage): Promise<number> {
   // PRIVILEGE BOUNDARY: see sendPushToUser.
   const tokens = await runAsSystem(() => notificationStore.listPushTokens({ agency }));
-  return sendPushToTokens(tokens.map((t) => t.token), message);
+  return sendPushToTokens(tokens.map((t) => t.token), message, forgetUnregistered);
 }
 
 /**

@@ -10,7 +10,10 @@ import {
   type AdminUserFilter,
   type AuthClaims,
   type Role,
+  type SessionState,
 } from "../lib/auth";
+import { runAsSystem } from "@workspace/db";
+import { notificationStore } from "../lib/notificationStore";
 import { recordAuditEvent } from "../lib/auditStore";
 import { requireCapability } from "../middlewares/authMiddleware";
 import { logger } from "../lib/logger";
@@ -45,7 +48,7 @@ function outranks(actor: AuthClaims, role: Role | undefined): boolean {
 }
 
 /** The target's current role, or sends 403/404 and returns null. */
-async function manageableTarget(actor: AuthClaims, userId: string, res: Response): Promise<{ badgeNumber: string } | null> {
+async function manageableTarget(actor: AuthClaims, userId: string, res: Response): Promise<SessionState | null> {
   const target = await userRepository.sessionState(userId);
   if (!target) {
     res.status(404).json({ error: `No user found for ${userId}` });
@@ -68,6 +71,17 @@ function audit(actor: AuthClaims, title: string, detail: string, targetId: strin
     targetId,
     severity: "warning",
   });
+}
+
+/**
+ * Stop pushing to the devices of an account whose access changed: alerts of
+ * its old agency or role, and PIN-reset codes, must not reach a phone the
+ * account no longer controls. The app registers again at the next sign-in.
+ */
+async function forgetDevices(userId: string): Promise<void> {
+  // PRIVILEGE BOUNDARY: device rows are visible only to their owner; the
+  // administrator was authorised for this account above.
+  await runAsSystem(() => notificationStore.deletePushTokens({ userId }));
 }
 
 function isUniqueViolation(error: unknown): boolean {
@@ -154,14 +168,27 @@ router.patch("/admin/users/:userId", async (req, res) => {
     return;
   }
   try {
-    if (!(await manageableTarget(auth, req.params.userId, res))) return;
+    const before = await manageableTarget(auth, req.params.userId, res);
+    if (!before) return;
     const user = await userRepository.updateUser(req.params.userId, result.data);
     if (!user) {
       res.status(404).json({ error: `No user found for ${req.params.userId}` });
       return;
     }
-    // Names of the fields only: the values may be personal details.
-    audit(auth, "User updated", `changed ${Object.keys(result.data).join(", ")} for ${user.badgeNumber}`, user.id);
+    // Role, agency and status are recorded with their old and new values (they
+    // are not personal details); other fields by name only.
+    const changes = Object.keys(result.data).map((field) => {
+      const access = field === "role" || field === "agency" || field === "isActive";
+      const from = before[field as "role" | "agency" | "isActive"];
+      const to = (result.data as Record<string, unknown>)[field];
+      return access ? `${field} ${String(from)} -> ${String(to)}` : field;
+    });
+    audit(auth, "User updated", `changed ${changes.join(", ")} for ${user.badgeNumber}`, user.id);
+    const accessChanged =
+      (patch.role !== undefined && patch.role !== before.role) ||
+      (patch.agency !== undefined && patch.agency.toLowerCase() !== before.agency.toLowerCase()) ||
+      patch.isActive === false;
+    if (accessChanged) await forgetDevices(user.id);
     res.json({ user });
   } catch (error) {
     fail(res, error);
@@ -185,6 +212,7 @@ router.delete("/admin/users/:userId", async (req, res) => {
       return;
     }
     audit(auth, "User suspended", `suspended ${user.badgeNumber}`, user.id);
+    await forgetDevices(user.id);
     res.json({ ok: true, user });
   } catch (error) {
     fail(res, error);
@@ -215,6 +243,7 @@ router.post("/admin/users/:userId/reset-pin", async (req, res) => {
       return;
     }
     audit(auth, "PIN reset by administrator", `reset the PIN of ${target.badgeNumber}`, req.params.userId);
+    await forgetDevices(req.params.userId);
     res.json({ ok: true });
   } catch (error) {
     fail(res, error);

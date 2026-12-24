@@ -20,7 +20,8 @@ function isExpoToken(token: string): boolean {
   return token.startsWith("ExponentPushToken[") || token.startsWith("ExpoPushToken[");
 }
 
-async function postToExpo(messages: Array<Record<string, unknown>>): Promise<void> {
+/** Sends one batch; returns the tokens Expo says no longer belong to a device. */
+async function postToExpo(messages: Array<{ to: string } & Record<string, unknown>>): Promise<string[]> {
   const response = await fetch(EXPO_PUSH_URL, {
     method: "POST",
     headers: {
@@ -36,15 +37,28 @@ async function postToExpo(messages: Array<Record<string, unknown>>): Promise<voi
     const body = await response.text().catch(() => "");
     throw new Error(`Expo push API responded ${response.status}: ${body.slice(0, 300)}`);
   }
-  const result = (await response.json()) as { data?: Array<{ status: string; message?: string }> };
+  const result = (await response.json()) as {
+    data?: Array<{ status: string; message?: string; details?: { error?: string } }>;
+  };
   const errors = result.data?.filter((r) => r.status !== "ok") ?? [];
   if (errors.length > 0) {
     logger.warn({ errors: errors.slice(0, 5) }, "Some push messages were rejected by Expo");
   }
+  // Expo answers in the order the messages were sent.
+  return (result.data ?? []).flatMap((r, i) =>
+    r.status === "error" && r.details?.error === "DeviceNotRegistered" && messages[i] ? [messages[i].to] : [],
+  );
 }
 
-/** Send a push message to a set of raw Expo tokens. Returns delivered count. */
-export async function sendPushToTokens(tokens: string[], message: PushMessage): Promise<number> {
+/**
+ * Send a push message to a set of raw Expo tokens. Returns delivered count.
+ * Tokens Expo reports as no longer registered are passed to onUnregistered.
+ */
+export async function sendPushToTokens(
+  tokens: string[],
+  message: PushMessage,
+  onUnregistered?: (tokens: string[]) => void,
+): Promise<number> {
   const valid = [...new Set(tokens)].filter(isExpoToken);
   if (valid.length === 0) return 0;
   const messages = valid.map((to) => ({
@@ -58,8 +72,9 @@ export async function sendPushToTokens(tokens: string[], message: PushMessage): 
   for (let i = 0; i < messages.length; i += BATCH_SIZE) {
     const batch = messages.slice(i, i + BATCH_SIZE);
     try {
-      await postToExpo(batch);
-      delivered += batch.length;
+      const unregistered = await postToExpo(batch);
+      if (unregistered.length > 0) onUnregistered?.(unregistered);
+      delivered += batch.length - unregistered.length;
     } catch (err) {
       logger.warn({ err }, "Expo push batch failed");
     }
