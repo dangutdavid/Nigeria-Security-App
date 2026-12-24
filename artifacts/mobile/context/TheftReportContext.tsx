@@ -96,10 +96,11 @@ export function formatMinutesAgo(reportedAt: string): string {
     (Date.now() - new Date(reportedAt).getTime()) / 60000,
   );
   if (min < 1) return "Just now";
-  if (min < 60) return `${min}m ago`;
+  const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"} ago`;
+  if (min < 60) return plural(min, "minute");
   const h = Math.floor(min / 60);
-  if (h < 24) return `${h}h ${min % 60}m ago`;
-  return `${Math.floor(h / 24)}d ago`;
+  if (h < 24) return plural(h, "hour");
+  return plural(Math.floor(h / 24), "day");
 }
 
 const SAMPLE_REPORTS: TheftReport[] = [
