@@ -200,6 +200,8 @@ export const CitizenReportTimelineEntrySchema = z.object({
   action: z.string(),
   by: z.string(),
   timestamp: z.string(),
+  // A staff note: shown to agency staff, never to the citizen.
+  internal: z.boolean().optional(),
 });
 
 export type CitizenIncidentType = z.infer<typeof CitizenIncidentTypeSchema>;

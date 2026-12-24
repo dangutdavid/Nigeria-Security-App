@@ -76,6 +76,7 @@ const CITIZEN_STATUS_FLOW: Record<CitizenIncidentStatus, CitizenIncidentStatus |
   in_progress: "resolved",
   resolved: "closed",
   closed: null,
+  rejected: null,
 };
 
 /** The citizen report emergency level that matches each incident severity. */
@@ -93,6 +94,7 @@ const CITIZEN_STATUS_TO_FILTER: Record<CitizenIncidentStatus, StatusFilterValue>
   in_progress: "under_review",
   resolved: "closed",
   closed: "closed",
+  rejected: "closed",
 };
 
 // ---------------------------------------------------------------------------
@@ -727,6 +729,7 @@ export default function CasesScreen() {
                   report={report}
                   colors={colors}
                   onAdvance={() => advanceCitizenReport(report)}
+                  onOpen={() => router.push(`/citizen-report/${encodeURIComponent(report.reference)}` as any)}
                 />
               ))}
             </View>
@@ -769,10 +772,12 @@ function CitizenReportCard({
   report,
   colors,
   onAdvance,
+  onOpen,
 }: {
   report: CitizenIncidentReceipt;
   colors: ReturnType<typeof useColors>;
   onAdvance: () => void;
+  onOpen: () => void;
 }) {
   const nextStatus = CITIZEN_STATUS_FLOW[report.status];
   const isHigh = report.emergencyLevel === "critical" || report.emergencyLevel === "high";
@@ -785,7 +790,13 @@ function CitizenReportCard({
   const latestTimeline = report.timeline?.[report.timeline.length - 1];
 
   return (
-    <View style={[styles.citizenCard, { backgroundColor: colors.card, borderColor: isHigh ? colors.fatal + "55" : colors.border }]}>
+    <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityLabel={`Open citizen report ${report.reference}`}
+      onPress={onOpen}
+      activeOpacity={0.85}
+      style={[styles.citizenCard, { backgroundColor: colors.card, borderColor: isHigh ? colors.fatal + "55" : colors.border }]}
+    >
       <View style={styles.citizenCardTop}>
         <View style={[styles.sourcePill, { backgroundColor: colors.tint + "14", borderColor: colors.tint + "35" }]}>
           <Feather name="user" size={11} color={colors.tint} />
@@ -842,13 +853,18 @@ function CitizenReportCard({
           <Feather name="arrow-right-circle" size={15} color="#fff" />
           <Text style={styles.advanceBtnText}>Mark {formatCitizenIncidentStatus(nextStatus)}</Text>
         </TouchableOpacity>
+      ) : report.status === "rejected" ? (
+        <View style={[styles.resolvedBanner, { backgroundColor: colors.muted }]}>
+          <Feather name="x-circle" size={14} color={colors.mutedForeground} />
+          <Text style={[styles.resolvedText, { color: colors.mutedForeground }]}>Rejected citizen report</Text>
+        </View>
       ) : (
         <View style={[styles.resolvedBanner, { backgroundColor: colors.successLight }]}>
           <Feather name="check-circle" size={14} color={colors.successText} />
           <Text style={[styles.resolvedText, { color: colors.successText }]}>Resolved citizen report</Text>
         </View>
       )}
-    </View>
+    </TouchableOpacity>
   );
 }
 
@@ -857,6 +873,7 @@ function statusColor(status: CitizenIncidentStatus, colors: ReturnType<typeof us
   if (status === "triaged") return colors.tint;
   if (status === "assigned") return colors.secondaryText;
   if (status === "in_progress") return "#7C3AED";
+  if (status === "rejected") return colors.mutedForeground;
   return colors.successText;
 }
 

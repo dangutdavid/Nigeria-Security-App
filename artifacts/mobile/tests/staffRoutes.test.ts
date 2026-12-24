@@ -90,10 +90,10 @@ describe("staff screens outside the agency areas", () => {
 
   it("opens each agency's own screens to it and nobody else's", () => {
     expect(allowed(frscOfficer)).toEqual(
-      [...everyone, "report", "case/[id]", "analytics", "vehicle-lookup", "patrol-log", "referrals"].sort(),
+      [...everyone, "report", "case/[id]", "citizen-report/[reference]", "analytics", "vehicle-lookup", "patrol-log", "referrals"].sort(),
     );
     expect(allowed(policeOfficer)).toEqual(
-      [...everyone, "crime/[id]", "analytics-police", "patrol-log", "referrals"].sort(),
+      [...everyone, "crime/[id]", "citizen-report/[reference]", "analytics-police", "patrol-log", "referrals"].sort(),
     );
     expect(allowed(vioOfficer)).toEqual(
       [...everyone, "inspection/[id]", "analytics-vio", "vehicle-lookup", "patrol-log", "referrals"].sort(),

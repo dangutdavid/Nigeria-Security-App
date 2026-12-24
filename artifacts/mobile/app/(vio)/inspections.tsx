@@ -47,6 +47,7 @@ const CITIZEN_STATUS_FLOW: Record<CitizenIncidentStatus, CitizenIncidentStatus |
   in_progress: "resolved",
   resolved: "closed",
   closed: null,
+  rejected: null,
 };
 
 const CITIZEN_STATUS_COLORS: Record<CitizenIncidentStatus, string> = {
@@ -56,6 +57,7 @@ const CITIZEN_STATUS_COLORS: Record<CitizenIncidentStatus, string> = {
   in_progress: "#1565C0",
   resolved: "#388E3C",
   closed: "#9E9E9E",
+  rejected: "#9E9E9E",
 };
 
 function formatIncidentType(type: string) {

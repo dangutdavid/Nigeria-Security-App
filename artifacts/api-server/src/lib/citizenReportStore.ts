@@ -93,6 +93,7 @@ export interface CitizenReportStore {
     targetAgency: string,
     actorName: string | undefined,
   ): Promise<CitizenReportRecord | undefined>;
+  /** Add a staff note: kept from the citizen's view of the timeline. */
   appendTimeline(
     idOrReference: string,
     action: string,
@@ -242,7 +243,8 @@ export function toPublicReportPayload(report: CitizenReportRecord) {
 }
 
 export function publicTimeline(report: CitizenReportRecord): CitizenReportTimelineEntry[] {
-  return report.timeline.map((entry) => {
+  // Staff notes are for the agencies only.
+  return report.timeline.filter((entry) => !entry.internal).map((entry) => {
     if (entry.by === "Citizen" || entry.by === "system" || !entry.by) return entry;
     // Entries of reports erased before names were stripped on erasure still
     // carry the officer's name in the text; reduce them the same way.
@@ -258,7 +260,8 @@ export function publicTimeline(report: CitizenReportRecord): CitizenReportTimeli
  * note, becomes a plain "Update".
  */
 function redactedEntry(entry: CitizenReportTimelineEntry): CitizenReportTimelineEntry {
-  const base = { id: entry.id, timestamp: entry.timestamp };
+  // A staff note stays a staff note once erased.
+  const base = { id: entry.id, timestamp: entry.timestamp, ...(entry.internal ? { internal: true } : {}) };
   if (entry.by === "Citizen" && entry.action === "Citizen report submitted") return { ...base, action: entry.action, by: "Citizen" };
   if (entry.by === "system") return { ...base, action: entry.action, by: "system" };
   // The labels of STATUS_LABELS.
@@ -475,7 +478,7 @@ class InMemoryCitizenReportStore implements CitizenReportStore {
   ): Promise<CitizenReportRecord | undefined> {
     const report = await this.findByIdOrReference(idOrReference);
     if (!report) return undefined;
-    report.timeline.push({ id: randomUUID(), action, by: actorName ?? "Agency", timestamp: nowIso() });
+    report.timeline.push({ id: randomUUID(), action, by: actorName ?? "Agency", timestamp: nowIso(), internal: true });
     return report;
   }
 
@@ -751,7 +754,7 @@ class DrizzleCitizenReportStore implements CitizenReportStore {
   ): Promise<CitizenReportRecord | undefined> {
     const report = await this.findByIdOrReference(idOrReference);
     if (!report) return undefined;
-    return this.appendEntry(report.id, { id: randomUUID(), action, by: actorName ?? "Agency", timestamp: nowIso() });
+    return this.appendEntry(report.id, { id: randomUUID(), action, by: actorName ?? "Agency", timestamp: nowIso(), internal: true });
   }
 
   async anonymize(id: string, reason: string): Promise<CitizenReportRecord | undefined> {

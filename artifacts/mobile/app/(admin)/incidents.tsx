@@ -30,7 +30,7 @@ const capitalise = (word: string) => word.charAt(0).toUpperCase() + word.slice(1
 /** "23 Dec, 10:24": day, month and time, no seconds. */
 const shortDateTime = (iso: string) =>
   new Date(iso).toLocaleString("en-NG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-const FLOW: Record<CitizenIncidentStatus, CitizenIncidentStatus | null> = { submitted: "triaged", triaged: "assigned", assigned: "in_progress", in_progress: "resolved", resolved: "closed", closed: null };
+const FLOW: Record<CitizenIncidentStatus, CitizenIncidentStatus | null> = { submitted: "triaged", triaged: "assigned", assigned: "in_progress", in_progress: "resolved", resolved: "closed", closed: null, rejected: null };
 
 export default function AdminIncidentsScreen() {
   const colors = useColors();

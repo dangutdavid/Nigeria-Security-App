@@ -49,6 +49,36 @@ describe("public report tracking", () => {
     }
   });
 
+  it("keeps staff notes and a rejection reason from the citizen", async () => {
+    const app = await freshApp({});
+    const created = await request(app).post("/api/citizen-reports").send(report);
+    const reference = created.body.reference as string;
+    const bearer = { Authorization: `Bearer ${await signIn(app)}` };
+
+    const rejected = await request(app).patch(`/api/reports/${reference}/status`).set(bearer).send({ status: "rejected", expectedStatus: "submitted" });
+    expect(rejected.status).toBe(200);
+    const noted = await request(app).post(`/api/reports/${reference}/timeline`).set(bearer).send({ action: "Reason for rejecting: duplicate of an earlier report" });
+    expect(noted.status).toBe(200);
+    const note = (noted.body.report.timeline as Array<{ action: string; internal?: boolean }>).at(-1);
+    expect(note).toMatchObject({ action: "Reason for rejecting: duplicate of an earlier report", internal: true });
+
+    // Staff still read the note on the report itself.
+    const detail = await request(app).get(`/api/reports/${reference}`).set(bearer);
+    expect(JSON.stringify(detail.body)).toContain("duplicate of an earlier report");
+
+    for (const path of [`/api/citizen-reports/track/${reference}`, `/api/citizen-reports/${reference}/timeline`]) {
+      const res = await request(app).get(path);
+      expect(res.status).toBe(200);
+      expect(JSON.stringify(res.body)).not.toContain("duplicate of an earlier report");
+      expect(JSON.stringify(res.body)).toContain("The agency marked report Rejected");
+    }
+
+    // A rejected report cannot be rejected again or moved on by an officer.
+    const again = await request(app).patch(`/api/reports/${reference}/status`).set(bearer).send({ status: "rejected" });
+    expect(again.status).toBe(409);
+    expect(again.body.error).toBe("The report is already rejected.");
+  });
+
   it("stops repeated guesses at a reference", async () => {
     const app = await freshApp({ REFERENCE_LOOKUP_RATE_MAX: "3" });
     const guess = (n: number) => request(app).get(`/api/citizen-reports/track/CIR-FRS-2026-GUESS00${n}`);

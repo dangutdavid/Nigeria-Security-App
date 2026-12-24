@@ -31,6 +31,8 @@ const STAFF_SCREENS: Record<string, Rule> = {
   // Vehicle inspection
   "inspection/[id]": agency("vio"),
   "analytics-vio": agency("vio"),
+  // A citizen report, for the road safety corps and police staff handling it
+  "citizen-report/[reference]": agency("frsc", "police"),
   // Shared tools
   "vehicle-lookup": agency("frsc", "vio"),
   "patrol-log": fieldAgency,
