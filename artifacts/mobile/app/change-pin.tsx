@@ -249,7 +249,7 @@ function PinField({
           keyboardType="numeric"
           secureTextEntry={!show}
           placeholder="••••"
-          placeholderTextColor={colors.border}
+          placeholderTextColor={colors.mutedForeground}
           maxLength={12}
         />
         <TouchableOpacity accessibilityRole="button" accessibilityLabel="Show or hide PIN" onPress={onToggleShow} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>

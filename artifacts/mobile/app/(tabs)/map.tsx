@@ -291,7 +291,7 @@ export default function MapScreen() {
 
         {filtered.length === 0 && (
           <View style={styles.empty}>
-            <Feather name="map" size={40} color={colors.border} />
+            <Feather name="map" size={40} color={colors.mutedForeground} />
             <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
               No incidents for this filter
             </Text>

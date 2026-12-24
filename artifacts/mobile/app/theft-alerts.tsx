@@ -259,7 +259,7 @@ export default function TheftAlertsScreen() {
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Feather name="check-circle" size={40} color={colors.border} />
+            <Feather name="check-circle" size={40} color={colors.mutedForeground} />
             <Text style={[styles.emptyTitle, { color: colors.text }]}>{loadFailed ? "Alerts Not Loaded" : "No Active Alerts"}</Text>
             <Text style={[styles.emptySub, { color: colors.mutedForeground }]}>
               {loadFailed

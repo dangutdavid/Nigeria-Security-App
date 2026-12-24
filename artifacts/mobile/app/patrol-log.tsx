@@ -319,7 +319,7 @@ export default function PatrolLogScreen() {
               {/* Encounter log */}
               {activeSession.encounters.length === 0 ? (
                 <View style={[styles.emptyEncounters, { borderColor: colors.border }]}>
-                  <Feather name="clipboard" size={32} color={colors.border} />
+                  <Feather name="clipboard" size={32} color={colors.mutedForeground} />
                   <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
                     No entries yet. Tap "Log Entry" to record a vehicle check, incident, or note.
                   </Text>
@@ -397,7 +397,7 @@ export default function PatrolLogScreen() {
           contentContainerStyle={{ padding: 14, paddingBottom: bottomPad, gap: 12 }}
           ListEmptyComponent={
             <View style={styles.offDutyState}>
-              <Feather name="archive" size={40} color={colors.border} />
+              <Feather name="archive" size={40} color={colors.mutedForeground} />
               <Text style={[styles.offDutyTitle, { color: colors.text }]}>No Past Sessions</Text>
               <Text style={[styles.offDutySub, { color: colors.mutedForeground }]}>
                 Completed duty sessions will appear here.
