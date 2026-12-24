@@ -14,6 +14,8 @@ import { ReferModal } from "@/components/ReferModal";
 import { useAuth } from "@/context/AuthContext";
 import { confirmAction } from "@/utils/confirm";
 import { CrimeStatus, CRIME_TYPE_LABELS, CrimeType, useCrimeReports } from "@/context/CrimeReportContext";
+import { ScreenHeader } from "@/components/ScreenHeader";
+import { useBrandText } from "@/hooks/useBrandText";
 import { useColors } from "@/hooks/useColors";
 import { usePermissions } from "@/lib/permissions";
 import { NotSentNotice } from "@/components/NotSentNotice";
@@ -27,19 +29,18 @@ const STATUS_COLORS: Record<CrimeStatus, string> = {
   closed: "#9E9E9E",
 };
 
-const SEV_COLORS: Record<string, string> = {
-  minor: "#9E9E9E",
-  moderate: "#F57C00",
-  serious: "#E53935",
-  critical: "#880E4F",
-};
-
 const STATUS_TRANSITIONS: Record<CrimeStatus, CrimeStatus[]> = {
   open: ["investigating", "closed"],
   investigating: ["arrested", "closed"],
   arrested: ["closed"],
   closed: [],
 };
+
+/** "in_progress" -> "In progress": status and severity codes in words. */
+function words(code: string) {
+  const text = code.replaceAll("_", " ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
 
 function timeAgo(iso: string) {
   const diff = Date.now() - new Date(iso).getTime();
@@ -53,6 +54,7 @@ function timeAgo(iso: string) {
 export default function CrimeDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const colors = useColors();
+  const BRAND_TEXT = useBrandText(PRIMARY);
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user } = useAuth();
@@ -69,8 +71,8 @@ export default function CrimeDetailScreen() {
     return (
       <View style={[styles.root, { backgroundColor: colors.background, alignItems: "center", justifyContent: "center" }]}>
         <Text style={{ color: colors.mutedForeground, fontSize: 16, fontFamily: "Inter_400Regular" }}>Report not found</Text>
-        <TouchableOpacity onPress={() => router.back()} style={{ marginTop: 16 }}>
-          <Text style={{ color: PRIMARY, fontSize: 14, fontFamily: "Inter_600SemiBold" }}>Go back</Text>
+        <TouchableOpacity onPress={() => router.back()} style={{ marginTop: 16, minHeight: 44, justifyContent: "center" }}>
+          <Text style={{ color: BRAND_TEXT, fontSize: 14, fontFamily: "Inter_600SemiBold" }}>Go Back</Text>
         </TouchableOpacity>
       </View>
     );
@@ -98,18 +100,16 @@ export default function CrimeDetailScreen() {
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       {/* Header */}
-      <View style={[styles.header, { paddingTop: insets.top + 8, backgroundColor: PRIMARY }]}>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" onPress={() => router.back()}>
-          <Feather name="chevron-left" size={24} color="#fff" />
-        </TouchableOpacity>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitle} numberOfLines={1}>{report.title}</Text>
-          <Text style={styles.headerCase}>{report.caseNumber}</Text>
-        </View>
-        <View style={[styles.statusChip, { backgroundColor: STATUS_COLORS[report.status] + "33" }]}>
-          <Text style={[styles.statusChipText, { color: "#fff" }]}>{report.status}</Text>
-        </View>
-      </View>
+      <ScreenHeader
+        title={report.title}
+        subtitle={report.caseNumber}
+        color={PRIMARY}
+        right={
+          <View style={[styles.statusChip, { backgroundColor: "rgba(255,255,255,0.2)" }]}>
+            <Text style={[styles.statusChipText, { color: "#fff" }]}>{words(report.status)}</Text>
+          </View>
+        }
+      />
 
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]} showsVerticalScrollIndicator={false}>
         <NotSentNotice info={unsent.get(report.id)} onTakeTheirs={() => takeTheirs(report.id)} onSendMine={() => sendMine(report.id)} />
@@ -121,7 +121,7 @@ export default function CrimeDetailScreen() {
           </View>
           <View style={[styles.metaItem, { borderRightWidth: 1, borderRightColor: colors.border }]}>
             <Text style={[styles.metaLabel, { color: colors.mutedForeground }]}>Severity</Text>
-            <Text style={[styles.metaValue, { color: SEV_COLORS[report.severity] }]}>{report.severity.toUpperCase()}</Text>
+            <Text style={[styles.metaValue, { color: colors.text }]}>{words(report.severity)}</Text>
           </View>
           <View style={styles.metaItem}>
             <Text style={[styles.metaLabel, { color: colors.mutedForeground }]}>Reported</Text>
@@ -161,8 +161,8 @@ export default function CrimeDetailScreen() {
             {report.suspects.map((s) => (
               <View key={s.id} style={[styles.suspectRow, { backgroundColor: colors.muted, borderColor: colors.border }]}>
                 <View style={[styles.suspectStatus, { backgroundColor: s.status === "arrested" ? "#388E3C22" : s.status === "released" ? "#9E9E9E22" : "#E5393522" }]}>
-                  <Text style={{ fontSize: 11, fontFamily: "Inter_600SemiBold", color: s.status === "arrested" ? "#388E3C" : s.status === "released" ? "#9E9E9E" : "#E53935" }}>
-                    {s.status === "at_large" ? "AT LARGE" : s.status.toUpperCase()}
+                  <Text style={{ fontSize: 11, fontFamily: "Inter_600SemiBold", color: colors.text }}>
+                    {words(s.status)}
                   </Text>
                 </View>
                 <Text style={{ fontSize: 13, fontFamily: "Inter_400Regular", color: colors.text, flex: 1 }}>{s.description}</Text>
@@ -182,15 +182,15 @@ export default function CrimeDetailScreen() {
                   style={[styles.statusBtn, { backgroundColor: STATUS_COLORS[s] + "22", borderColor: STATUS_COLORS[s] + "44", opacity: saving ? 0.6 : 1 }]}
                   onPress={() => {
                     confirmAction({
-                      title: `Mark as ${s}?`,
-                      message: `Change report status to "${s}"?`,
-                      confirmText: "Confirm",
+                      title: `Mark As ${words(s)}?`,
+                      message: `Change the case status to ${words(s)}?`,
+                      confirmText: `Mark ${words(s)}`,
                       onConfirm: () => changeStatus(s),
                     });
                   }}
                   disabled={saving}
                 >
-                  <Text style={{ fontSize: 13, fontFamily: "Inter_700Bold", color: STATUS_COLORS[s] }}>
+                  <Text style={{ fontSize: 13, fontFamily: "Inter_700Bold", color: colors.text }}>
                     → {s.charAt(0).toUpperCase() + s.slice(1)}
                   </Text>
                 </TouchableOpacity>
@@ -202,14 +202,14 @@ export default function CrimeDetailScreen() {
         {/* Cross-agency referral */}
         {canRefer && (
           <TouchableOpacity
-            style={[styles.referBtn, { backgroundColor: colors.card, borderColor: PRIMARY + "55" }]}
+            style={[styles.referBtn, { backgroundColor: colors.card, borderColor: BRAND_TEXT + "55" }]}
             onPress={() => setShowRefer(true)}
           >
             <View style={[styles.referIcon, { backgroundColor: PRIMARY + "15" }]}>
-              <Feather name="git-pull-request" size={18} color={PRIMARY} />
+              <Feather name="git-pull-request" size={18} color={BRAND_TEXT} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.referTitle, { color: colors.text }]}>Refer to another agency</Text>
+              <Text style={[styles.referTitle, { color: colors.text }]}>Refer to Another Agency</Text>
               <Text style={[styles.referSub, { color: colors.mutedForeground }]}>Share this case with another agency</Text>
             </View>
             <Feather name="chevron-right" size={20} color={colors.mutedForeground} />
@@ -263,15 +263,12 @@ export default function CrimeDetailScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  header: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingBottom: 14 },
-  headerTitle: { fontSize: 16, fontFamily: "Inter_700Bold", color: "#fff", flex: 1 },
-  headerCase: { fontSize: 11, fontFamily: "Inter_400Regular", color: "rgba(255,255,255,0.65)", marginTop: 2 },
-  statusChip: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },
-  statusChipText: { fontSize: 11, fontFamily: "Inter_700Bold" },
+  statusChip: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4, marginLeft: 8 },
+  statusChipText: { fontSize: 12, fontFamily: "Inter_700Bold" },
   content: { padding: 14, gap: 12 },
   metaRow: { flexDirection: "row", borderWidth: 1, borderRadius: 14, overflow: "hidden" },
   metaItem: { flex: 1, padding: 12, alignItems: "center" },
-  metaLabel: { fontSize: 10, fontFamily: "Inter_400Regular", marginBottom: 3 },
+  metaLabel: { fontSize: 12, fontFamily: "Inter_400Regular", marginBottom: 3 },
   metaValue: { fontSize: 13, fontFamily: "Inter_700Bold", textAlign: "center" },
   card: { borderWidth: 1, borderRadius: 14, padding: 14, gap: 8 },
   cardSectionTitle: { fontSize: 15, fontFamily: "Inter_700Bold", marginBottom: 4 },
@@ -280,7 +277,7 @@ const styles = StyleSheet.create({
   detailValue: { fontSize: 13, fontFamily: "Inter_600SemiBold", textAlign: "right", flex: 1 },
   suspectRow: { flexDirection: "row", alignItems: "flex-start", gap: 10, borderRadius: 10, borderWidth: 1, padding: 10 },
   suspectStatus: { borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3 },
-  statusBtn: { flex: 1, borderWidth: 1, borderRadius: 10, paddingVertical: 12, alignItems: "center" },
+  statusBtn: { flex: 1, borderWidth: 1, borderRadius: 10, paddingVertical: 12, alignItems: "center", minHeight: 44 },
   noteInput: { borderWidth: 1, borderRadius: 12, padding: 12, fontSize: 13, fontFamily: "Inter_400Regular", minHeight: 70, textAlignVertical: "top" },
   addNoteBtn: { borderRadius: 12, paddingVertical: 12, alignItems: "center" },
   referBtn: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderRadius: 14, padding: 14 },

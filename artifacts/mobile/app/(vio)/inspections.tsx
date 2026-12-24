@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
 import { InspectionReport, InspectionResult, useInspections } from "@/context/InspectionContext";
 import { useAgencyBrand } from "@/context/AgencyContext";
+import { useBrandText } from "@/hooks/useBrandText";
 import { useColors } from "@/hooks/useColors";
 import {
   CitizenIncidentReceipt,
@@ -71,6 +72,7 @@ function timeAgo(iso: string) {
 export default function InspectionsScreen() {
   const colors = useColors();
   const { primary: PRIMARY } = useAgencyBrand("vio", { primary: FALLBACK_PRIMARY });
+  const BRAND_TEXT = useBrandText(PRIMARY);
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user } = useAuth();
@@ -142,21 +144,21 @@ export default function InspectionsScreen() {
               <Text style={styles.plateText}>{report.vehicleRegistration ?? report.reference}</Text>
             </View>
             <View style={[styles.resultChip, { backgroundColor: PRIMARY + "18" }]}>
-              <Text style={[styles.resultChipText, { color: PRIMARY }]}>Citizen Report</Text>
+              <Text style={[styles.resultChipText, { color: BRAND_TEXT }]}>Citizen Report</Text>
             </View>
             <Text style={[styles.cardTime, { color: colors.mutedForeground, marginLeft: "auto" }]}>{timeAgo(report.submittedAt)}</Text>
           </View>
           <Text style={[styles.vehicleDesc, { color: colors.text }]}>{formatIncidentType(report.incidentType)} · {report.location}</Text>
           <Text style={[styles.ownerText, { color: colors.mutedForeground }]} numberOfLines={2}>{report.description}</Text>
           <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-            <Text style={[styles.certNum, { color: PRIMARY }]}>{report.reference}</Text>
+            <Text style={[styles.certNum, { color: BRAND_TEXT }]}>{report.reference}</Text>
             <Text style={[styles.failCount, { color: CITIZEN_STATUS_COLORS[report.status] }]}>{formatCitizenIncidentStatus(report.status)}</Text>
             <Text style={[styles.failCount, { color: colors.mutedForeground }]}>{report.emergencyLevel.toUpperCase()}</Text>
           </View>
           {next && (
             <TouchableOpacity style={[styles.advanceBtn, { borderColor: PRIMARY, backgroundColor: PRIMARY + "12" }]} onPress={() => advanceCitizenReport(report)}>
-              <Feather name="arrow-right-circle" size={14} color={PRIMARY} />
-              <Text style={[styles.advanceText, { color: PRIMARY }]}>Mark {formatCitizenIncidentStatus(next)}</Text>
+              <Feather name="arrow-right-circle" size={14} color={BRAND_TEXT} />
+              <Text style={[styles.advanceText, { color: BRAND_TEXT }]}>Mark {formatCitizenIncidentStatus(next)}</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -188,7 +190,7 @@ export default function InspectionsScreen() {
           <Text style={[styles.vehicleDesc, { color: colors.text }]}>{r.year} {r.color} {r.make} {r.model}</Text>
           <Text style={[styles.ownerText, { color: colors.mutedForeground }]}>{r.ownerName} · {r.vehicleCategory}</Text>
           <View style={{ flexDirection: "row", gap: 8 }}>
-            <Text style={[styles.certNum, { color: PRIMARY }]}>{r.certNumber}</Text>
+            <Text style={[styles.certNum, { color: BRAND_TEXT }]}>{r.certNumber}</Text>
             {failCount > 0 && (
               <Text style={[styles.failCount, { color: "#E53935" }]}>{failCount} defect{failCount !== 1 ? "s" : ""}</Text>
             )}
@@ -220,7 +222,7 @@ export default function InspectionsScreen() {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[styles.tabsScroll, { borderBottomColor: colors.border }]} contentContainerStyle={styles.tabs}>
         {FILTER_TABS.map((t) => (
           <TouchableOpacity key={t.id} onPress={() => setFilter(t.id)}
-            style={[styles.tab, filter === t.id && { borderBottomWidth: 2, borderBottomColor: PRIMARY }]}>
+            style={[styles.tab, filter === t.id && { borderBottomWidth: 2, borderBottomColor: BRAND_TEXT }]}>
             <Text style={[styles.tabText, { color: filter === t.id ? PRIMARY : colors.mutedForeground }]}>{t.label}</Text>
           </TouchableOpacity>
         ))}

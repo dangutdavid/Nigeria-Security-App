@@ -17,23 +17,32 @@ import { useAgency } from "@/context/AgencyContext";
 import { routeForUser, useAuth, UserRole, UserStatus } from "@/context/AuthContext";
 import { minPinLength, newPinProblem } from "@/services/apiConfig";
 import { confirmAction, notify } from "@/utils/confirm";
+import { ScreenHeader } from "@/components/ScreenHeader";
+import { useBrandText } from "@/hooks/useBrandText";
 import { useColors } from "@/hooks/useColors";
 import { assignableRoles, isAdminRole } from "@/lib/permissions";
 import * as userRepo from "@/services/userRepository";
 
-const ROLE_OPTIONS: { label: string; value: UserRole; color: string }[] = [
-  { label: "Officer", value: "officer", color: "#2C7BE5" },
-  { label: "Supervisor", value: "supervisor", color: "#C8960C" },
-  { label: "Commander", value: "commander", color: "#1B5E3B" },
-  { label: "Admin", value: "admin", color: "#5C6BC0" },
-  { label: "Super Admin", value: "super_admin", color: "#7B2CBF" },
-];
+type Colors = ReturnType<typeof useColors>;
 
-const STATUS_OPTIONS: { label: string; value: UserStatus; color: string }[] = [
-  { label: "Active", value: "active", color: "#27AE60" },
-  { label: "Inactive", value: "inactive", color: "#6B7A8A" },
-  { label: "Suspended", value: "suspended", color: "#C0392B" },
-];
+/** Role colours from the theme (same as the user list), readable in both themes. */
+function roleOptions(colors: Colors): { label: string; value: UserRole; color: string }[] {
+  return [
+    { label: "Officer", value: "officer", color: colors.infoText },
+    { label: "Supervisor", value: "supervisor", color: colors.secondaryText },
+    { label: "Commander", value: "commander", color: colors.tint },
+    { label: "Admin", value: "admin", color: colors.text },
+    { label: "Super Admin", value: "super_admin", color: colors.text },
+  ];
+}
+
+function statusOptions(colors: Colors): { label: string; value: UserStatus; color: string }[] {
+  return [
+    { label: "Active", value: "active", color: colors.successText },
+    { label: "Inactive", value: "inactive", color: colors.mutedForeground },
+    { label: "Suspended", value: "suspended", color: colors.fatal },
+  ];
+}
 
 interface FormState {
   name: string;
@@ -90,6 +99,7 @@ export default function UserFormScreen() {
       : currentUser?.agency;
   const targetAgencyConfig = targetAgency ? getAgencyById(targetAgency) : undefined;
   const agencyColor = targetAgencyConfig?.primaryColor ?? (currentUser ? getAgencyById(currentUser.agency)?.primaryColor : undefined) ?? colors.primary;
+  const brandText = useBrandText(agencyColor);
 
   // Roles this user is allowed to assign (centralized RBAC rule:
   // commanders → agency roles, supervisors → officers only, admins → platform roles.
@@ -103,7 +113,6 @@ export default function UserFormScreen() {
   const [newPin, setNewPin] = useState("");
   const [confirmNewPin, setConfirmNewPin] = useState(false);
 
-  const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
   const bottomPad = insets.bottom + (Platform.OS === "web" ? 34 : 20);
 
   useEffect(() => {
@@ -151,7 +160,7 @@ export default function UserFormScreen() {
   async function handleSave() {
     const err = validate();
     if (err) {
-      notify("Validation Error", err);
+      notify("Check This Form", err);
       return;
     }
     setSaving(true);
@@ -258,27 +267,19 @@ export default function UserFormScreen() {
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <View style={[styles.root, { backgroundColor: colors.background }]}>
-        {/* Header */}
-        <View
-          style={[
-            styles.header,
-            { backgroundColor: agencyColor, paddingTop: topPad + 12 },
-          ]}
-        >
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" onPress={() => router.back()}>
-            <Feather name="arrow-left" size={22} color="#fff" />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>
-            {isEditing ? "Edit User" : "Add User"}
-          </Text>
-          <TouchableOpacity
-            onPress={handleSave}
-            disabled={saving}
-            style={[styles.saveBtn, { opacity: saving ? 0.5 : 1 }]}
-          >
-            <Text style={styles.saveBtnText}>{saving ? "Saving…" : "Save"}</Text>
-          </TouchableOpacity>
-        </View>
+        <ScreenHeader
+          title={isEditing ? "Edit User" : "Add User"}
+          color={agencyColor}
+          right={
+            <TouchableOpacity
+              onPress={handleSave}
+              disabled={saving}
+              style={[styles.saveBtn, { opacity: saving ? 0.5 : 1 }]}
+            >
+              <Text style={styles.saveBtnText}>{saving ? "Saving…" : "Save"}</Text>
+            </TouchableOpacity>
+          }
+        />
 
         <ScrollView
           contentContainerStyle={{ paddingBottom: bottomPad, paddingTop: 16 }}
@@ -286,7 +287,7 @@ export default function UserFormScreen() {
           keyboardShouldPersistTaps="handled"
         >
           {/* Section: Personal Info */}
-          <SectionLabel label="PERSONAL INFORMATION" colors={colors} />
+          <SectionLabel label="Personal Information" colors={colors} />
           <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <FormField
               label="Full Name"
@@ -307,7 +308,7 @@ export default function UserFormScreen() {
               colors={colors}
             />
             <FormField
-              label="Email Address"
+              label="Email Address (Optional)"
               icon="mail"
               value={form.email}
               onChangeText={(v) => set("email", v)}
@@ -329,12 +330,12 @@ export default function UserFormScreen() {
           </View>
 
           {/* Section: Assignment */}
-          <SectionLabel label="ASSIGNMENT" colors={colors} />
+          <SectionLabel label="Assignment" colors={colors} />
           <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
             {!isEditing && targetAgencyConfig && (
               <View style={[styles.agencyBanner, { backgroundColor: agencyColor + "14", borderColor: agencyColor + "33" }]}>
-                <Feather name="shield" size={16} color={agencyColor} />
-                <Text style={[styles.agencyBannerText, { color: agencyColor }]}>Creating user for {targetAgencyConfig.shortName}</Text>
+                <Feather name="shield" size={16} color={brandText} />
+                <Text style={[styles.agencyBannerText, { color: brandText }]}>Creating user for {targetAgencyConfig.shortName}</Text>
               </View>
             )}
             <FormField
@@ -357,9 +358,9 @@ export default function UserFormScreen() {
           </View>
 
           {/* Section: Role */}
-          <SectionLabel label="ROLE" colors={colors} />
+          <SectionLabel label="Role" colors={colors} />
           <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            {ROLE_OPTIONS.filter((r) => allowedRoles.includes(r.value)).map(
+            {roleOptions(colors).filter((r) => allowedRoles.includes(r.value)).map(
               (opt, i, arr) => {
                 const selected = form.role === opt.value;
                 return (
@@ -388,7 +389,7 @@ export default function UserFormScreen() {
                       {opt.label}
                     </Text>
                     {selected && (
-                      <Feather name="check" size={18} color={colors.primary} />
+                      <Feather name="check" size={18} color={colors.tint} />
                     )}
                   </TouchableOpacity>
                 );
@@ -397,9 +398,9 @@ export default function UserFormScreen() {
           </View>
 
           {/* Section: Status */}
-          <SectionLabel label="STATUS" colors={colors} />
+          <SectionLabel label="Status" colors={colors} />
           <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            {STATUS_OPTIONS.map((opt, i, arr) => {
+            {statusOptions(colors).map((opt, i, arr) => {
               const selected = form.status === opt.value;
               return (
                 <TouchableOpacity
@@ -430,7 +431,7 @@ export default function UserFormScreen() {
                     {opt.label}
                   </Text>
                   {selected && (
-                    <Feather name="check" size={18} color={colors.primary} />
+                    <Feather name="check" size={18} color={colors.tint} />
                   )}
                 </TouchableOpacity>
               );
@@ -440,7 +441,7 @@ export default function UserFormScreen() {
           {/* Section: PIN — only for new users */}
           {!isEditing && (
             <>
-              <SectionLabel label="SECURITY PIN" colors={colors} />
+              <SectionLabel label="Security PIN" colors={colors} />
               <View
                 style={[
                   styles.card,
@@ -479,7 +480,7 @@ export default function UserFormScreen() {
           {/* Section: Reset PIN — for existing users */}
           {isEditing && (
             <>
-              <SectionLabel label="SECURITY" colors={colors} />
+              <SectionLabel label="Security" colors={colors} />
               <View
                 style={[
                   styles.card,
@@ -497,12 +498,12 @@ export default function UserFormScreen() {
                         { backgroundColor: colors.infoLight },
                       ]}
                     >
-                      <Feather name="key" size={16} color={colors.info} />
+                      <Feather name="key" size={16} color={colors.infoText} />
                     </View>
-                    <Text style={[styles.optionLabel, { color: colors.info }]}>
+                    <Text style={[styles.optionLabel, { color: colors.infoText }]}>
                       Reset PIN
                     </Text>
-                    <Feather name="chevron-right" size={18} color={colors.border} />
+                    <Feather name="chevron-right" size={18} color={colors.mutedForeground} />
                   </TouchableOpacity>
                 ) : (
                   <View style={{ padding: 14, gap: 12 }}>
@@ -532,7 +533,7 @@ export default function UserFormScreen() {
                         onPress={() => { setShowResetPin(false); setNewPin(""); }}
                         style={[styles.resetCancelBtn, { borderColor: colors.border }]}
                       >
-                        <Text style={[styles.resetCancelText, { color: colors.mutedForeground }]}>
+                        <Text style={[styles.resetCancelText, { color: colors.text }]}>
                           Cancel
                         </Text>
                       </TouchableOpacity>
@@ -583,7 +584,7 @@ function SectionLabel({
     <Text
       style={[
         sectionStyles.label,
-        { color: colors.mutedForeground },
+        { color: colors.text },
       ]}
     >
       {label}
@@ -643,7 +644,7 @@ function FormField({
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
-          placeholderTextColor={colors.border}
+          placeholderTextColor={colors.mutedForeground}
           keyboardType={keyboardType}
           autoCapitalize={autoCapitalize ?? "words"}
           secureTextEntry={secureTextEntry}
@@ -661,9 +662,8 @@ function FormField({
 
 const sectionStyles = StyleSheet.create({
   label: {
-    fontSize: 11,
+    fontSize: 13,
     fontFamily: "Inter_700Bold",
-    letterSpacing: 0.8,
     marginBottom: 8,
     marginTop: 20,
     marginLeft: 16,
@@ -691,7 +691,7 @@ const fieldStyles = StyleSheet.create({
     gap: 2,
   },
   label: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: "Inter_500Medium",
   },
   input: {
@@ -705,23 +705,16 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingBottom: 14,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontFamily: "Inter_700Bold",
-    color: "#fff",
-  },
+  // minWidth: the button keeps its width between "Save" and "Saving…".
   saveBtn: {
     backgroundColor: "rgba(255,255,255,0.2)",
     paddingHorizontal: 14,
     paddingVertical: 7,
-    borderRadius: 20,
+    borderRadius: 22,
+    minWidth: 80,
+    minHeight: 44,
+    alignItems: "center",
+    justifyContent: "center",
   },
   saveBtnText: {
     color: "#fff",

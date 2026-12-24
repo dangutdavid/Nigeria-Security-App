@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheftReports, formatMinutesAgo, getAlertRadiusKm } from "@/context/TheftReportContext";
+import { useBrandText } from "@/hooks/useBrandText";
 import { useColors } from "@/hooks/useColors";
 import {
   CitizenIncidentReceipt,
@@ -20,12 +21,13 @@ import {
   updateReportStatus as updateCitizenReportStatus,
 } from "@/services/reportRepository";
 import { useAuth } from "@/context/AuthContext";
-import { notify } from "@/utils/confirm";
+import { confirmAction, notify } from "@/utils/confirm";
 
 const PRIMARY = "#1A3A6C";
 
 export default function PoliceStolenAlertsScreen() {
   const colors = useColors();
+  const BRAND_TEXT = useBrandText(PRIMARY);
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user } = useAuth();
@@ -77,20 +79,20 @@ export default function PoliceStolenAlertsScreen() {
           onPress={() => router.push("/theft-alerts" as any)}
           activeOpacity={0.85}
         >
-          <Feather name="map-pin" size={16} color="#C0392B" />
-          <Text style={styles.mapLinkText}>View on Map with Location-Based Radius Alerts</Text>
-          <Feather name="arrow-right" size={14} color="#C0392B" />
+          <Feather name="map-pin" size={16} color={colors.fatal} />
+          <Text style={[styles.mapLinkText, { color: colors.fatal }]}>View on Map with Location-Based Radius Alerts</Text>
+          <Feather name="arrow-right" size={14} color={colors.fatal} />
         </TouchableOpacity>
 
         {activeCitizenAlerts.map((report) => (
           <View key={report.reference} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.cardHeader}>
               <View style={[styles.plateBadge, { backgroundColor: "#FFF8DC", borderColor: "#DAA520" }]}>
-                <Text style={styles.plateText}>{report.vehicleRegistration ?? "NO PLATE"}</Text>
+                <Text style={styles.plateText}>{report.vehicleRegistration ?? "No Plate"}</Text>
               </View>
               <View style={[styles.radiusBadge, { backgroundColor: PRIMARY + "18" }]}>
-                <Feather name="user" size={12} color={PRIMARY} />
-                <Text style={[styles.radiusText, { color: PRIMARY }]}>Citizen Report</Text>
+                <Feather name="user" size={12} color={BRAND_TEXT} />
+                <Text style={[styles.radiusText, { color: BRAND_TEXT }]}>Citizen Report</Text>
               </View>
               <Text style={[styles.timeText, { color: colors.mutedForeground }]}>{formatMinutesAgo(report.submittedAt)}</Text>
             </View>
@@ -102,11 +104,16 @@ export default function PoliceStolenAlertsScreen() {
             {report.status === "submitted" && (
               <View style={styles.actions}>
                 <TouchableOpacity
-                  style={[styles.actionBtn, { backgroundColor: PRIMARY + "12", borderColor: PRIMARY + "33" }]}
-                  onPress={() => triageCitizenAlert(report)}
+                  style={[styles.actionBtn, { backgroundColor: PRIMARY + "12", borderColor: BRAND_TEXT + "33" }]}
+                  onPress={() => confirmAction({
+                    title: `Mark ${report.reference} As Triaged?`,
+                    message: "The status only moves forward, so this cannot be undone here.",
+                    confirmText: "Mark Triaged",
+                    onConfirm: () => void triageCitizenAlert(report),
+                  })}
                 >
-                  <Feather name="check" size={14} color={PRIMARY} />
-                  <Text style={[styles.actionText, { color: PRIMARY }]}>Mark Triaged</Text>
+                  <Feather name="check" size={14} color={BRAND_TEXT} />
+                  <Text style={[styles.actionText, { color: BRAND_TEXT }]}>Mark Triaged</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -128,8 +135,8 @@ export default function PoliceStolenAlertsScreen() {
                     <Text style={styles.plateText}>{r.plate}</Text>
                   </View>
                   <View style={[styles.radiusBadge, { backgroundColor: PRIMARY + "18" }]}>
-                    <Feather name="radio" size={12} color={PRIMARY} />
-                    <Text style={[styles.radiusText, { color: PRIMARY }]}>{radius} km radius</Text>
+                    <Feather name="radio" size={12} color={BRAND_TEXT} />
+                    <Text style={[styles.radiusText, { color: BRAND_TEXT }]}>{radius} km radius</Text>
                   </View>
                   <Text style={[styles.timeText, { color: colors.mutedForeground }]}>{formatMinutesAgo(r.reportedAt)}</Text>
                 </View>
@@ -143,7 +150,7 @@ export default function PoliceStolenAlertsScreen() {
                   <Text style={[styles.descText, { color: colors.mutedForeground }]} numberOfLines={2}>{r.description}</Text>
                 ) : null}
                 {r.verified === false ? (
-                  <Text style={[styles.reporterText, { color: "#B9651B" }]}>
+                  <Text style={[styles.reporterText, { color: colors.warningText }]}>
                     Reported by a citizen. Not shown to the public until you confirm it.
                   </Text>
                 ) : null}
@@ -155,26 +162,37 @@ export default function PoliceStolenAlertsScreen() {
                 <View style={styles.actions}>
                   {r.verified === false ? (
                     <TouchableOpacity
-                      style={[styles.actionBtn, { backgroundColor: PRIMARY + "12", borderColor: PRIMARY + "33" }]}
+                      style={[styles.actionBtn, { backgroundColor: PRIMARY + "12", borderColor: BRAND_TEXT + "33" }]}
                       onPress={() => saved(confirmReport(r.id))}
                     >
-                      <Feather name="shield" size={14} color={PRIMARY} />
-                      <Text style={[styles.actionText, { color: PRIMARY }]}>Confirm</Text>
+                      <Feather name="shield" size={14} color={BRAND_TEXT} />
+                      <Text style={[styles.actionText, { color: BRAND_TEXT }]}>Confirm</Text>
                     </TouchableOpacity>
                   ) : null}
                   <TouchableOpacity
                     style={[styles.actionBtn, { backgroundColor: "#388E3C18", borderColor: "#388E3C33" }]}
-                    onPress={() => saved(updateReportStatus(r.id, "recovered"))}
+                    onPress={() => confirmAction({
+                      title: `Mark ${r.plate} As Recovered?`,
+                      message: "This removes the alert from the active list.",
+                      confirmText: "Mark Recovered",
+                      onConfirm: () => void saved(updateReportStatus(r.id, "recovered")),
+                    })}
                   >
-                    <Feather name="check" size={14} color="#388E3C" />
-                    <Text style={[styles.actionText, { color: "#388E3C" }]}>Mark Recovered</Text>
+                    <Feather name="check" size={14} color={colors.successText} />
+                    <Text style={[styles.actionText, { color: colors.successText }]}>Mark Recovered</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.actionBtn, { backgroundColor: colors.muted, borderColor: colors.border }]}
-                    onPress={() => saved(updateReportStatus(r.id, "false_alarm"))}
+                    onPress={() => confirmAction({
+                      title: `Mark ${r.plate} As A False Alarm?`,
+                      message: "This removes the alert from the active list.",
+                      confirmText: "False Alarm",
+                      destructive: true,
+                      onConfirm: () => void saved(updateReportStatus(r.id, "false_alarm")),
+                    })}
                   >
-                    <Feather name="x" size={14} color={colors.mutedForeground} />
-                    <Text style={[styles.actionText, { color: colors.mutedForeground }]}>False Alarm</Text>
+                    <Feather name="x" size={14} color={colors.text} />
+                    <Text style={[styles.actionText, { color: colors.text }]}>False Alarm</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -190,10 +208,10 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   header: { paddingHorizontal: 20, paddingBottom: 20 },
   headerTitle: { fontSize: 22, fontFamily: "Inter_700Bold", color: "#fff", marginBottom: 4 },
-  headerSub: { fontSize: 13, fontFamily: "Inter_400Regular", color: "rgba(255,255,255,0.65)" },
+  headerSub: { fontSize: 13, fontFamily: "Inter_400Regular", color: "rgba(255,255,255,0.85)" },
   content: { padding: 16, gap: 12 },
   mapLink: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 12, borderWidth: 1, padding: 14 },
-  mapLinkText: { flex: 1, fontSize: 13, fontFamily: "Inter_600SemiBold", color: "#C0392B" },
+  mapLinkText: { flex: 1, fontSize: 13, fontFamily: "Inter_600SemiBold" },
   empty: { alignItems: "center", paddingTop: 60, gap: 12 },
   emptyText: { fontSize: 15, fontFamily: "Inter_400Regular" },
   card: { borderWidth: 1, borderRadius: 14, padding: 14, gap: 8 },
@@ -208,6 +226,6 @@ const styles = StyleSheet.create({
   descText: { fontSize: 12, fontFamily: "Inter_400Regular" },
   reporterText: { fontSize: 12, fontFamily: "Inter_400Regular" },
   actions: { flexDirection: "row", gap: 8, marginTop: 4 },
-  actionBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderWidth: 1, borderRadius: 10, paddingVertical: 8 },
+  actionBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderWidth: 1, borderRadius: 10, paddingVertical: 8, minHeight: 44 },
   actionText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
 });

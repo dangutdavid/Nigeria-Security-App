@@ -12,6 +12,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
 import { useInspections } from "@/context/InspectionContext";
+import { useBrandText } from "@/hooks/useBrandText";
 import { useColors } from "@/hooks/useColors";
 import { NotificationAccessCard } from "@/components/NotificationAccessCard";
 import { useAgencyBrand } from "@/context/AgencyContext";
@@ -53,6 +54,7 @@ function timeAgo(iso: string) {
 export default function VIOHome() {
   const colors = useColors();
   const { primary: PRIMARY } = useAgencyBrand("vio", { primary: FALLBACK_PRIMARY });
+  const BRAND_TEXT = useBrandText(PRIMARY);
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user } = useAuth();
@@ -153,7 +155,7 @@ export default function VIOHome() {
             <View style={styles.sectionRow}>
               <Text style={[styles.sectionTitle, { color: colors.text }]}>Citizen Vehicle Reports</Text>
               <TouchableOpacity onPress={() => router.push("/(vio)/inspections" as any)}>
-                <Text style={[styles.seeAll, { color: PRIMARY }]}>Review</Text>
+                <Text style={[styles.seeAll, { color: BRAND_TEXT }]}>Review</Text>
               </TouchableOpacity>
             </View>
             <View style={{ gap: 10 }}>
@@ -175,7 +177,7 @@ export default function VIOHome() {
                     <Text style={[styles.vehicleDesc, { color: colors.text }]}>{formatIncidentType(report.incidentType)}</Text>
                     <View style={styles.cardBottom}>
                       <View style={[styles.resultBadge, { backgroundColor: (CITIZEN_STATUS_COLORS[report.status] ?? PRIMARY) + "22" }]}>
-                        <Text style={[styles.resultText, { color: CITIZEN_STATUS_COLORS[report.status] ?? PRIMARY }]}>
+                        <Text style={[styles.resultText, { color: colors.text }]}>
                           {formatCitizenIncidentStatus(report.status)}
                         </Text>
                       </View>
@@ -216,7 +218,7 @@ export default function VIOHome() {
           <View style={styles.sectionRow}>
             <Text style={[styles.sectionTitle, { color: colors.text }]}>Recent Inspections</Text>
             <TouchableOpacity onPress={() => router.push("/(vio)/inspections" as any)}>
-              <Text style={[styles.seeAll, { color: PRIMARY }]}>See all</Text>
+              <Text style={[styles.seeAll, { color: BRAND_TEXT }]}>See all</Text>
             </TouchableOpacity>
           </View>
           {recent.length === 0 ? (

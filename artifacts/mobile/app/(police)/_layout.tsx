@@ -3,6 +3,7 @@ import { Feather } from "@expo/vector-icons";
 import { Redirect, Tabs, useSegments } from "expo-router";
 import React from "react";
 import { Platform, StyleSheet, View, useColorScheme } from "react-native";
+import { useBrandText } from "@/hooks/useBrandText";
 import { useColors } from "@/hooks/useColors";
 import { useAgencyBrand } from "@/context/AgencyContext";
 import { routeAwayFrom, useAuth } from "@/context/AuthContext";
@@ -16,6 +17,7 @@ export default function PoliceTabLayout() {
   const screen = (useSegments() as string[])[1];
   const colors = useColors();
   const { primary: PRIMARY } = useAgencyBrand("police", { primary: FALLBACK_PRIMARY });
+  const brandText = useBrandText(PRIMARY);
   const colorScheme = useColorScheme();
   const isDark = colorScheme === "dark";
   const isIOS = Platform.OS === "ios";
@@ -30,7 +32,7 @@ export default function PoliceTabLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: PRIMARY,
+        tabBarActiveTintColor: brandText,
         tabBarInactiveTintColor: colors.mutedForeground,
         headerShown: false,
         tabBarStyle: {
@@ -47,7 +49,7 @@ export default function PoliceTabLayout() {
           ) : isWeb ? (
             <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.card }]} />
           ) : null,
-        tabBarLabelStyle: { fontSize: 10, fontFamily: "Inter_600SemiBold", marginBottom: 2 },
+        tabBarLabelStyle: { fontSize: 12, fontFamily: "Inter_600SemiBold", marginBottom: 2 },
       }}
     >
       <Tabs.Screen

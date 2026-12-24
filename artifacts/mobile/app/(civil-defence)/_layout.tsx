@@ -6,6 +6,7 @@ import { BlurView } from "expo-blur";
 
 import { useAgencyBrand } from "@/context/AgencyContext";
 import { routeAwayFrom, useAuth } from "@/context/AuthContext";
+import { useBrandText } from "@/hooks/useBrandText";
 import { useColors } from "@/hooks/useColors";
 
 const FALLBACK_PRIMARY = "#234E2A";
@@ -17,6 +18,7 @@ export default function CivilDefenceLayout() {
   const screen = (useSegments() as string[])[1];
   const colors = useColors();
   const { primary: PRIMARY } = useAgencyBrand("civil_defence", { primary: FALLBACK_PRIMARY });
+  const brandText = useBrandText(PRIMARY);
   const colorScheme = useColorScheme();
   const isDark = colorScheme === "dark";
   const isIOS = Platform.OS === "ios";
@@ -32,7 +34,7 @@ export default function CivilDefenceLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: PRIMARY,
+        tabBarActiveTintColor: brandText,
         tabBarInactiveTintColor: colors.mutedForeground,
         tabBarStyle: {
           position: "absolute",
@@ -48,7 +50,7 @@ export default function CivilDefenceLayout() {
           ) : isWeb ? (
             <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.card }]} />
           ) : null,
-        tabBarLabelStyle: { fontSize: 10, fontFamily: "Inter_600SemiBold", marginBottom: 2 },
+        tabBarLabelStyle: { fontSize: 12, fontFamily: "Inter_600SemiBold", marginBottom: 2 },
       }}
     >
       <Tabs.Screen name="index" options={{ title: "Home", tabBarIcon: ({ color }) => <Feather name="home" size={22} color={color} /> }} />

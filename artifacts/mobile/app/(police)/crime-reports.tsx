@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
 import {
   FlatList,
@@ -29,7 +29,8 @@ import {
 } from "@/services/citizenIncidentApi";
 import { listReportsByAgency, updateReportStatus } from "@/services/reportRepository";
 import { useAgencyBrand } from "@/context/AgencyContext";
-import { notifyNotSaved } from "@/utils/confirm";
+import { useBrandText } from "@/hooks/useBrandText";
+import { confirmAction, notifyNotSaved } from "@/utils/confirm";
 
 const FALLBACK_PRIMARY = "#1A3A6C";
 
@@ -143,7 +144,7 @@ function NewReportModal({ visible, onClose }: { visible: boolean; onClose: () =>
       <View style={[{ flex: 1, backgroundColor: colors.background }]}>
         <View style={[{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 20, borderBottomWidth: 1, borderBottomColor: colors.border }]}>
           <Text style={{ fontSize: 18, fontFamily: "Inter_700Bold", color: colors.text }}>New Crime Report</Text>
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" onPress={onClose}><Feather name="x" size={22} color={colors.text} /></TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={12}><Feather name="x" size={22} color={colors.text} /></TouchableOpacity>
         </View>
         <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }} keyboardShouldPersistTaps="handled">
           <View style={{ gap: 6 }}>
@@ -152,7 +153,7 @@ function NewReportModal({ visible, onClose }: { visible: boolean; onClose: () =>
               <View style={{ flexDirection: "row", gap: 8 }}>
                 {CRIME_TYPES.map((t) => (
                   <TouchableOpacity key={t} onPress={() => setCrimeType(t)}
-                    style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10, backgroundColor: crimeType === t ? PRIMARY : colors.muted, borderWidth: 1, borderColor: crimeType === t ? PRIMARY : colors.border }}>
+                    style={{ paddingHorizontal: 12, paddingVertical: 7, minHeight: 44, justifyContent: "center", borderRadius: 10, backgroundColor: crimeType === t ? PRIMARY : colors.muted, borderWidth: 1, borderColor: crimeType === t ? PRIMARY : colors.border }}>
                     <Text style={{ fontSize: 12, fontFamily: "Inter_600SemiBold", color: crimeType === t ? "#fff" : colors.text }}>{CRIME_TYPE_LABELS[t]}</Text>
                   </TouchableOpacity>
                 ))}
@@ -164,7 +165,7 @@ function NewReportModal({ visible, onClose }: { visible: boolean; onClose: () =>
             <View style={{ flexDirection: "row", gap: 8 }}>
               {SEVERITIES.map((s) => (
                 <TouchableOpacity key={s} onPress={() => setSeverity(s)}
-                  style={{ flex: 1, paddingVertical: 8, borderRadius: 10, alignItems: "center", backgroundColor: severity === s ? SEV_COLORS[s] : colors.muted, borderWidth: 1, borderColor: severity === s ? SEV_COLORS[s] : colors.border }}>
+                  style={{ flex: 1, paddingVertical: 8, minHeight: 44, justifyContent: "center", borderRadius: 10, alignItems: "center", backgroundColor: severity === s ? SEV_COLORS[s] : colors.muted, borderWidth: 1, borderColor: severity === s ? SEV_COLORS[s] : colors.border }}>
                   <Text style={{ fontSize: 12, fontFamily: "Inter_600SemiBold", color: severity === s ? "#fff" : colors.mutedForeground }}>{s.charAt(0).toUpperCase() + s.slice(1)}</Text>
                 </TouchableOpacity>
               ))}
@@ -208,6 +209,7 @@ function NewReportModal({ visible, onClose }: { visible: boolean; onClose: () =>
 export default function CrimeReportsScreen() {
   const colors = useColors();
   const { primary: PRIMARY } = useAgencyBrand("police", { primary: FALLBACK_PRIMARY });
+  const BRAND_TEXT = useBrandText(PRIMARY);
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user } = useAuth();
@@ -216,12 +218,20 @@ export default function CrimeReportsScreen() {
   const [statusFilter, setStatusFilter] = useState<CrimeStatus | "all">("all");
   const [search, setSearch] = useState("");
   const [showModal, setShowModal] = useState(false);
+  const params = useLocalSearchParams<{ new?: string }>();
 
   const loadCitizenReports = useCallback(async () => {
     setCitizenReports(await listReportsByAgency("police"));
   }, []);
 
-  useFocusEffect(useCallback(() => { void loadCitizenReports(); }, [loadCitizenReports]));
+  useFocusEffect(useCallback(() => {
+    void loadCitizenReports();
+    // The home tile "New Crime Report" links here with ?new=1.
+    if (params.new === "1") {
+      setShowModal(true);
+      router.setParams({ new: undefined });
+    }
+  }, [loadCitizenReports, params.new, router]));
 
   const filtered = useMemo(() => {
     let r = reports;
@@ -276,13 +286,13 @@ export default function CrimeReportsScreen() {
           <Text style={[styles.cardMeta, { color: colors.text }]} numberOfLines={2}>{report.description}</Text>
           <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap", marginTop: 2 }}>
             <View style={[styles.sourceBadge, { backgroundColor: PRIMARY + "18" }]}>
-              <Text style={[styles.badgeText, { color: PRIMARY }]}>Citizen Report</Text>
+              <Text style={[styles.badgeText, { color: BRAND_TEXT }]}>Citizen Report</Text>
             </View>
             <View style={[styles.badge, { backgroundColor: CITIZEN_STATUS_COLORS[report.status] + "22" }]}>
-              <Text style={[styles.badgeText, { color: CITIZEN_STATUS_COLORS[report.status] }]}>{formatCitizenIncidentStatus(report.status)}</Text>
+              <Text style={[styles.badgeText, { color: colors.text }]}>{formatCitizenIncidentStatus(report.status)}</Text>
             </View>
             <View style={[styles.badge, { backgroundColor: colors.muted }]}>
-              <Text style={[styles.badgeText, { color: colors.mutedForeground }]}>{report.emergencyLevel.toUpperCase()}</Text>
+              <Text style={[styles.badgeText, { color: colors.text }]}>{report.emergencyLevel.charAt(0).toUpperCase() + report.emergencyLevel.slice(1)}</Text>
             </View>
             {report.vehicleRegistration && (
               <View style={[styles.badge, { backgroundColor: "#FFF8DC" }]}>
@@ -291,9 +301,14 @@ export default function CrimeReportsScreen() {
             )}
           </View>
           {next && (
-            <TouchableOpacity style={[styles.advanceBtn, { borderColor: PRIMARY, backgroundColor: PRIMARY + "12" }]} onPress={() => advanceCitizenReport(report)}>
-              <Feather name="arrow-right-circle" size={14} color={PRIMARY} />
-              <Text style={[styles.advanceText, { color: PRIMARY }]}>Mark {formatCitizenIncidentStatus(next)}</Text>
+            <TouchableOpacity style={[styles.advanceBtn, { borderColor: BRAND_TEXT, backgroundColor: PRIMARY + "12" }]} onPress={() => confirmAction({
+                title: `Mark ${report.reference} As ${formatCitizenIncidentStatus(next)}?`,
+                message: "The status only moves forward, so this cannot be undone here.",
+                confirmText: `Mark ${formatCitizenIncidentStatus(next)}`,
+                onConfirm: () => void advanceCitizenReport(report),
+              })}>
+              <Feather name="arrow-right-circle" size={14} color={BRAND_TEXT} />
+              <Text style={[styles.advanceText, { color: BRAND_TEXT }]}>Mark {formatCitizenIncidentStatus(next)}</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -315,10 +330,10 @@ export default function CrimeReportsScreen() {
             <Text style={[styles.cardTime, { color: colors.mutedForeground }]}>{timeAgo(r.reportedAt)}</Text>
           </View>
           <Text style={[styles.cardMeta, { color: colors.mutedForeground }]}>{CRIME_TYPE_LABELS[r.crimeType as CrimeType]} · {r.location}</Text>
-          <Text style={[styles.caseNum, { color: PRIMARY }]}>{r.caseNumber}</Text>
+          <Text style={[styles.caseNum, { color: BRAND_TEXT }]}>{r.caseNumber}</Text>
           <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap", marginTop: 2 }}>
             <View style={[styles.badge, { backgroundColor: STATUS_COLORS[r.status] + "22" }]}>
-              <Text style={[styles.badgeText, { color: STATUS_COLORS[r.status] }]}>{r.status.charAt(0).toUpperCase() + r.status.slice(1)}</Text>
+              <Text style={[styles.badgeText, { color: colors.text }]}>{r.status.charAt(0).toUpperCase() + r.status.slice(1)}</Text>
             </View>
             {r.suspects.length > 0 && (
               <View style={[styles.badge, { backgroundColor: colors.muted }]}>
@@ -327,7 +342,7 @@ export default function CrimeReportsScreen() {
             )}
             {r.plate && (
               <View style={[styles.badge, { backgroundColor: PRIMARY + "18" }]}>
-                <Text style={[styles.badgeText, { color: PRIMARY }]}>{r.plate}</Text>
+                <Text style={[styles.badgeText, { color: BRAND_TEXT }]}>{r.plate}</Text>
               </View>
             )}
           </View>
@@ -341,7 +356,7 @@ export default function CrimeReportsScreen() {
       {/* Header */}
       <View style={[styles.header, { paddingTop: insets.top + 12, backgroundColor: PRIMARY, borderBottomColor: "transparent" }]}>
         <Text style={styles.headerTitle}>Crime Reports</Text>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Add" style={styles.addBtn} onPress={() => setShowModal(true)}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="New Crime Report" style={styles.addBtn} onPress={() => setShowModal(true)}>
           <Feather name="plus" size={20} color="#fff" />
         </TouchableOpacity>
       </View>
@@ -361,8 +376,8 @@ export default function CrimeReportsScreen() {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[styles.tabsScroll, { borderBottomColor: colors.border }]} contentContainerStyle={styles.tabs}>
         {STATUS_TABS.map((t) => (
           <TouchableOpacity key={t.id} onPress={() => setStatusFilter(t.id)}
-            style={[styles.tab, statusFilter === t.id && { borderBottomWidth: 2, borderBottomColor: PRIMARY }]}>
-            <Text style={[styles.tabText, { color: statusFilter === t.id ? PRIMARY : colors.mutedForeground }]}>{t.label}</Text>
+            style={[styles.tab, statusFilter === t.id && { borderBottomWidth: 2, borderBottomColor: BRAND_TEXT }]}>
+            <Text style={[styles.tabText, { color: statusFilter === t.id ? BRAND_TEXT : colors.mutedForeground }]}>{t.label}</Text>
           </TouchableOpacity>
         ))}
       </ScrollView>
@@ -400,12 +415,13 @@ export default function CrimeReportsScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingBottom: 14, borderBottomWidth: 1 },
-  headerTitle: { fontSize: 20, fontFamily: "Inter_700Bold", color: "#fff" },
-  addBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.2)", alignItems: "center", justifyContent: "center" },
+  headerTitle: { fontSize: 22, fontFamily: "Inter_700Bold", color: "#fff" },
+  addBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(255,255,255,0.2)", alignItems: "center", justifyContent: "center" },
   searchBar: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1 },
-  tabsScroll: { borderBottomWidth: 1, flexGrow: 0 },
+  // flexShrink 0: without it the row is squashed under the search box.
+  tabsScroll: { borderBottomWidth: 1, flexGrow: 0, flexShrink: 0 },
   tabs: { paddingHorizontal: 12, gap: 4 },
-  tab: { paddingHorizontal: 12, paddingVertical: 10 },
+  tab: { paddingHorizontal: 12, paddingVertical: 10, minHeight: 44, justifyContent: "center" },
   tabText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   list: { padding: 14, gap: 10 },
   card: { flexDirection: "row", gap: 12, borderWidth: 1, borderRadius: 14, padding: 14, overflow: "hidden" },
@@ -417,7 +433,7 @@ const styles = StyleSheet.create({
   badge: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
   sourceBadge: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
   badgeText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
-  advanceBtn: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7, marginTop: 4 },
+  advanceBtn: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 7, marginTop: 4, minHeight: 44 },
   advanceText: { fontSize: 12, fontFamily: "Inter_700Bold" },
   sectionTitle: { fontSize: 13, fontFamily: "Inter_700Bold" },
   empty: { alignItems: "center", paddingTop: 60, gap: 12 },

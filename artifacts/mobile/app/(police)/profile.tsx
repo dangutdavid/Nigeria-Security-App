@@ -9,6 +9,7 @@ import { useCrimeReports } from "@/context/CrimeReportContext";
 import { useReferrals } from "@/context/ReferralContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useAgencyBrand } from "@/context/AgencyContext";
+import { useBrandText } from "@/hooks/useBrandText";
 import { useColors } from "@/hooks/useColors";
 import { usePermissions } from "@/lib/permissions";
 import { confirmAction } from "@/utils/confirm";
@@ -30,6 +31,7 @@ type MenuItem = {
 export default function PoliceProfile() {
   const colors = useColors();
   const { primary: PRIMARY } = useAgencyBrand("police", { primary: FALLBACK_PRIMARY });
+  const BRAND_TEXT = useBrandText(PRIMARY);
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user } = useAuth();
@@ -61,10 +63,10 @@ export default function PoliceProfile() {
 
   const menuItems: MenuItem[] = [
     { icon: "file-text", label: "My Crime Reports", sub: `${myReports.length} total`, onPress: () => router.push("/(police)/crime-reports" as any) },
-    { icon: "search", label: "Vehicle Check", sub: "Run a plate or VIN lookup", onPress: () => router.push("/(police)/vehicle-check" as any) },
+    { icon: "search", label: "Vehicle Check", sub: "Check a plate number", onPress: () => router.push("/(police)/vehicle-check" as any) },
     { icon: "git-pull-request", label: "Referrals", sub: "Cross-agency shared records", badge: pendingReferrals, onPress: () => router.push("/referrals") },
-    { icon: "bell", label: "Notifications", sub: "Alerts, read state, and local preferences", onPress: () => router.push("/notifications" as any) },
-    { icon: "anchor", label: "Duty Log", sub: "Start or review patrol sessions", onPress: () => router.push("/patrol-log") },
+    { icon: "bell", label: "Notifications", sub: "Your alerts and messages", onPress: () => router.push("/notifications" as any) },
+    { icon: "clock", label: "Duty Log", sub: "Start or review patrol sessions", onPress: () => router.push("/patrol-log") },
     { icon: "bar-chart-2", label: "Analytics", sub: "Crime trends and hotspots", onPress: () => router.push("/analytics-police") },
     ...(canManageUsers
       ? [{ icon: "users" as const, label: "Manage Officers", sub: "Create and manage your command", onPress: () => router.push("/users") }]
@@ -74,7 +76,7 @@ export default function PoliceProfile() {
       : []),
     { icon: isDark ? "moon" : "sun", label: "Dark Mode", sub: isDark ? "On" : "Off", toggle: true, toggled: isDark, onToggle: toggleTheme },
     { icon: "lock", label: "Change PIN", sub: "Update your security PIN", onPress: () => router.push("/change-pin" as any) },
-    { icon: "shield", label: "Two-step verification", sub: "Authenticator app or SMS codes", onPress: () => router.push("/security" as any) },
+    { icon: "shield", label: "Two-Step Verification", sub: "Authenticator app or SMS codes", onPress: () => router.push("/security" as any) },
     { icon: "log-out", label: loggingOut ? "Signing out…" : "Sign Out", sub: "Return to agency selection", onPress: handleLogout, destructive: true },
   ];
 
@@ -132,15 +134,14 @@ export default function PoliceProfile() {
             <TouchableOpacity
               key={m.label}
               style={[styles.menuItem, { borderBottomColor: colors.border, borderBottomWidth: i < menuItems.length - 1 ? 1 : 0 }]}
-              onPress={m.onPress}
-              disabled={m.toggle}
-              activeOpacity={m.toggle ? 1 : 0.7}
+              onPress={m.toggle ? () => m.onToggle?.(!m.toggled) : m.onPress}
+              activeOpacity={0.7}
             >
-              <View style={[styles.menuIcon, { backgroundColor: m.destructive ? "#FFEBEE" : colors.muted }]}>
-                <Feather name={m.icon} size={18} color={m.destructive ? "#E53935" : PRIMARY} />
+              <View style={[styles.menuIcon, { backgroundColor: m.destructive ? colors.fatalLight : colors.muted }]}>
+                <Feather name={m.icon} size={18} color={m.destructive ? colors.fatal : BRAND_TEXT} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.menuLabel, { color: m.destructive ? "#E53935" : colors.text }]}>{m.label}</Text>
+                <Text style={[styles.menuLabel, { color: m.destructive ? colors.fatal : colors.text }]}>{m.label}</Text>
                 <Text style={[styles.menuSub, { color: colors.mutedForeground }]}>{m.sub}</Text>
               </View>
               {m.toggle ? (
@@ -178,7 +179,7 @@ const styles = StyleSheet.create({
   heroBadge: { fontSize: 14, fontFamily: "Inter_500Medium", color: "rgba(255,255,255,0.7)" },
   roleChip: { borderRadius: 10, paddingHorizontal: 14, paddingVertical: 5 },
   roleText: { fontSize: 13, fontFamily: "Inter_600SemiBold", color: "#fff" },
-  heroStation: { fontSize: 12, fontFamily: "Inter_400Regular", color: "rgba(255,255,255,0.6)", textAlign: "center" },
+  heroStation: { fontSize: 12, fontFamily: "Inter_400Regular", color: "rgba(255,255,255,0.85)", textAlign: "center" },
   statsRow: { flexDirection: "row", marginHorizontal: 16, borderRadius: 16, borderWidth: 1, padding: 16 },
   stat: { flex: 1, alignItems: "center" },
   statNum: { fontSize: 22, fontFamily: "Inter_700Bold" },

@@ -5,8 +5,10 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-nati
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAuth } from "@/context/AuthContext";
+import { useBrandText } from "@/hooks/useBrandText";
 import { useColors } from "@/hooks/useColors";
 import { usePermissions } from "@/lib/permissions";
+import { confirmAction } from "@/utils/confirm";
 
 export default function AdminProfileScreen() {
   const colors = useColors();
@@ -14,12 +16,14 @@ export default function AdminProfileScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const { roleLabel } = usePermissions();
+  const adminText = useBrandText("#344054");
   const tools: { icon: keyof typeof Feather.glyphMap; title: string; sub: string; route: string }[] = [
-    { icon: "bar-chart-2", title: "Manage Agencies", sub: "Agency workload, add agency, activate / deactivate", route: "/(admin)/agencies" },
+    { icon: "bar-chart-2", title: "Agencies", sub: "Switch agencies on or off and see their report load", route: "/(admin)/agencies" },
     { icon: "users", title: "Manage Users", sub: "Onboard and suspend agency users", route: "/(admin)/users" },
     { icon: "git-pull-request", title: "Referrals", sub: "Cross-agency report referrals", route: "/(admin)/referrals" },
-    { icon: "activity", title: "Audit Log", sub: "Security-sensitive activity trail", route: "/(admin)/audit" },
-    { icon: "shield", title: "Two-step verification", sub: "Authenticator app or SMS codes for your account", route: "/security" },
+    { icon: "activity", title: "Audit Log", sub: "Sign-ins, report changes and admin actions", route: "/(admin)/audit" },
+    { icon: "bell", title: "Notifications", sub: "Your alerts and messages", route: "/notifications" },
+    { icon: "shield", title: "Two-Step Verification", sub: "Authenticator app or SMS codes for your account", route: "/security" },
   ];
 
   return (
@@ -30,7 +34,7 @@ export default function AdminProfileScreen() {
         <Text style={[styles.label, { color: colors.mutedForeground }]}>Station</Text><Text style={[styles.value, { color: colors.text }]}>{user?.station}</Text>
       </View>
 
-      <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>ADMIN TOOLS</Text>
+      <Text style={[styles.sectionLabel, { color: colors.text }]}>Admin Tools</Text>
       <View style={styles.toolsCard}>
         {tools.map((tool) => (
           <TouchableOpacity
@@ -39,7 +43,7 @@ export default function AdminProfileScreen() {
             onPress={() => router.push(tool.route as any)}
             activeOpacity={0.84}
           >
-            <View style={styles.toolIcon}><Feather name={tool.icon} size={18} color="#344054" /></View>
+            <View style={styles.toolIcon}><Feather name={tool.icon} size={18} color={adminText} /></View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.toolTitle, { color: colors.text }]}>{tool.title}</Text>
               <Text style={[styles.toolSub, { color: colors.mutedForeground }]}>{tool.sub}</Text>
@@ -49,15 +53,21 @@ export default function AdminProfileScreen() {
         ))}
       </View>
 
-      <TouchableOpacity style={[styles.notificationBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => router.push("/notifications" as any)}>
-        <Feather name="bell" size={17} color="#344054" />
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.notificationTitle, { color: colors.text }]}>Notifications</Text>
-          <Text style={[styles.notificationSub, { color: colors.mutedForeground }]}>Admin alerts and local preferences</Text>
-        </View>
-        <Feather name="chevron-right" size={17} color={colors.mutedForeground} />
+      <TouchableOpacity
+        style={[styles.logout, { backgroundColor: colors.card, borderColor: colors.fatal + "55" }]}
+        onPress={() =>
+          confirmAction({
+            title: "Sign Out",
+            message: "Are you sure you want to sign out?",
+            confirmText: "Sign Out",
+            destructive: true,
+            onConfirm: () => router.replace("/logout"),
+          })
+        }
+      >
+        <Feather name="log-out" size={17} color={colors.fatal} />
+        <Text style={[styles.logoutText, { color: colors.fatal }]}>Sign Out</Text>
       </TouchableOpacity>
-      <TouchableOpacity style={styles.logout} onPress={() => router.replace("/logout")}><Text style={styles.logoutText}>Sign Out</Text></TouchableOpacity>
     </ScrollView>
   );
 }
@@ -68,17 +78,14 @@ const styles = StyleSheet.create({
   name: { color: "#fff", fontSize: 22, fontFamily: "Inter_700Bold", marginTop: 10, textAlign: "center" },
   role: { color: "rgba(255,255,255,0.78)", fontSize: 13, fontFamily: "Inter_600SemiBold", marginTop: 4 },
   card: { borderWidth: 1, borderRadius: 16, margin: 16, padding: 16, gap: 6 },
-  sectionLabel: { fontSize: 11, fontFamily: "Inter_700Bold", letterSpacing: 0.5, marginHorizontal: 16, marginBottom: 8 },
+  sectionLabel: { fontSize: 13, fontFamily: "Inter_700Bold", marginHorizontal: 16, marginBottom: 8 },
   toolsCard: { marginHorizontal: 16, marginBottom: 16, gap: 10 },
   toolBtn: { borderWidth: 1, borderRadius: 16, padding: 14, flexDirection: "row", alignItems: "center", gap: 12 },
   toolIcon: { width: 38, height: 38, borderRadius: 13, backgroundColor: "#34405412", alignItems: "center", justifyContent: "center" },
   toolTitle: { fontSize: 14, fontFamily: "Inter_700Bold" },
   toolSub: { fontSize: 12, fontFamily: "Inter_500Medium", marginTop: 2 },
-  notificationBtn: { borderWidth: 1, borderRadius: 16, marginHorizontal: 16, marginBottom: 12, padding: 14, flexDirection: "row", alignItems: "center", gap: 10 },
-  notificationTitle: { fontSize: 14, fontFamily: "Inter_700Bold" },
-  notificationSub: { fontSize: 12, fontFamily: "Inter_500Medium", marginTop: 2 },
-  label: { fontSize: 11, fontFamily: "Inter_700Bold", textTransform: "uppercase" },
+  label: { fontSize: 12, fontFamily: "Inter_700Bold" },
   value: { fontSize: 14, fontFamily: "Inter_600SemiBold", marginBottom: 10 },
-  logout: { marginHorizontal: 16, height: 50, borderRadius: 14, backgroundColor: "#C0392B", alignItems: "center", justifyContent: "center" },
-  logoutText: { color: "#fff", fontSize: 15, fontFamily: "Inter_700Bold" },
+  logout: { marginHorizontal: 16, height: 50, borderRadius: 14, borderWidth: 1, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center" },
+  logoutText: { fontSize: 15, fontFamily: "Inter_700Bold" },
 });

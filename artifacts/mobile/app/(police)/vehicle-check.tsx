@@ -12,6 +12,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCrimeReports, CRIME_TYPE_LABELS, CrimeType } from "@/context/CrimeReportContext";
 import { useTheftReports } from "@/context/TheftReportContext";
+import { useBrandText } from "@/hooks/useBrandText";
 import { useColors } from "@/hooks/useColors";
 import { PlateFlagBanner } from "@/components/PlateFlagBanner";
 import { normalizePlate } from "@/lib/plate";
@@ -35,6 +36,7 @@ interface CheckResult {
 
 export default function VehicleCheckScreen() {
   const colors = useColors();
+  const BRAND_TEXT = useBrandText(PRIMARY);
   const insets = useSafeAreaInsets();
   const { reports } = useCrimeReports();
   const { reports: theftReports, registryCurrent } = useTheftReports();
@@ -66,7 +68,7 @@ export default function VehicleCheckScreen() {
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       <View style={[styles.header, { paddingTop: insets.top + 12, backgroundColor: PRIMARY }]}>
-        <Text style={styles.headerTitle}>Vehicle Crime Check</Text>
+        <Text style={styles.headerTitle}>Vehicle Check</Text>
         <Text style={styles.headerSub}>Check any plate number against crime & theft databases</Text>
       </View>
 
@@ -81,8 +83,8 @@ export default function VehicleCheckScreen() {
               <TextInput
                 value={plate}
                 onChangeText={(t) => { setPlate(t); setSearched(false); setResult(null); }}
-                placeholder="ABJ 234 KA"
-                placeholderTextColor="#B8860B"
+                placeholder="e.g. ABJ 234 KA"
+                placeholderTextColor="#8B6914"
                 style={styles.plateTextInput}
                 autoCapitalize="characters"
                 autoCorrect={false}
@@ -98,9 +100,6 @@ export default function VehicleCheckScreen() {
               <Feather name="search" size={20} color="#fff" />
             </TouchableOpacity>
           </View>
-          <Text style={[styles.searchHint, { color: colors.mutedForeground }]}>
-            Checks against NPF crime records & stolen vehicle reports
-          </Text>
         </View>
 
         {/* Result */}
@@ -139,7 +138,7 @@ export default function VehicleCheckScreen() {
                 <View style={[styles.alertBanner, { backgroundColor: "#FFEBEE", borderColor: "#FFCDD2" }]}>
                   <Feather name="alert-octagon" size={22} color="#C62828" />
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.alertTitle}>⚠ CRIME RECORD FOUND</Text>
+                    <Text style={styles.alertTitle}>Crime Record Found</Text>
                     <Text style={styles.alertSub}>This vehicle is linked to {result.crime.length} crime report{result.crime.length !== 1 ? "s" : ""} in NPF database</Text>
                   </View>
                 </View>
@@ -148,11 +147,11 @@ export default function VehicleCheckScreen() {
                     <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
                       <Text style={[styles.matchTitle, { color: colors.text }]} numberOfLines={2}>{r.title}</Text>
                       <View style={[styles.statusChip, { backgroundColor: STATUS_COLORS[r.status] + "22" }]}>
-                        <Text style={[styles.statusChipText, { color: STATUS_COLORS[r.status] }]}>{r.status}</Text>
+                        <Text style={[styles.statusChipText, { color: colors.text }]}>{(r.status.charAt(0).toUpperCase() + r.status.slice(1)).replaceAll("_", " ")}</Text>
                       </View>
                     </View>
                     <Text style={[styles.matchMeta, { color: colors.mutedForeground }]}>{CRIME_TYPE_LABELS[r.crimeType as CrimeType]} · {r.location}</Text>
-                    <Text style={[styles.matchCase, { color: PRIMARY }]}>{r.caseNumber} · {timeAgo(r.reportedAt)}</Text>
+                    <Text style={[styles.matchCase, { color: BRAND_TEXT }]}>{r.caseNumber} · {timeAgo(r.reportedAt)}</Text>
                   </View>
                 ))}
               </>
@@ -163,7 +162,7 @@ export default function VehicleCheckScreen() {
                 <View style={[styles.alertBanner, { backgroundColor: "#FFF3E0", borderColor: "#FFE0B2" }]}>
                   <Feather name="alert-triangle" size={22} color="#E65100" />
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.alertTitle, { color: "#E65100" }]}>⚠ STOLEN VEHICLE ALERT</Text>
+                    <Text style={[styles.alertTitle, { color: "#B33F00" }]}>Stolen Vehicle Alert</Text>
                     <Text style={[styles.alertSub, { color: "#BF360C" }]}>This vehicle is currently reported stolen</Text>
                   </View>
                 </View>
@@ -176,7 +175,7 @@ export default function VehicleCheckScreen() {
                     {r.reporterName && (
                       <Text style={[styles.matchMeta, { color: colors.mutedForeground }]}>Reporter: {r.reporterName}{r.contactPhone ? ` · ${r.contactPhone}` : ""}</Text>
                     )}
-                    <Text style={[styles.matchMeta, { color: "#E65100" }]} numberOfLines={2}>{r.description}</Text>
+                    <Text style={[styles.matchMeta, { color: colors.warningText }]} numberOfLines={2}>{r.description}</Text>
                   </View>
                 ))}
               </>
@@ -187,15 +186,6 @@ export default function VehicleCheckScreen() {
           </View>
         )}
 
-        {/* Recent Checks History Label */}
-        {!searched && (
-          <View style={[styles.infoBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Feather name="info" size={18} color={colors.mutedForeground} />
-            <Text style={[styles.infoText, { color: colors.mutedForeground }]}>
-              Enter any Nigerian vehicle plate number to instantly check against the NPF crime database and national stolen vehicle registry.
-            </Text>
-          </View>
-        )}
       </ScrollView>
     </View>
   );
@@ -205,7 +195,7 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   header: { paddingHorizontal: 20, paddingBottom: 20 },
   headerTitle: { fontSize: 22, fontFamily: "Inter_700Bold", color: "#fff", marginBottom: 4 },
-  headerSub: { fontSize: 13, fontFamily: "Inter_400Regular", color: "rgba(255,255,255,0.65)" },
+  headerSub: { fontSize: 13, fontFamily: "Inter_400Regular", color: "rgba(255,255,255,0.85)" },
   content: { padding: 16, gap: 14 },
   searchCard: { borderRadius: 16, borderWidth: 1, padding: 18, gap: 14 },
   searchLabel: { fontSize: 15, fontFamily: "Inter_700Bold" },
@@ -215,7 +205,6 @@ const styles = StyleSheet.create({
   plateDivider: { width: 1.5, height: "70%", backgroundColor: "#DAA520" },
   plateTextInput: { flex: 1, paddingHorizontal: 12, paddingVertical: 12, fontSize: 18, fontFamily: "Inter_700Bold", color: "#5C3D00", letterSpacing: 2 },
   checkBtn: { width: 56, borderRadius: 12, alignItems: "center", justifyContent: "center" },
-  searchHint: { fontSize: 12, fontFamily: "Inter_400Regular" },
   resultCard: { flexDirection: "row", alignItems: "flex-start", gap: 14, borderRadius: 16, borderWidth: 1, padding: 16 },
   resultIcon: { width: 52, height: 52, borderRadius: 16, alignItems: "center", justifyContent: "center", flexShrink: 0 },
   clearTitle: { fontSize: 16, fontFamily: "Inter_700Bold", color: "#1B5E20", marginBottom: 4 },
@@ -229,6 +218,4 @@ const styles = StyleSheet.create({
   matchCase: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
   statusChip: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, alignSelf: "flex-start" },
   statusChipText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
-  infoBox: { flexDirection: "row", gap: 12, borderRadius: 14, borderWidth: 1, padding: 16, alignItems: "flex-start" },
-  infoText: { flex: 1, fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 20 },
 });

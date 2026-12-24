@@ -23,6 +23,8 @@ import {
   REFERRAL_STATUS_LABELS,
   useReferrals,
 } from "@/context/ReferralContext";
+import { ScreenHeader } from "@/components/ScreenHeader";
+import { useBrandText } from "@/hooks/useBrandText";
 import { useColors } from "@/hooks/useColors";
 import { usePermissions } from "@/lib/permissions";
 
@@ -66,9 +68,9 @@ export default function ReferralsScreen() {
 
   const agency = user?.agency ?? "frsc";
   const agencyColor = getAgencyById(agency)?.primaryColor ?? colors.primary;
+  const brandText = useBrandText(agencyColor);
   const canAct = can("edit", "referral");
 
-  const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
   const bottomPad = insets.bottom + (Platform.OS === "web" ? 34 : 20);
 
   const inbox = useMemo(() => inboxFor(agency), [inboxFor, agency]);
@@ -129,16 +131,8 @@ export default function ReferralsScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { backgroundColor: agencyColor, paddingTop: topPad + 12 }]}>
-        <View style={styles.headerRow}>
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" onPress={() => router.back()} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-            <Feather name="arrow-left" size={22} color="#fff" />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Referrals</Text>
-          <View style={{ width: 22 }} />
-        </View>
-        <Text style={styles.headerSub}>Cross-agency collaboration</Text>
-
+      <ScreenHeader title="Referrals" subtitle="Cross-agency collaboration" color={agencyColor} />
+      <View style={[styles.tabsBand, { backgroundColor: agencyColor }]}>
         <View style={styles.tabs}>
           {(["inbox", "outbox"] as const).map((t) => {
             const active = tab === t;
@@ -166,10 +160,10 @@ export default function ReferralsScreen() {
         {list.length === 0 ? (
           <View style={styles.empty}>
             <View style={[styles.emptyIcon, { backgroundColor: agencyColor + "12" }]}>
-              <Feather name={tab === "inbox" ? "inbox" : "send"} size={26} color={agencyColor} />
+              <Feather name={tab === "inbox" ? "inbox" : "send"} size={26} color={brandText} />
             </View>
             <Text style={[styles.emptyTitle, { color: colors.text }]}>
-              {tab === "inbox" ? "No referrals received" : "No referrals sent"}
+              {tab === "inbox" ? "No Referrals Received" : "No Referrals Sent"}
             </Text>
             <Text style={[styles.emptySub, { color: colors.mutedForeground }]}>
               {tab === "inbox"
@@ -191,13 +185,13 @@ export default function ReferralsScreen() {
                 <View style={styles.cardTop}>
                   <View style={styles.cardDir}>
                     <Feather name={tab === "inbox" ? "arrow-down-left" : "arrow-up-right"} size={13} color={agColor} />
-                    <Text style={[styles.cardDirText, { color: agColor }]}>
+                    <Text style={[styles.cardDirText, { color: colors.text }]}>
                       {tab === "inbox" ? "From" : "To"} {ag?.shortName ?? counterAgency}
                     </Text>
                   </View>
                   <View style={[styles.statusBadge, { backgroundColor: statusColor(r.status) + "18" }]}>
                     <View style={[styles.statusDot, { backgroundColor: statusColor(r.status) }]} />
-                    <Text style={[styles.statusText, { color: statusColor(r.status) }]}>
+                    <Text style={[styles.statusText, { color: colors.text }]}>
                       {REFERRAL_STATUS_LABELS[r.status]}
                     </Text>
                   </View>
@@ -205,7 +199,7 @@ export default function ReferralsScreen() {
 
                 <View style={styles.cardBody}>
                   <View style={[styles.recordIcon, { backgroundColor: agencyColor + "12" }]}>
-                    <Feather name={RECORD_ICON[r.recordType]} size={16} color={agencyColor} />
+                    <Feather name={RECORD_ICON[r.recordType]} size={16} color={brandText} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.cardTitle, { color: colors.text }]} numberOfLines={2}>
@@ -221,7 +215,7 @@ export default function ReferralsScreen() {
                   {r.snapshot.plate ? (
                     <View style={[styles.plateChip, { backgroundColor: colors.info + "18" }]}>
                       <Feather name="hash" size={11} color={colors.info} />
-                      <Text style={[styles.plateText, { color: colors.info }]}>{r.snapshot.plate}</Text>
+                      <Text style={[styles.plateText, { color: colors.infoText }]}>{r.snapshot.plate}</Text>
                     </View>
                   ) : null}
                   {r.notes.length > 0 && (
@@ -246,7 +240,7 @@ export default function ReferralsScreen() {
               <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
                 <View style={styles.sheetHeader}>
                   <View style={[styles.recordIcon, { backgroundColor: agencyColor + "12" }]}>
-                    <Feather name={RECORD_ICON[selected.recordType]} size={18} color={agencyColor} />
+                    <Feather name={RECORD_ICON[selected.recordType]} size={18} color={brandText} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.sheetTitle, { color: colors.text }]}>{selected.snapshot.title}</Text>
@@ -254,7 +248,7 @@ export default function ReferralsScreen() {
                       {RECORD_LABEL[selected.recordType]}
                     </Text>
                   </View>
-                  <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" onPress={() => setSelectedId(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                  <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" onPress={() => setSelectedId(null)} hitSlop={12}>
                     <Feather name="x" size={20} color={colors.mutedForeground} />
                   </TouchableOpacity>
                 </View>
@@ -269,7 +263,7 @@ export default function ReferralsScreen() {
                   </View>
                   <View style={[styles.statusBadge, { backgroundColor: statusColor(selected.status) + "18" }]}>
                     <View style={[styles.statusDot, { backgroundColor: statusColor(selected.status) }]} />
-                    <Text style={[styles.statusText, { color: statusColor(selected.status) }]}>
+                    <Text style={[styles.statusText, { color: colors.text }]}>
                       {REFERRAL_STATUS_LABELS[selected.status]}
                     </Text>
                   </View>
@@ -280,7 +274,7 @@ export default function ReferralsScreen() {
                     {selected.snapshot.plate ? (
                       <View style={[styles.plateChip, { backgroundColor: colors.info + "18" }]}>
                         <Feather name="hash" size={11} color={colors.info} />
-                        <Text style={[styles.plateText, { color: colors.info }]}>{selected.snapshot.plate}</Text>
+                        <Text style={[styles.plateText, { color: colors.infoText }]}>{selected.snapshot.plate}</Text>
                       </View>
                     ) : null}
                     {selected.snapshot.location ? (
@@ -306,15 +300,15 @@ export default function ReferralsScreen() {
                 {selected.fromAgency === agency || selected.recordType === "theft_report" ? (
                   <TouchableOpacity
                     onPress={() => openRecord(selected)}
-                    style={[styles.openBtn, { borderColor: agencyColor }]}
+                    style={[styles.openBtn, { borderColor: brandText }]}
                   >
-                    <Feather name="external-link" size={15} color={agencyColor} />
-                    <Text style={[styles.openBtnText, { color: agencyColor }]}>Open full record</Text>
+                    <Feather name="external-link" size={15} color={brandText} />
+                    <Text style={[styles.openBtnText, { color: brandText }]}>Open Full Record</Text>
                   </TouchableOpacity>
                 ) : null}
 
                 {/* Notes thread */}
-                <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>NOTES</Text>
+                <Text style={[styles.sectionLabel, { color: colors.text }]}>Notes</Text>
                 {selected.notes.length === 0 ? (
                   <Text style={[styles.noNotes, { color: colors.mutedForeground }]}>No notes yet.</Text>
                 ) : (
@@ -325,7 +319,7 @@ export default function ReferralsScreen() {
                         <View style={styles.noteHead}>
                           <Text style={[styles.noteAuthor, { color: colors.text }]}>{n.authorName}</Text>
                           <View style={[styles.noteAgency, { backgroundColor: nColor + "1A" }]}>
-                            <Text style={[styles.noteAgencyText, { color: nColor }]}>
+                            <Text style={[styles.noteAgencyText, { color: colors.text }]}>
                               {getAgencyById(n.agency)?.shortName ?? n.agency}
                             </Text>
                           </View>
@@ -366,8 +360,8 @@ export default function ReferralsScreen() {
                           {selected.status === "pending"
                             ? "Acknowledge"
                             : selected.status === "acknowledged"
-                              ? "Mark as actioned"
-                              : "Close referral"}
+                              ? "Mark As Actioned"
+                              : "Close Referral"}
                         </Text>
                       </TouchableOpacity>
                     )}
@@ -384,12 +378,10 @@ export default function ReferralsScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  header: { paddingHorizontal: 16, paddingBottom: 16, borderBottomLeftRadius: 18, borderBottomRightRadius: 18 },
-  headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  headerTitle: { fontSize: 18, fontFamily: "Inter_700Bold", color: "#fff" },
-  headerSub: { fontSize: 12, fontFamily: "Inter_400Regular", color: "rgba(255,255,255,0.75)", marginTop: 2 },
-  tabs: { flexDirection: "row", gap: 8, marginTop: 16 },
-  tab: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, flex: 1, paddingVertical: 9, borderRadius: 10 },
+  // The Inbox / Sent switch continues the header band below ScreenHeader.
+  tabsBand: { paddingHorizontal: 16, paddingBottom: 16 },
+  tabs: { flexDirection: "row", gap: 8 },
+  tab: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, flex: 1, paddingVertical: 9, minHeight: 44, borderRadius: 10 },
   tabText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
   tabBadge: { minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5, alignItems: "center", justifyContent: "center" },
   tabBadgeText: { fontSize: 11, fontFamily: "Inter_700Bold" },
@@ -427,13 +419,13 @@ const styles = StyleSheet.create({
   sheetMeta: { fontSize: 12, fontFamily: "Inter_400Regular", marginBottom: 16 },
   openBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderWidth: 1.5, borderRadius: 11, paddingVertical: 12, marginBottom: 20 },
   openBtnText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
-  sectionLabel: { fontSize: 11, fontFamily: "Inter_600SemiBold", letterSpacing: 0.6, marginBottom: 10 },
+  sectionLabel: { fontSize: 13, fontFamily: "Inter_700Bold", marginBottom: 10 },
   noNotes: { fontSize: 13, fontFamily: "Inter_400Regular", marginBottom: 16 },
   note: { borderRadius: 11, padding: 12, marginBottom: 10 },
   noteHead: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 5 },
   noteAuthor: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   noteAgency: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 5 },
-  noteAgencyText: { fontSize: 10, fontFamily: "Inter_700Bold" },
+  noteAgencyText: { fontSize: 11, fontFamily: "Inter_700Bold" },
   noteText: { fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 20 },
   noteTime: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 5 },
   noteInputRow: { flexDirection: "row", gap: 8, marginTop: 6, marginBottom: 14 },

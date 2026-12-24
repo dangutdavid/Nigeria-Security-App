@@ -16,6 +16,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAgency } from "@/context/AgencyContext";
 import { useAuth, UserRole, UserStatus } from "@/context/AuthContext";
 import { useIncidents } from "@/context/IncidentContext";
+import { ScreenHeader } from "@/components/ScreenHeader";
+import { useBrandText } from "@/hooks/useBrandText";
 import { useColors } from "@/hooks/useColors";
 import { scopeToAgency, usePermissions } from "@/lib/permissions";
 
@@ -28,20 +30,21 @@ const ROLE_LABEL: Record<UserRole, string> = {
   super_admin: "Super Admin",
 };
 
-const ROLE_COLOR: Record<UserRole, string> = {
-  citizen: "#6B7A8A",
-  officer: "#2C7BE5",
-  supervisor: "#C8960C",
-  commander: "#1B5E3B",
-  admin: "#5C6BC0",
-  super_admin: "#7B2CBF",
-};
+/** Role and status colours from the theme, so they read on light and dark cards. */
+function roleColors(colors: ReturnType<typeof useColors>): Record<UserRole, string> {
+  return {
+    citizen: colors.mutedForeground,
+    officer: colors.infoText,
+    supervisor: colors.secondaryText,
+    commander: colors.tint,
+    admin: colors.text,
+    super_admin: colors.text,
+  };
+}
 
-const STATUS_COLOR: Record<UserStatus, string> = {
-  active: "#27AE60",
-  inactive: "#6B7A8A",
-  suspended: "#C0392B",
-};
+function statusColors(colors: ReturnType<typeof useColors>): Record<UserStatus, string> {
+  return { active: colors.successText, inactive: colors.mutedForeground, suspended: colors.fatal };
+}
 
 type RoleFilter = "all" | UserRole;
 
@@ -65,12 +68,14 @@ export default function UsersScreen() {
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
   const [sortBy, setSortBy] = useState<"role" | "reports" | "name">("role");
 
-  const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
   const bottomPad = insets.bottom + (Platform.OS === "web" ? 34 : 20);
 
   const canManage = can("manage_users", "user");
   const isFrsc = user?.agency === "frsc";
   const agencyColor = (user ? getAgencyById(user.agency)?.primaryColor : undefined) ?? colors.primary;
+  const brandText = useBrandText(agencyColor);
+  const ROLE_COLOR = roleColors(colors);
+  const STATUS_COLOR = statusColors(colors);
   const { incidents } = useIncidents();
 
   // Data tenancy: a user only ever sees officers within their own agency.
@@ -118,22 +123,11 @@ export default function UsersScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      {/* Header */}
-      <View
-        style={[
-          styles.header,
-          { backgroundColor: agencyColor, paddingTop: topPad + 12 },
-        ]}
-      >
-        <View style={styles.headerRow}>
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back"
-            onPress={() => router.back()}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            <Feather name="arrow-left" size={22} color="#fff" />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>User Management</Text>
-          {canManage ? (
+      <ScreenHeader
+        title="User Management"
+        color={agencyColor}
+        right={
+          canManage ? (
             <TouchableOpacity accessibilityRole="button" accessibilityLabel="Add user"
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -143,18 +137,17 @@ export default function UsersScreen() {
             >
               <Feather name="user-plus" size={18} color="#fff" />
             </TouchableOpacity>
-          ) : (
-            <View style={{ width: 36 }} />
-          )}
-        </View>
-
-        {/* Stats row */}
+          ) : null
+        }
+      />
+      {/* Stats continue the header band below ScreenHeader. */}
+      <View style={[styles.header, { backgroundColor: agencyColor }]}>
         <View style={styles.statsRow}>
           <StatChip label="Total" value={stats.total} />
-          <StatChip label="Active" value={stats.active} color="#6EE39B" />
-          <StatChip label="Inactive" value={stats.inactive} color="#FFC97A" />
+          <StatChip label="Active" value={stats.active} />
+          <StatChip label="Inactive" value={stats.inactive} />
           <StatChip label="Officers" value={stats.officers} />
-          {isFrsc && <StatChip label="Reports" value={incidents.length} color="#A78BFA" />}
+          {isFrsc && <StatChip label="Incidents" value={incidents.length} />}
         </View>
       </View>
 
@@ -195,7 +188,7 @@ export default function UsersScreen() {
               <Text
                 style={[
                   styles.chipText,
-                  { color: active ? "#fff" : colors.mutedForeground },
+                  { color: active ? "#fff" : colors.text },
                 ]}
               >
                 {tab.label}
@@ -215,9 +208,10 @@ export default function UsersScreen() {
             <Pressable
               key={key}
               onPress={() => setSortBy(key)}
-              style={[styles.sortChip, { backgroundColor: active ? agencyColor + "15" : "transparent", borderColor: active ? agencyColor : colors.border }]}
+              hitSlop={{ top: 8, bottom: 8 }}
+              style={[styles.sortChip, { backgroundColor: active ? agencyColor + "15" : "transparent", borderColor: active ? brandText : colors.border }]}
             >
-              <Text style={[styles.sortChipText, { color: active ? agencyColor : colors.mutedForeground }]}>{label}</Text>
+              <Text style={[styles.sortChipText, { color: active ? brandText : colors.text }]}>{label}</Text>
             </Pressable>
           );
         })}
@@ -230,7 +224,7 @@ export default function UsersScreen() {
         contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: bottomPad, paddingTop: 8 }}
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Feather name="users" size={40} color={colors.border} />
+            <Feather name="users" size={40} color={colors.mutedForeground} />
             <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
               No users found
             </Text>
@@ -286,8 +280,8 @@ export default function UsersScreen() {
                 </View>
                 {(incidentCountByUser[item.id] ?? 0) > 0 && (
                   <View style={[styles.incidentBadge, { backgroundColor: agencyColor + "18" }]}>
-                    <Feather name="alert-triangle" size={10} color={agencyColor} />
-                    <Text style={[styles.incidentBadgeText, { color: agencyColor }]}>
+                    <Feather name="alert-triangle" size={10} color={brandText} />
+                    <Text style={[styles.incidentBadgeText, { color: brandText }]}>
                       {incidentCountByUser[item.id]} report{incidentCountByUser[item.id] !== 1 ? "s" : ""}
                     </Text>
                   </View>
@@ -297,7 +291,7 @@ export default function UsersScreen() {
 
             {/* Right: chevron */}
             {canManage && (
-              <Feather name="chevron-right" size={18} color={colors.border} />
+              <Feather name="chevron-right" size={18} color={colors.mutedForeground} />
             )}
           </TouchableOpacity>
         )}
@@ -306,18 +300,10 @@ export default function UsersScreen() {
   );
 }
 
-function StatChip({
-  label,
-  value,
-  color,
-}: {
-  label: string;
-  value: number;
-  color?: string;
-}) {
+function StatChip({ label, value }: { label: string; value: number }) {
   return (
     <View style={statStyles.chip}>
-      <Text style={[statStyles.value, color ? { color } : {}]}>{value}</Text>
+      <Text style={statStyles.value}>{value}</Text>
       <Text style={statStyles.label}>{label}</Text>
     </View>
   );
@@ -336,7 +322,7 @@ const statStyles = StyleSheet.create({
   label: {
     fontSize: 11,
     fontFamily: "Inter_400Regular",
-    color: "rgba(255,255,255,0.65)",
+    color: "rgba(255,255,255,0.85)",
     marginTop: 2,
   },
 });
@@ -349,21 +335,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 16,
   },
-  headerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 16,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontFamily: "Inter_700Bold",
-    color: "#fff",
-  },
   addBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -394,6 +369,7 @@ const styles = StyleSheet.create({
   },
   filterRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     paddingHorizontal: 14,
     paddingVertical: 10,
     gap: 8,
@@ -424,6 +400,8 @@ const styles = StyleSheet.create({
   chip: {
     paddingHorizontal: 12,
     paddingVertical: 6,
+    minHeight: 44,
+    justifyContent: "center",
     borderRadius: 20,
     borderWidth: 1,
   },

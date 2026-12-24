@@ -30,9 +30,10 @@ const SAMPLE_DATABASE = demoAccountsEnabled();
 const RECENT_KEY = "@frsc_recent_plates";
 
 const STATUS_COLOR: Record<VehicleStatus, string> = {
-  valid: "#27AE60",
-  expired: "#E67E22",
-  suspended: "#C0392B",
+  // Dark enough to read on the pale STATUS_BG tints below (4.5:1).
+  valid: "#1A7A43",
+  expired: "#B45309",
+  suspended: "#A93226",
   stolen: "#8B0000",
 };
 
@@ -190,11 +191,11 @@ export default function VehicleLookupScreen() {
 
           {/* Search bar */}
           <View style={[styles.searchBox, { backgroundColor: "rgba(255,255,255,0.15)" }]}>
-            <Feather name="search" size={18} color="rgba(255,255,255,0.7)" />
+            <Feather name="search" size={18} color="rgba(255,255,255,0.9)" />
             <TextInput
               style={styles.searchInput}
               placeholder="Enter plate number e.g. AGL 234 KJ"
-              placeholderTextColor="rgba(255,255,255,0.5)"
+              placeholderTextColor="rgba(255,255,255,0.9)"
               value={query}
               onChangeText={setQuery}
               autoCapitalize="characters"
@@ -204,7 +205,7 @@ export default function VehicleLookupScreen() {
             />
             {query.length > 0 && (
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Clear" onPress={() => { setQuery(""); setResult(null); setLogged(false); }}>
-                <Feather name="x" size={16} color="rgba(255,255,255,0.7)" />
+                <Feather name="x" size={16} color="rgba(255,255,255,0.9)" />
               </TouchableOpacity>
             )}
           </View>
@@ -248,10 +249,10 @@ export default function VehicleLookupScreen() {
                       <TouchableOpacity
                         key={p}
                         onPress={() => { setQuery(p); handleSearch(p); }}
-                        style={[styles.quickChip, { backgroundColor: colors.primary + "15", borderColor: colors.primary + "40" }]}
+                        style={[styles.quickChip, { backgroundColor: colors.primary + "15", borderColor: colors.tint + "40" }]}
                       >
-                        <Feather name="clock" size={12} color={colors.primary} />
-                        <Text style={[styles.quickChipText, { color: colors.primary }]}>{p}</Text>
+                        <Feather name="clock" size={12} color={colors.tint} />
+                        <Text style={[styles.quickChipText, { color: colors.tint }]}>{p}</Text>
                       </TouchableOpacity>
                     ))}
                   </View>
@@ -306,13 +307,13 @@ export default function VehicleLookupScreen() {
             <View style={{ paddingHorizontal: 14, gap: 14 }}>
               {/* Flags */}
               {vehicle.flags.length > 0 && (
-                <View style={[styles.flagsBox, { backgroundColor: "#FDEAEA", borderColor: "#C0392B30" }]}>
+                <View style={[styles.flagsBox, { backgroundColor: colors.fatalLight, borderColor: colors.fatal + "30" }]}>
                   <View style={styles.flagsHeader}>
-                    <Feather name="alert-triangle" size={16} color="#C0392B" />
-                    <Text style={styles.flagsTitle}>ALERTS</Text>
+                    <Feather name="alert-triangle" size={16} color={colors.fatal} />
+                    <Text style={[styles.flagsTitle, { color: colors.fatal }]}>Alerts</Text>
                   </View>
                   {vehicle.flags.map((f, i) => (
-                    <Text key={i} style={styles.flagText}>• {f}</Text>
+                    <Text key={i} style={[styles.flagText, { color: colors.fatal }]}>• {f}</Text>
                   ))}
                 </View>
               )}
@@ -493,7 +494,7 @@ function DetailRow({
       <Text
         style={[
           styles.detailValue,
-          { color: highlight ? "#C0392B" : colors.text },
+          { color: highlight ? colors.fatal : colors.text },
         ]}
         numberOfLines={2}
       >
@@ -522,7 +523,7 @@ function StatusDetailRow({
       <Text style={[styles.detailLabel, { color: colors.mutedForeground }]}>{label}</Text>
       <View style={[styles.statusBadge, { backgroundColor: STATUS_BG[status] }]}>
         <Text style={[styles.statusBadgeText, { color: STATUS_COLOR[status] }]}>
-          {status.toUpperCase()}
+          {status.charAt(0).toUpperCase() + status.slice(1)}
         </Text>
       </View>
     </View>
@@ -549,7 +550,7 @@ const styles = StyleSheet.create({
   headerSub: {
     fontSize: 12,
     fontFamily: "Inter_400Regular",
-    color: "rgba(255,255,255,0.65)",
+    color: "rgba(255,255,255,0.85)",
     textAlign: "center",
     marginBottom: 14,
   },
@@ -654,15 +655,12 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   flagsTitle: {
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: "Inter_700Bold",
-    color: "#C0392B",
-    letterSpacing: 0.6,
   },
   flagText: {
     fontSize: 13,
     fontFamily: "Inter_600SemiBold",
-    color: "#C0392B",
   },
   card: {
     borderRadius: 14,

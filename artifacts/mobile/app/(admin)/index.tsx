@@ -8,6 +8,7 @@ import { MetricCard } from "@/components/MetricCard";
 import { NotificationAccessCard } from "@/components/NotificationAccessCard";
 import { useAgency } from "@/context/AgencyContext";
 import { useReferrals } from "@/context/ReferralContext";
+import { useBrandText } from "@/hooks/useBrandText";
 import { useColors } from "@/hooks/useColors";
 import { CitizenIncidentReceipt } from "@/services/citizenIncidentApi";
 import { listReports } from "@/services/reportRepository";
@@ -16,6 +17,7 @@ export default function AdminDashboard() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const adminText = useBrandText("#344054");
   const { referrals } = useReferrals();
   const { agencies } = useAgency();
   const [reports, setReports] = useState<CitizenIncidentReceipt[]>([]);
@@ -40,21 +42,22 @@ export default function AdminDashboard() {
     <ScrollView style={[styles.root, { backgroundColor: colors.background }]} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 110 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}>
       <View style={styles.hero}><Text style={styles.kicker}>ADMIN CONTROL</Text><Text style={styles.heroTitle}>Cross-agency overview</Text><Text style={styles.heroSub}>Citizen reports, agency workload, referrals, users, and activity.</Text></View>
       <NotificationAccessCard accentColor="#344054" />
-      <View style={styles.row}><MetricCard label="Total citizen reports" value={metrics.total} icon="file-text" color="#344054" bgColor="#34405418" /><MetricCard label="High emergency" value={metrics.high} icon="alert-octagon" color="#C0392B" bgColor="#FEE8E8" /></View>
+      {/* The page's actions first, above the figures. */}
+      <View style={styles.quickRow}>
+        <TouchableOpacity style={styles.primaryBtn} onPress={() => router.push("/(admin)/incidents" as any)}><Feather name="file-text" size={17} color="#fff" /><Text style={styles.primaryText}>All Incidents</Text></TouchableOpacity>
+        <TouchableOpacity style={[styles.secondaryBtn, { borderColor: colors.border, backgroundColor: colors.card }]} onPress={() => router.push("/(admin)/agencies" as any)}><Feather name="bar-chart-2" size={17} color={adminText} /><Text style={[styles.secondaryText, { color: adminText }]}>Agencies</Text></TouchableOpacity>
+      </View>
+      <TouchableOpacity style={[styles.auditBtn, { borderColor: colors.border, backgroundColor: colors.card }]} onPress={() => router.push("/(admin)/audit" as any)}>
+        <Feather name="activity" size={17} color={adminText} />
+        <Text style={[styles.secondaryText, { color: adminText }]}>Audit Log</Text>
+      </TouchableOpacity>
+      <View style={styles.row}><MetricCard label="Total citizen reports" value={metrics.total} icon="file-text" color={adminText} bgColor="#34405418" /><MetricCard label="High priority" value={metrics.high} icon="alert-octagon" color="#C0392B" bgColor="#FEE8E8" /></View>
       <View style={styles.row}><MetricCard label="Pending triage" value={metrics.triage} icon="clock" color="#C8960C" bgColor="#FFF8DC" /><MetricCard label="In progress" value={metrics.progress} icon="activity" color="#7C3AED" bgColor="#7C3AED18" /></View>
       <View style={styles.row}><MetricCard label="Resolved / closed" value={metrics.resolved} icon="check-circle" color="#27AE60" bgColor="#E8F8EE" /><MetricCard label="Referrals" value={referrals.length} icon="git-pull-request" color="#2C7BE5" bgColor="#2C7BE518" /></View>
       <View style={[styles.agencyCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <Text style={[styles.sectionTitle, { color: colors.text }]}>Reports by agency</Text>
-        {metrics.byAgency.map(([label, value]) => <View key={label} style={styles.agencyRow}><Text style={[styles.agencyLabel, { color: colors.mutedForeground }]}>{label}</Text><Text style={[styles.agencyValue, { color: colors.text }]}>{value}</Text></View>)}
+        {metrics.byAgency.map(([label, value]) => <View key={label} style={[styles.agencyRow, { borderTopColor: colors.border }]}><Text style={[styles.agencyLabel, { color: colors.mutedForeground }]}>{label}</Text><Text style={[styles.agencyValue, { color: colors.text }]}>{value}</Text></View>)}
       </View>
-      <View style={styles.quickRow}>
-        <TouchableOpacity style={styles.primaryBtn} onPress={() => router.push("/(admin)/incidents" as any)}><Feather name="file-text" size={17} color="#fff" /><Text style={styles.primaryText}>All incidents</Text></TouchableOpacity>
-        <TouchableOpacity style={[styles.secondaryBtn, { borderColor: colors.border, backgroundColor: colors.card }]} onPress={() => router.push("/(admin)/agencies" as any)}><Feather name="bar-chart-2" size={17} color="#344054" /><Text style={styles.secondaryText}>Workload</Text></TouchableOpacity>
-      </View>
-      <TouchableOpacity style={[styles.auditBtn, { borderColor: colors.border, backgroundColor: colors.card }]} onPress={() => router.push("/(admin)/audit" as any)}>
-        <Feather name="activity" size={17} color="#344054" />
-        <Text style={styles.secondaryText}>Open audit trail</Text>
-      </TouchableOpacity>
     </ScrollView>
   );
 }
@@ -68,13 +71,13 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", gap: 10, marginBottom: 10 },
   agencyCard: { borderWidth: 1, borderRadius: 16, padding: 16, marginVertical: 8 },
   sectionTitle: { fontSize: 16, fontFamily: "Inter_700Bold", marginBottom: 8 },
-  agencyRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 8, borderTopWidth: 1, borderTopColor: "rgba(0,0,0,0.06)" },
+  agencyRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 8, borderTopWidth: 1 },
   agencyLabel: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   agencyValue: { fontSize: 14, fontFamily: "Inter_700Bold" },
-  quickRow: { flexDirection: "row", gap: 10, marginTop: 8 },
-  auditBtn: { minHeight: 50, borderRadius: 14, borderWidth: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 10 },
+  quickRow: { flexDirection: "row", gap: 10 },
+  auditBtn: { minHeight: 50, borderRadius: 14, borderWidth: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 10, marginBottom: 14 },
   primaryBtn: { flex: 1, height: 50, borderRadius: 14, backgroundColor: "#344054", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
   primaryText: { color: "#fff", fontSize: 14, fontFamily: "Inter_700Bold" },
   secondaryBtn: { flex: 1, height: 50, borderRadius: 14, borderWidth: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
-  secondaryText: { color: "#344054", fontSize: 14, fontFamily: "Inter_700Bold" },
+  secondaryText: { fontSize: 14, fontFamily: "Inter_700Bold" },
 });
