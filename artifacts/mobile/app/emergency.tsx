@@ -1,11 +1,9 @@
 import { Feather } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
-import * as Location from "expo-location";
 import { useRouter } from "expo-router";
 import React, { useMemo, useRef, useState } from "react";
 import {
-  Linking,
   ScrollView,
   Share,
   StyleSheet,
@@ -20,6 +18,8 @@ import { useColors } from "@/hooks/useColors";
 import { rememberReportKey } from "@/services/myReportKeys";
 import { submitReportOnline } from "@/services/reportRepository";
 import { confirmAction, notify } from "@/utils/confirm";
+import { readAlertPosition } from "@/utils/alertPosition";
+import { dial } from "@/utils/dial";
 import { randomId } from "@/utils/randomId";
 
 type ContactType = "hotline" | "ambulance" | "road" | "disaster";
@@ -135,24 +135,27 @@ export default function EmergencyScreen() {
   async function sendAlert() {
     setAlertSending(true);
     try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== "granted") {
-        notSent("The alert needs your location and location access is off.");
+      const phone = alertPhone.trim();
+      // Bounded wait: without a position the alert still goes when there is
+      // a callback number, because the server needs only a way to reach you.
+      const position = await readAlertPosition();
+      if (!position && !phone) {
+        notSent("Your location could not be read. Type a callback number and send again.");
         return;
       }
-      const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-      const position = `${coords.latitude.toFixed(5)}, ${coords.longitude.toFixed(5)}`;
-      const phone = alertPhone.trim();
+      const where = position
+        ? `GPS ${position.latitude.toFixed(5)}, ${position.longitude.toFixed(5)}`
+        : "Position unavailable";
       if (!alertKey.current) alertKey.current = randomId("sos");
       const receipt = await submitReportOnline({
         clientId: alertKey.current,
         incidentType: "emergency_alert",
         description: `Emergency alert sent from the app.${phone ? ` Callback number: ${phone}` : " No callback number given."}`,
-        location: `GPS ${position}`,
-        latitude: coords.latitude,
-        longitude: coords.longitude,
-        accuracy: coords.accuracy ?? undefined,
-        locationSource: "gps",
+        location: where,
+        latitude: position?.latitude,
+        longitude: position?.longitude,
+        accuracy: position?.accuracy,
+        locationSource: position ? "gps" : "manual",
         emergencyLevel: "critical",
         suggestedAgency: "police",
       });
@@ -165,7 +168,7 @@ export default function EmergencyScreen() {
       setAlertReference(receipt.reference);
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch {
-      notSent("Your location could not be read.");
+      notSent("The alert could not be sent.");
     } finally {
       setAlertSending(false);
     }
@@ -183,14 +186,8 @@ export default function EmergencyScreen() {
   }
 
   async function callNumber(number: string) {
-    await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-    const url = `tel:${number.replace(/[^+\d]/g, "")}`;
-    const canOpen = await Linking.canOpenURL(url);
-    if (canOpen) {
-      await Linking.openURL(url);
-      return;
-    }
-    notify("Calling is unavailable", `Dial ${number} from your phone.`);
+    await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => undefined);
+    if (!(await dial(number))) notify("Calling is unavailable", `Dial ${number} from your phone.`);
   }
 
   async function copyNumber(contact: EmergencyContact) {
@@ -204,7 +201,14 @@ export default function EmergencyScreen() {
     const body = EMERGENCY_CONTACTS.map(
       (contact) => `${contact.name} (${contact.agency}): ${contact.number}`,
     ).join("\n");
-    await Share.share({ message: `Nigeria emergency contacts\n\n${body}` });
+    const message = `Nigeria emergency contacts\n\n${body}`;
+    try {
+      await Share.share({ message });
+    } catch {
+      // Some browsers cannot share: copy the list instead.
+      await Clipboard.setStringAsync(message).catch(() => undefined);
+      notify("Contacts copied", "Sharing is not available here, so the list was copied. Paste it where you need it.");
+    }
   }
 
   return (

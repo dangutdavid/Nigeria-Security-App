@@ -9,7 +9,6 @@ import {
   ActivityIndicator,
   Image,
   KeyboardAvoidingView,
-  Linking,
   Platform,
   ScrollView,
   StyleSheet,
@@ -22,6 +21,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import { useTheftReports } from "@/context/TheftReportContext";
 import { shouldUseApi } from "@/services/apiConfig";
+import { dial } from "@/utils/dial";
 import { notify } from "@/utils/confirm";
 
 const COLORS_LIST = [
@@ -194,9 +194,7 @@ export default function ReportTheftScreen() {
   }
 
   async function call112() {
-    const canOpen = await Linking.canOpenURL("tel:112");
-    if (canOpen) await Linking.openURL("tel:112");
-    else notify("Calling is unavailable", "Dial 112 from your phone.");
+    if (!(await dial("112"))) notify("Calling is unavailable", "Dial 112 from your phone.");
   }
 
   if (submittedReport && showResult && outcome !== "sent") {

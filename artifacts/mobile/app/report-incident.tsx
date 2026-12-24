@@ -10,7 +10,6 @@ import {
   ActivityIndicator,
   Image,
   KeyboardAvoidingView,
-  Linking,
   Platform,
   ScrollView,
   StyleSheet,
@@ -43,6 +42,7 @@ import {
   watchWaitingReports,
 } from "@/services/reportRepository";
 import { uploadReportPhoto } from "@/services/evidenceRepository";
+import { dial } from "@/utils/dial";
 import { notify } from "@/utils/confirm";
 
 // Broad, citizen-friendly categories shown first; the detailed type grid is
@@ -335,9 +335,7 @@ export default function CitizenIncidentReportScreen() {
   }
 
   async function call112() {
-    const canOpen = await Linking.canOpenURL("tel:112");
-    if (canOpen) await Linking.openURL("tel:112");
-    else notify("Calling is unavailable", "Dial 112 from your phone.");
+    if (!(await dial("112"))) notify("Calling is unavailable", "Dial 112 from your phone.");
   }
 
   // A kept report that has since gone shows the same receipt as one sent at once.
