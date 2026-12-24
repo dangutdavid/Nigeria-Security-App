@@ -18,8 +18,12 @@ import {
   formatCitizenIncidentStatus,
   seedCitizenReportsForAgencyMock,
 } from "@/services/citizenIncidentApi";
-import { demoAccountsEnabled } from "@/services/apiConfig";
-import { listReports, updateReportStatus } from "@/services/reportRepository";
+import { demoAccountsEnabled, shouldUseApi } from "@/services/apiConfig";
+import { listReportsByAgency, updateReportStatus } from "@/services/reportRepository";
+import { notifyNotSaved } from "@/utils/confirm";
+
+/** Sample reports exist only in the demonstration build that has no server. */
+const canMakeDemoReports = () => demoAccountsEnabled() && !shouldUseApi();
 
 const BUILT_IN_AGENCIES = new Set(["frsc", "police", "vio", "civil_defence", "admin"]);
 const STATUS_FLOW: Record<CitizenIncidentStatus, CitizenIncidentStatus | null> = {
@@ -53,9 +57,9 @@ export default function AgencyWorkspaceScreen() {
 
   const load = useCallback(async () => {
     if (!user) return;
-    const allReports = await listReports();
-    const agencyReports = allReports.filter((report) => report.suggestedAgency === user.agency);
-    if (agencyReports.length === 0 && agency && !BUILT_IN_AGENCIES.has(user.agency)) {
+    // The agency's own list: the full list is for administrators only.
+    const agencyReports = await listReportsByAgency(user.agency);
+    if (agencyReports.length === 0 && agency && !BUILT_IN_AGENCIES.has(user.agency) && canMakeDemoReports()) {
       const seeded = await seedCitizenReportsForAgencyMock(agency, user.name);
       setReports(seeded);
       return;
@@ -104,6 +108,8 @@ export default function AgencyWorkspaceScreen() {
     if (updated) {
       setReports((current) => current.map((item) => (item.reference === updated.reference ? updated : item)));
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } else {
+      notifyNotSaved();
     }
   }
 
@@ -266,9 +272,11 @@ export default function AgencyWorkspaceScreen() {
           <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
             This workspace is ready for agency-specific reports when Admin routing or the backend contract starts assigning citizen incidents to {agency?.shortName ?? user.agency}.
           </Text>
-          <TouchableOpacity style={[styles.emptyBtn, { backgroundColor: accent }]} onPress={generateDemoReports} disabled={seeding} activeOpacity={0.84}>
-            <Text style={styles.emptyBtnText}>{seeding ? "Preparing..." : "Generate Demo Reports"}</Text>
-          </TouchableOpacity>
+          {canMakeDemoReports() ? (
+            <TouchableOpacity style={[styles.emptyBtn, { backgroundColor: accent }]} onPress={generateDemoReports} disabled={seeding} activeOpacity={0.84}>
+              <Text style={styles.emptyBtnText}>{seeding ? "Preparing..." : "Generate Demo Reports"}</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
       ) : null}
       </ScrollView>

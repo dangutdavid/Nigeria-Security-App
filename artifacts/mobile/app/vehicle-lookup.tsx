@@ -18,6 +18,8 @@ import { lookupVehicle, VehicleRecord, VehicleStatus } from "@/data/vehicleDb";
 import { useColors } from "@/hooks/useColors";
 import { usePatrol } from "@/context/PatrolContext";
 import { useIncidents } from "@/context/IncidentContext";
+import { useAuth } from "@/context/AuthContext";
+import { mayOpenStaffScreen } from "@/utils/staffScreens";
 import { PlateFlagBanner } from "@/components/PlateFlagBanner";
 import { notify } from "@/utils/confirm";
 import { demoAccountsEnabled } from "@/services/apiConfig";
@@ -62,6 +64,9 @@ export default function VehicleLookupScreen() {
   const router = useRouter();
   const { activeSession, addEncounter } = usePatrol();
   const { incidents } = useIncidents();
+  const { user } = useAuth();
+  // Case pages are for the road safety corps; others see the incidents without a link.
+  const canOpenCase = !!user && mayOpenStaffScreen("case/[id]", user);
 
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<VehicleRecord | null | "not_found">(null);
@@ -148,6 +153,7 @@ export default function VehicleLookupScreen() {
                       key={inc.id}
                       style={[styles.relatedRow, { borderTopColor: colors.warning + "30" }]}
                       onPress={() => router.push(`/case/${inc.id}` as any)}
+                      disabled={!canOpenCase}
                       activeOpacity={0.75}
                     >
                       <View style={{ flex: 1 }}>
@@ -156,7 +162,7 @@ export default function VehicleLookupScreen() {
                           {inc.severity.toUpperCase()} · {new Date(inc.dateTime).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
                         </Text>
                       </View>
-                      <Feather name="chevron-right" size={14} color={colors.mutedForeground} />
+                      {canOpenCase && <Feather name="chevron-right" size={14} color={colors.mutedForeground} />}
                     </TouchableOpacity>
                   ))}
                 </View>

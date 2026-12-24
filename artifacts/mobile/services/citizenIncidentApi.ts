@@ -680,16 +680,18 @@ export async function submitCitizenIncidentMock(
   return normalizeCitizenIncidentReport(receipt);
 }
 
+/** The bundled sample reports, only where sample data is allowed (never in a release build). */
+function sampleCitizenReports(): CitizenIncidentReceipt[] {
+  return demoAccountsEnabled() ? SEED_CITIZEN_REPORTS : [];
+}
+
 async function readCitizenIncidentReports(): Promise<CitizenIncidentReceipt[]> {
   const raw = await AsyncStorage.getItem(STORAGE_KEY);
   const reports: CitizenIncidentReceipt[] = raw ? JSON.parse(raw) : [];
-  // Sample reports exist only where sample data is allowed: elsewhere a
-  // reference such as CIR-FRS001 would "find" an invented report.
-  const seeds = demoAccountsEnabled() ? SEED_CITIZEN_REPORTS : [];
-  if (!Array.isArray(reports)) return seeds.map(normalizeCitizenIncidentReport);
+  if (!Array.isArray(reports)) return sampleCitizenReports().map(normalizeCitizenIncidentReport);
 
   const storedIds = new Set(reports.map((report) => report.id));
-  const seedsToAdd = seeds.filter((seed) => !storedIds.has(seed.id));
+  const seedsToAdd = sampleCitizenReports().filter((seed) => !storedIds.has(seed.id));
   const next = seedsToAdd.length > 0 ? [...reports, ...seedsToAdd] : reports;
   if (seedsToAdd.length > 0) await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   return next.map(normalizeCitizenIncidentReport);

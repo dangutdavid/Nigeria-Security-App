@@ -330,6 +330,8 @@ export function InspectionProvider({ children }: { children: React.ReactNode }) 
       });
     },
     () => setInspections([]),
+    undefined,
+    "vio",
   );
 
   const addInspection = useCallback(async (data: Omit<InspectionReport, "id" | "certNumber" | "inspectedAt">): Promise<InspectionReport> => {

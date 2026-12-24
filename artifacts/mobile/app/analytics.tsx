@@ -194,7 +194,9 @@ export default function AnalyticsScreen() {
       rangeFilter === "7" ? 7 * 86400000 : rangeFilter === "30" ? 30 * 86400000 : rangeFilter === "90" ? 90 * 86400000 : 0;
     return incidents.filter((inc) => {
       const matchesType = typeFilter === "all" || inc.type === typeFilter;
-      const matchesStatus = statusFilter === "all" || inc.status === statusFilter;
+      // "Open" is every case not closed yet, as on the Cases tab.
+      const matchesStatus =
+        statusFilter === "all" || (statusFilter === "open" ? inc.status !== "closed" : inc.status === statusFilter);
       const matchesQuery =
         !query.trim() ||
         [inc.title, inc.location, inc.lga, inc.state, inc.description]
@@ -325,11 +327,11 @@ export default function AnalyticsScreen() {
   }, [incidents]);
 
   const totalCasualties = filteredIncidents.reduce((sum, i) => sum + i.victims.length, 0);
-  const fatalVictims = incidents.reduce(
+  const fatalVictims = filteredIncidents.reduce(
     (sum, i) => sum + i.victims.filter((v) => v.condition === "fatal").length,
     0
   );
-  const seriousVictims = incidents.reduce(
+  const seriousVictims = filteredIncidents.reduce(
     (sum, i) => sum + i.victims.filter((v) => v.condition === "critical" || v.condition === "injured").length,
     0
   );
@@ -652,7 +654,7 @@ export default function AnalyticsScreen() {
             colors={colors}
             icon="check-circle"
             iconColor={colors.success}
-            text={`${stats.byStatus["closed"] || 0} of ${incidents.length} cases closed (${incidents.length > 0 ? Math.round(((stats.byStatus["closed"] || 0) / incidents.length) * 100) : 0}% closure rate)`}
+            text={`${stats.byStatus["closed"] || 0} of ${filteredIncidents.length} cases closed (${filteredIncidents.length > 0 ? Math.round(((stats.byStatus["closed"] || 0) / filteredIncidents.length) * 100) : 0}% closure rate)`}
           />
           {avgResolutionHours !== null && (
             <InsightRow

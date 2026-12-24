@@ -1,5 +1,5 @@
-import { mobileApiFetch } from "@/services/apiClient";
-import { shouldUseApi } from "@/services/apiConfig";
+import { getMobileApiToken, mobileApiFetch, sessionFetchOptions, sessionHeaders } from "@/services/apiClient";
+import { getMobileApiConfig, shouldUseApi } from "@/services/apiConfig";
 
 /**
  * Best-effort sync of patrol duty sessions to the backend duty-session API.
@@ -7,31 +7,52 @@ import { shouldUseApi } from "@/services/apiConfig";
  * first); these calls mirror duty state server-side when API mode is on.
  */
 
-export async function startDutyOnApi(route: string): Promise<string | null> {
-  const api = await mobileApiFetch<{ dutySession?: { id: string } }, { location: Record<string, unknown> }>({
-    method: "POST",
-    path: "/duty-sessions/start",
-    requireAuth: true,
-    body: { location: { route } },
-  });
-  if (api.ok && api.data.dutySession?.id) return api.data.dutySession.id;
-  if (!api.ok && shouldUseApi()) {
-    console.warn(`[dutyRepository] startDuty fell back to local-only: ${api.error}`);
+/**
+ * Open a duty session on the server. When the server already holds an open
+ * one for this officer (a start whose end never arrived, or a second tap),
+ * that one is used. Null when the server could not be reached; "refused"
+ * when it will not take it.
+ */
+export async function startDutyOnApi(route: string): Promise<string | "refused" | null> {
+  const { baseUrl } = getMobileApiConfig();
+  if (!shouldUseApi() || !baseUrl) return null;
+  const token = await getMobileApiToken();
+  if (!token) return null;
+  try {
+    const response = await fetch(`${baseUrl}/duty-sessions/start`, {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/json", ...sessionHeaders(token) },
+      ...sessionFetchOptions(),
+      body: JSON.stringify({ location: { route } }),
+    });
+    const data = (await response.json().catch(() => null)) as { dutySession?: { id?: string }; dutySessionId?: string } | null;
+    if (response.ok && data?.dutySession?.id) return data.dutySession.id;
+    if (response.status === 409 && data?.dutySessionId) return data.dutySessionId;
+    console.warn(`[dutyRepository] startDuty was not accepted (${response.status})`);
+    return isFinalRefusal(response.status) ? "refused" : null;
+  } catch (error) {
+    console.warn("[dutyRepository] startDuty could not reach the server:", error);
+    return null;
   }
-  return null;
 }
 
+/** An answer the server will give again, whatever the connection. */
+function isFinalRefusal(status: number): boolean {
+  return status >= 400 && status < 500 && ![401, 408, 429].includes(status);
+}
+
+/** "sent" once the server has the end of duty and the log; null to try again later. */
 export async function endDutyOnApi(
   serverSessionId: string,
   patrolLog: Array<Record<string, unknown>>,
-): Promise<void> {
+): Promise<"sent" | "refused" | null> {
   const api = await mobileApiFetch({
     method: "PATCH",
     path: `/duty-sessions/${encodeURIComponent(serverSessionId)}/end`,
     requireAuth: true,
     body: { patrolLog },
   });
-  if (!api.ok && shouldUseApi()) {
-    console.warn(`[dutyRepository] endDuty sync failed: ${api.error}`);
-  }
+  if (api.ok) return "sent";
+  if (shouldUseApi()) console.warn(`[dutyRepository] endDuty sync failed: ${api.error}`);
+  return isFinalRefusal(api.status ?? 0) ? "refused" : null;
 }

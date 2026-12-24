@@ -9,14 +9,19 @@ import { type StaffStore, registerStaffStore } from "@/services/staffData";
  * which turns false once that sign-in is over, so a slow read never fills the
  * list for the wrong person. `clear` empties the list at sign-out, and
  * `flush`, when given, is the last chance to upload before that.
+ *
+ * `agency`, when given, is the only agency whose staff see this list: records
+ * another agency's officer left on the device (they could not be uploaded)
+ * are not loaded for anyone else.
  */
 export function useStaffData(
   load: (isCurrent: () => boolean) => void,
   clear: () => void,
   flush?: StaffStore["flush"],
+  agency?: string,
 ) {
   const { user } = useAuth();
-  const staffId = user?.id;
+  const staffId = agency && user?.agency !== agency ? undefined : user?.id;
 
   const latest = useRef({ load, clear, flush });
   latest.current = { load, clear, flush };

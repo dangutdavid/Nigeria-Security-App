@@ -1,8 +1,7 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import {
   FlatList,
   Platform,
@@ -14,129 +13,11 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
+import { dismissAlerts, markAlertsRead, useAlertMarks } from "@/hooks/useAlertMarks";
+import { buildAlerts } from "@/utils/frscAlerts";
 import { useAuth } from "@/context/AuthContext";
 import { useIncidents } from "@/context/IncidentContext";
 import { formatMinutesAgo, getAlertRadiusKm, useTheftReports } from "@/context/TheftReportContext";
-
-const DISMISSED_KEY = "@frsc_dismissed_alerts";
-const READ_KEY = "@frsc_read_alerts";
-
-interface Alert {
-  id: string;
-  type: "assignment" | "escalation" | "update" | "sync" | "critical";
-  title: string;
-  message: string;
-  time: string;
-  read: boolean;
-  incidentId?: string;
-}
-
-function buildAlerts(
-  incidents: ReturnType<typeof useIncidents>["incidents"],
-  role: string,
-  userId?: string,
-): Alert[] {
-  const alerts: Alert[] = [];
-
-  if (role === "supervisor" || role === "commander") {
-    const unassigned = incidents.filter((i) => i.status === "submitted");
-    if (unassigned.length > 0) {
-      alerts.push({
-        id: "a-unassigned",
-        type: "escalation",
-        title: `${unassigned.length} unassigned ${unassigned.length === 1 ? "case" : "cases"}`,
-        message: "Review and assign pending incident reports to field officers.",
-        time: "Now",
-        read: false,
-        incidentId: "unassigned",
-      });
-    }
-  }
-
-  if (role === "officer" && userId) {
-    const assignedToMe = incidents.filter(
-      (i) => i.assignedTo === userId && i.status !== "closed",
-    );
-    if (assignedToMe.length > 0) {
-      alerts.push({
-        id: "a-assigned-me",
-        type: "assignment",
-        title: `${assignedToMe.length} case${assignedToMe.length > 1 ? "s" : ""} assigned to you`,
-        message: assignedToMe
-          .slice(0, 2)
-          .map((i) => i.title)
-          .join(" · "),
-        time: "Active",
-        read: false,
-        incidentId: assignedToMe[0].id,
-      });
-    }
-    const myDrafts = incidents.filter((i) => i.reportedBy === userId && i.status === "draft");
-    if (myDrafts.length > 0) {
-      alerts.push({
-        id: "a-drafts",
-        type: "update",
-        title: `${myDrafts.length} unsent draft${myDrafts.length > 1 ? "s" : ""}`,
-        message: "You have saved drafts that haven't been submitted yet.",
-        time: "Pending",
-        read: true,
-        incidentId: myDrafts[0].id,
-      });
-    }
-  }
-
-  const fatal = incidents.filter((i) => i.severity === "fatal" && i.status !== "closed");
-  if (fatal.length > 0) {
-    fatal.slice(0, 2).forEach((inc) => {
-      alerts.push({
-        id: `a-fatal-${inc.id}`,
-        type: "critical",
-        title: "Fatal incident open",
-        message: inc.title,
-        time: formatTimeAgo(inc.dateTime),
-        read: false,
-        incidentId: inc.id,
-      });
-    });
-  }
-
-  const recent = incidents.filter(
-    (i) =>
-      Date.now() - new Date(i.dateTime).getTime() < 3600000 * 6 &&
-      i.status === "submitted",
-  );
-  recent.slice(0, 3).forEach((inc) => {
-    alerts.push({
-      id: `a-new-${inc.id}`,
-      type: "update",
-      title: "New incident submitted",
-      message: inc.title,
-      time: formatTimeAgo(inc.dateTime),
-      read: true,
-      incidentId: inc.id,
-    });
-  });
-
-  alerts.push({
-    id: "a-sync",
-    type: "sync",
-    title: "System sync complete",
-    message: "All records synced to server. Last sync: Just now.",
-    time: "5m ago",
-    read: true,
-  });
-
-  return alerts;
-}
-
-function formatTimeAgo(dateStr: string): string {
-  const diff = Date.now() - new Date(dateStr).getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  return `${Math.floor(hrs / 24)}d ago`;
-}
 
 const ALERT_ICONS: Record<string, string> = {
   assignment: "user-check",
@@ -161,46 +42,24 @@ export default function AlertsScreen() {
   const { incidents } = useIncidents();
   const router = useRouter();
   const { nearbyAlerts, reports: theftReports, locationPermission, requestLocationPermission } = useTheftReports();
-  const [dismissed, setDismissed] = useState<string[]>([]);
-  const [readIds, setReadIds] = useState<string[]>([]);
+  const { dismissed, read: readIds } = useAlertMarks();
   const [unreadOnly, setUnreadOnly] = useState(false);
 
   const activeTheftCount = theftReports.filter((r) => r.status === "active").length;
 
-  useEffect(() => {
-    AsyncStorage.multiGet([DISMISSED_KEY, READ_KEY]).then((results) => {
-      const d = results[0][1];
-      const r = results[1][1];
-      if (d) setDismissed(JSON.parse(d));
-      if (r) setReadIds(JSON.parse(r));
-    });
-  }, []);
-
   const dismiss = useCallback((id: string) => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setDismissed((prev) => {
-      const next = [...prev, id];
-      void AsyncStorage.setItem(DISMISSED_KEY, JSON.stringify(next));
-      return next;
-    });
+    dismissAlerts([id]);
   }, []);
 
   const dismissAll = useCallback((ids: string[]) => {
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    setDismissed((prev) => {
-      const next = [...new Set([...prev, ...ids])];
-      void AsyncStorage.setItem(DISMISSED_KEY, JSON.stringify(next));
-      return next;
-    });
+    dismissAlerts(ids);
   }, []);
 
   const markAllRead = useCallback((ids: string[]) => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setReadIds((prev) => {
-      const next = [...new Set([...prev, ...ids])];
-      void AsyncStorage.setItem(READ_KEY, JSON.stringify(next));
-      return next;
-    });
+    markAlertsRead(ids);
   }, []);
 
   const allAlerts = useMemo(

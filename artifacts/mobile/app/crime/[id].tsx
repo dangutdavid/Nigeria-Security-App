@@ -16,6 +16,7 @@ import { confirmAction } from "@/utils/confirm";
 import { CrimeStatus, CRIME_TYPE_LABELS, CrimeType, useCrimeReports } from "@/context/CrimeReportContext";
 import { useColors } from "@/hooks/useColors";
 import { usePermissions } from "@/lib/permissions";
+import { NotSentNotice } from "@/components/NotSentNotice";
 
 const PRIMARY = "#1A3A6C";
 
@@ -55,7 +56,7 @@ export default function CrimeDetailScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user } = useAuth();
-  const { getReport, updateReport } = useCrimeReports();
+  const { getReport, updateReport, unsent, takeTheirs, sendMine } = useCrimeReports();
   const { can } = usePermissions();
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
@@ -111,6 +112,7 @@ export default function CrimeDetailScreen() {
       </View>
 
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]} showsVerticalScrollIndicator={false}>
+        <NotSentNotice info={unsent.get(report.id)} onTakeTheirs={() => takeTheirs(report.id)} onSendMine={() => sendMine(report.id)} />
         {/* Severity + type */}
         <View style={[styles.metaRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={[styles.metaItem, { borderRightWidth: 1, borderRightColor: colors.border }]}>

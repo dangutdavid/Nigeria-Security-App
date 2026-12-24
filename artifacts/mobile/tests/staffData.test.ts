@@ -60,6 +60,36 @@ describe("clearStaffStorage", () => {
     expect([...storage.keys()].sort()).toEqual(Object.keys(KEPT_STORAGE_KEYS).sort());
   });
 
+  it("keeps unsent records, and only those, when asked to", async () => {
+    set("@frsc_incidents_v2", [{ id: "INC-1" }, { id: "INC-2" }]);
+    set(pendingUploadsKey("incident"), { "INC-2": { op: "save", by: "frsc" } });
+    set("@frsc_patrol_sessions", [{ id: "P1", logSent: true }, { id: "P2", logSent: false }]);
+    set("@frsc_users", [{ id: "u1" }]);
+
+    await clearStaffStorage({ keepUnsent: true, agency: "frsc" });
+
+    expect(JSON.parse(storage.get("@frsc_incidents_v2")!)).toEqual([{ id: "INC-2" }]);
+    expect(JSON.parse(storage.get(pendingUploadsKey("incident"))!)).toEqual({ "INC-2": { op: "save", by: "frsc" } });
+    expect(JSON.parse(storage.get("@frsc_patrol_sessions")!)).toEqual([{ id: "P2", logSent: false }]);
+    expect(storage.has("@frsc_users")).toBe(false);
+  });
+
+  it("never discards another agency's unsent records when one officer discards theirs", async () => {
+    set("@frsc_incidents_v2", [{ id: "INC-1" }]);
+    set(pendingUploadsKey("incident"), { "INC-1": { op: "save", by: "frsc" } });
+    set("@npf_crime_reports_v1", [{ id: "cr-1" }]);
+    set(pendingUploadsKey("crime_report"), { "cr-1": { op: "save", by: "police" } });
+    set("@frsc_patrol_sessions", [{ id: "P2", officerId: "frsc-officer", logSent: false }]);
+
+    await clearStaffStorage({ keepUnsent: false, agency: "police", userId: "police-officer" });
+
+    expect(JSON.parse(storage.get("@frsc_incidents_v2")!)).toEqual([{ id: "INC-1" }]);
+    expect(storage.has(pendingUploadsKey("incident"))).toBe(true);
+    expect(storage.has("@frsc_patrol_sessions")).toBe(true);
+    expect(storage.has("@npf_crime_reports_v1")).toBe(false);
+    expect(storage.has(pendingUploadsKey("crime_report"))).toBe(false);
+  });
+
   it("covers the lists, the upload queues and the officer's traces", () => {
     expect(STAFF_STORAGE_KEYS).toEqual(
       expect.arrayContaining([
@@ -113,20 +143,33 @@ describe("countUnsentStaffRecords", () => {
     expect(await countUnsentStaffRecords()).toBe(0);
   });
 
-  it("counts each record once, whichever way it is marked as waiting", async () => {
-    // INC-1 is waiting twice over (queued offline, upload unconfirmed): one record.
-    set("@frsc_incidents_v2", [{ id: "INC-1", pendingSync: true }, { id: "INC-2", pendingSync: true }, { id: "INC-3" }]);
-    set(pendingUploadsKey("incident"), { "INC-1": "save", "INC-9": "delete" });
+  it("counts every change waiting in the upload queues, refused ones included", async () => {
+    set(pendingUploadsKey("incident"), { "INC-1": "save", "INC-9": "delete", "INC-5": { op: "save", problem: "refused", refusedAt: 1 } });
     set(pendingUploadsKey("crime_report"), { "cr-1": "save" });
     set(pendingUploadsKey("inspection"), { "ins-1": "save" });
     set(pendingUploadsKey("referral"), { "ref-1": "save" });
     expect(await countUnsentStaffRecords()).toBe(6);
   });
 
-  it("counts a patrol in progress and ended patrols the server never heard of", async () => {
+  it("counts a patrol in progress and ended patrols whose log has not reached the server", async () => {
     set("@frsc_active_patrol", { id: "P3", status: "on_duty" });
-    set("@frsc_patrol_sessions", [{ id: "P1", serverSessionId: "srv-1" }, { id: "P2" }]);
-    expect(await countUnsentStaffRecords()).toBe(2);
+    set("@frsc_patrol_sessions", [
+      { id: "P1", serverSessionId: "srv-1" },
+      { id: "P2" },
+      { id: "P4", serverSessionId: "srv-4", logSent: false },
+      { id: "P5", logSent: true },
+    ]);
+    expect(await countUnsentStaffRecords()).toBe(3);
+  });
+
+  it("counts only the records of the person signing out", async () => {
+    // An FRSC officer left these when signing out with records kept.
+    set(pendingUploadsKey("incident"), { "INC-1": { op: "save", by: "frsc" } });
+    set("@frsc_patrol_sessions", [{ id: "P2", officerId: "frsc-officer", logSent: false }]);
+    // A police officer's own change.
+    set(pendingUploadsKey("crime_report"), { "cr-1": { op: "save", by: "police" } });
+    expect(await countUnsentStaffRecords({ agency: "police", userId: "police-officer" })).toBe(1);
+    expect(await countUnsentStaffRecords({ agency: "frsc", userId: "frsc-officer" })).toBe(2);
   });
 
   it("tries to upload before counting, so only what could not be sent remains", async () => {

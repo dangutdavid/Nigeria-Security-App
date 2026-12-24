@@ -22,6 +22,7 @@ import {
   formatCitizenIncidentStatus,
 } from "@/services/citizenIncidentApi";
 import { listReportsByAgency } from "@/services/reportRepository";
+import { usePermissions } from "@/lib/permissions";
 
 const FALLBACK_PRIMARY = "#1A3A6C";
 
@@ -66,6 +67,7 @@ export default function PoliceHome() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user } = useAuth();
+  const { can } = usePermissions();
   const { primary: PRIMARY } = useAgencyBrand("police", { primary: FALLBACK_PRIMARY });
   const { reports } = useCrimeReports();
   const { reports: theftReports } = useTheftReports();
@@ -201,7 +203,7 @@ export default function PoliceHome() {
           <Text style={[styles.sectionTitle, { color: colors.text }]}>Quick Actions</Text>
           <View style={styles.actionsGrid}>
             {quickActions
-              .filter((a) => !a.supervisorOnly || isSupervisor)
+              .filter((a) => !a.supervisorOnly || (isSupervisor && can("manage_users", "user")))
               .map((a) => (
                 <TouchableOpacity
                   key={a.route}

@@ -111,7 +111,6 @@ export function IncidentCard({ incident }: IncidentCardProps) {
   async function submitDraft() {
     await updateIncident(incident.id, {
       status: "submitted",
-      pendingSync: true,
       timeline: [
         ...incident.timeline,
         {

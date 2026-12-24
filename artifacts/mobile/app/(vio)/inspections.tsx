@@ -22,6 +22,7 @@ import {
   formatCitizenIncidentStatus,
 } from "@/services/citizenIncidentApi";
 import { listReportsByAgency, updateReportStatus } from "@/services/reportRepository";
+import { notifyNotSaved } from "@/utils/confirm";
 
 const FALLBACK_PRIMARY = "#7B3F00";
 
@@ -119,13 +120,14 @@ export default function InspectionsScreen() {
   async function advanceCitizenReport(report: CitizenIncidentReceipt) {
     const next = CITIZEN_STATUS_FLOW[report.status];
     if (!next) return;
-    await updateReportStatus({
+    const updated = await updateReportStatus({
       reference: report.reference,
       status: next,
       actorName: user?.name ?? "VIO",
       actorAgencyLabel: "VIO",
     });
-    await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    if (updated) await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    else notifyNotSaved();
     await loadCitizenReports();
   }
 

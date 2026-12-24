@@ -32,15 +32,30 @@ async function staffHeaders(): Promise<Record<string, string>> {
   return sessionHeaders(await getMobileApiToken());
 }
 
-/** Null when the server could not be reached (or the app runs without one). */
-export async function fetchStolenVehicles(ownIds: string[]): Promise<RegistryVehicle[] | null> {
+/**
+ * Null when the server could not be reached (or the app runs without one).
+ *
+ * The list answers anyone, and a session that has expired or been revoked
+ * quietly gets the public list (confirmed reports only). For a member of staff
+ * (`staff`) that list must not replace theirs, so the session is checked as
+ * well, and null comes back when it no longer stands.
+ */
+export async function fetchStolenVehicles(
+  ownIds: string[],
+  { staff = false }: { staff?: boolean } = {},
+): Promise<RegistryVehicle[] | null> {
   const ids = ownIds.slice(0, 20).map(encodeURIComponent).join(",");
   const api = await mobileApiFetch<{ vehicles?: RegistryVehicle[] }>({
     method: "GET",
     path: `/stolen-vehicles${ids ? `?ids=${ids}` : ""}`,
     headers: await staffHeaders(),
   });
-  return api.ok && Array.isArray(api.data.vehicles) ? api.data.vehicles : null;
+  if (!api.ok || !Array.isArray(api.data.vehicles)) return null;
+  if (staff) {
+    const session = await mobileApiFetch<unknown>({ method: "GET", path: "/auth/me", requireAuth: true });
+    if (!session.ok) return null;
+  }
+  return api.data.vehicles;
 }
 
 /**

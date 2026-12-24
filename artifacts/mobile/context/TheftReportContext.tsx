@@ -264,6 +264,8 @@ interface TheftReportContextType {
   confirmReport: (id: string) => Promise<boolean>;
   /** Whether the signed-in user may confirm or close reports (police and admins). */
   canManageReports: boolean;
+  /** False when the last refresh from the server failed, so the list may be out of date. */
+  registryCurrent: boolean;
   requestLocationPermission: () => Promise<boolean>;
   /** The last attempt to load the shared registry failed: the list may be missing or out of date. */
   loadFailed: boolean;
@@ -282,6 +284,7 @@ const TheftReportContext = createContext<TheftReportContextType>({
   updateReportStatus: async () => false,
   confirmReport: async () => false,
   canManageReports: false,
+  registryCurrent: true,
   requestLocationPermission: async () => false,
   loadFailed: false,
   lastUpdatedAt: null,
@@ -340,7 +343,8 @@ export function TheftReportProvider({
   const refresh = useCallback(async () => {
     const own = reportsRef.current.filter((r) => r.mine);
     for (const report of own.filter((r) => r.pendingUpload)) await upload(report);
-    const remote = await fetchStolenVehicles(own.map((r) => r.id));
+    const staff = !!user && user.role !== "citizen";
+    const remote = await fetchStolenVehicles(own.map((r) => r.id), { staff });
     // The demonstration build has no server, so there is nothing to fail.
     if (!remote) {
       setLoadFailed(shouldUseApi());
@@ -350,7 +354,7 @@ export function TheftReportProvider({
     setLastUpdatedAt(new Date().toISOString());
     const isSeed = (r: TheftReport) => demoAccountsEnabled() && r.id.startsWith("theft-seed-");
     store((prev) => mergeRegistry(prev, remote, isSeed));
-  }, [store, upload]);
+  }, [store, upload, user]);
 
   // Refresh once the saved list is loaded, whenever the signed-in user changes
   // (staff see more than the public), and then once a minute.
@@ -567,6 +571,7 @@ export function TheftReportProvider({
         updateReportStatus,
         confirmReport,
         canManageReports,
+        registryCurrent: !loadFailed,
         requestLocationPermission,
         loadFailed,
         lastUpdatedAt,

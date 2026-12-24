@@ -69,3 +69,8 @@ export function notify(
 
   Alert.alert(title, message, [{ text: buttonText, onPress: onDismiss }]);
 }
+
+/** Tell the person a change did not reach the server, so nothing was changed. */
+export function notifyNotSaved(): void {
+  notify("Not Saved", "The change could not be saved. Check your connection and try again.");
+}

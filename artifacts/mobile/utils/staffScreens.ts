@@ -1,4 +1,5 @@
 import type { User } from "@/context/AuthContext";
+import { shouldUseApi } from "@/services/apiConfig";
 
 type Rule = (user: User) => boolean;
 
@@ -35,8 +36,9 @@ const STAFF_SCREENS: Record<string, Rule> = {
   "patrol-log": fieldAgency,
   referrals: (user) => fieldAgency(user) && !isAdmin(user),
   // Managing an agency's officers is for its supervisors and commanders.
-  users: (user) => fieldAgency(user) && leadsAgency(user),
-  "user-form": (user) => isAdmin(user) || (fieldAgency(user) && leadsAgency(user)),
+  // Only in the offline demonstration build: with a server, accounts are the administrators' (see can()).
+  users: (user) => fieldAgency(user) && leadsAgency(user) && !shouldUseApi(),
+  "user-form": (user) => isAdmin(user) || (fieldAgency(user) && leadsAgency(user) && !shouldUseApi()),
   // Every member of staff
   "change-pin": anyStaff,
   security: anyStaff,

@@ -109,6 +109,21 @@ describe("staff screens outside the agency areas", () => {
     }
   });
 
+  it("offers agency leads no account management when a server holds the accounts", () => {
+    process.env.EXPO_PUBLIC_USE_API = "true";
+    process.env.EXPO_PUBLIC_API_BASE_URL = "https://api.example.test";
+    try {
+      for (const screen of ["users", "user-form"]) {
+        expect(mayOpenStaffScreen(screen, frscSupervisor), screen).toBe(false);
+        expect(mayOpenStaffScreen(screen, member("vio", "commander")), screen).toBe(false);
+      }
+      expect(mayOpenStaffScreen("user-form", admin)).toBe(true);
+    } finally {
+      delete process.env.EXPO_PUBLIC_USE_API;
+      delete process.env.EXPO_PUBLIC_API_BASE_URL;
+    }
+  });
+
   it("gives administrators the account form and the screens for all staff, nothing of an agency's", () => {
     expect(allowed(admin)).toEqual([...everyone, "user-form"].sort());
     expect(allowed(member("admin", "super_admin"))).toEqual([...everyone, "user-form"].sort());

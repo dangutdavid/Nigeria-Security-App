@@ -582,7 +582,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (since !== null && Date.now() - since >= limitMs) {
           // Nobody is asked here: the session must end. Records that cannot
           // be uploaded stay on the device for the officer's next sign-in.
-          void countUnsentStaffRecords().then((unsent) =>
+          void countUnsentStaffRecords({ agency: user.agency, userId: user.id }).then((unsent) =>
             endSession(unsent > 0, "Automatic sign-out", `${user.name} was signed out after inactivity.`),
           );
         }
@@ -593,7 +593,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [user]);
 
   async function logout(options: { discardUnsent?: boolean } = {}): Promise<number> {
-    const unsent = options.discardUnsent ? 0 : await countUnsentStaffRecords();
+    const unsent = options.discardUnsent ? 0 : await countUnsentStaffRecords({ agency: user?.agency, userId: user?.id });
     // Signed in: the user decides what happens to records that never reached the server.
     if (unsent > 0 && user) return unsent;
     // Nobody signed in to ask (the session already ended): they wait for the next sign-in.
@@ -614,9 +614,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // storage that is cleared next.
     closeStaffStores();
     setRecords(SEED_RECORDS);
-    if (!keepRecords) {
-      await clearStaffStorage();
-    } else if (previousUser) {
+    // Unsent records stay when kept, and another officer's always stay.
+    await clearStaffStorage({ keepUnsent: keepRecords, agency: previousUser?.agency, userId: previousUser?.id });
+    if (keepRecords && previousUser) {
       // The on-device trail leaves with the records; it is only added to when they stay.
       await createAuditEvent({
         type: "auth.logout",
@@ -639,9 +639,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    */
   async function handOver(next: User) {
     if (!user || user.id === next.id) return;
-    const unsent = await countUnsentStaffRecords({ uploadFirst: false });
     closeStaffStores();
-    if (unsent === 0) await clearStaffStorage();
+    await clearStaffStorage({ keepUnsent: true });
   }
 
   async function addUser(newUser: Omit<User, "id" | "createdAt">, pin: string): Promise<void> {
