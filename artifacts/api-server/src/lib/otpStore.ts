@@ -39,10 +39,13 @@ export type OtpVerification = "ok" | "invalid" | "expired";
  * Check a code. Success returns a single-use reset token: whoever resets the
  * PIN must present it, so knowing the badge number alone is never enough.
  */
-export async function verifyOtp(badgeNumber: string, code: string): Promise<{ result: OtpVerification; resetToken?: string }> {
+export async function verifyOtp(
+  badgeNumber: string,
+  code: string,
+): Promise<{ result: OtpVerification; resetToken?: string; noPendingCode?: true }> {
   const key = otpKey(badgeNumber);
   const stored = await ephemeralGet(key);
-  if (!stored) return { result: "invalid" };
+  if (!stored) return { result: "invalid", noPendingCode: true };
   const pending = JSON.parse(stored) as PendingOtp;
   const remaining = pending.expiresAt - Date.now();
   if (remaining <= 0) {

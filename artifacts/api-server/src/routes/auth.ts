@@ -67,11 +67,14 @@ const pinChangeLimiter = rateLimit({
   message: "Too many attempts. Try again in a few minutes.",
 });
 
+
+// Per address and badge, the badge written the way the code store reads it,
+// so typing it in other letter case or with spaces does not open new buckets.
 const otpLimiter = rateLimit({
   name: "otp",
   windowMs: 15 * 60 * 1000,
   max: 5,
-  keyFor: (req) => `${req.ip}:${String((req.body as { badgeNumber?: string })?.badgeNumber ?? "")}`,
+  keyFor: (req) => `${addressGroup(req.ip)}|${bodyBadge(req)}`,
   message: "Too many OTP requests. Try again in a few minutes.",
 });
 
@@ -242,7 +245,11 @@ router.get("/auth/me", (req, res) => {
     },
     agency: auth.agency,
     role: auth.role,
-    capabilities: capabilitiesForRole(auth.role),
+    // An enrol-only session can do nothing but set up two-step verification,
+    // so it reports no capabilities and says so, as sign-in did.
+    ...(auth.scope === "mfa_enroll"
+      ? { capabilities: [], mfaEnrollmentRequired: true }
+      : { capabilities: capabilitiesForRole(auth.role) }),
   });
 });
 
@@ -320,14 +327,20 @@ router.post("/auth/otp/request", otpRequestByIp, otpRequestByBadge, otpLimiter, 
 
 // POST /api/auth/otp/verify — check the code; success grants a one-shot,
 // short-lived PIN reset for that badge.
-router.post("/auth/otp/verify", otpLimiter, async (req, res) => {
+// Per address across badges, so trying codes for one made-up badge after
+// another is bounded too.
+const otpVerifyByIp = rateLimit({ name: "otp_verify_ip", windowMs: 15 * 60 * 1000, max: 20, message: "Too many attempts. Try again in a few minutes." });
+
+router.post("/auth/otp/verify", otpVerifyByIp, otpLimiter, async (req, res) => {
   const parsed = OtpVerifySchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Validation failed", issues: parsed.error.flatten() });
     return;
   }
-  const { result, resetToken } = await verifyOtp(parsed.data.badgeNumber, parsed.data.code);
-  if (result !== "ok") {
+  const { result, resetToken, noPendingCode } = await verifyOtp(parsed.data.badgeNumber, parsed.data.code);
+  // Only a wrong code for a code that was really issued is worth a warning:
+  // made-up badges must not be able to fill the audit trail.
+  if (result !== "ok" && !noPendingCode) {
     recordAuditEvent({
       type: "auth",
       title: "PIN reset OTP rejected",
@@ -430,7 +443,14 @@ router.post("/auth/pin/change", pinChangeLimiter, async (req, res) => {
       actorUserId: auth.sub,
       actorAgency: auth.agency,
     });
-    res.json({ ok: true });
+    // Every older session has just ended, this one included; it goes on with a
+    // fresh token that keeps its sign-in state and clock.
+    const token = signToken(
+      { id: auth.sub, name: auth.name, badgeNumber: auth.badgeNumber, agency: auth.agency, role: auth.role },
+      { amr: auth.amr, scope: auth.scope, authTime: auth.authTime ?? auth.iat },
+    );
+    await revokeToken(auth);
+    res.json({ ok: true, token: issueSession(req, res, token) });
   } catch (error) {
     logger.error({ err: error }, "PIN change failed");
     res.status(500).json({ error: "Internal error changing the PIN." });

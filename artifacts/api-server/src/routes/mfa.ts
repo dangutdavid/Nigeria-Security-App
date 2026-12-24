@@ -150,8 +150,10 @@ router.post("/auth/mfa/totp/setup", verifyLimiter, async (req, res) => {
 });
 
 /**
- * Completing enrolment from a restricted (mfa_enroll) session upgrades it to a
- * full session: the user has just proven possession of the second factor.
+ * Completing enrolment ends every other session of the account (one opened
+ * with the PIN alone, before the second step was set, must not carry on), and
+ * hands the caller a fresh full session: the user has just proven possession
+ * of the second factor. A restricted (mfa_enroll) session is upgraded so.
  */
 async function enrolmentCompleted(req: Parameters<typeof getAuth>[0], res: Response, method: "otp" | "sms", recoveryCodes?: string[]) {
   const auth = getAuth(req)!;
@@ -163,14 +165,13 @@ async function enrolmentCompleted(req: Parameters<typeof getAuth>[0], res: Respo
     actorAgency: auth.agency,
   });
   const user = { id: auth.sub, name: auth.name, badgeNumber: auth.badgeNumber, agency: auth.agency, role: auth.role };
-  const upgraded = auth.scope === "mfa_enroll";
-  if (upgraded) await revokeToken(auth);
+  await endSessionsForUser(auth.sub);
+  await revokeToken(auth);
   res.json({
     status: await getMfaStatus(auth.sub, auth.role),
     ...(recoveryCodes ? { recoveryCodes } : {}),
-    ...(upgraded
-      ? { token: issueSession(req, res, signToken(user, { amr: ["pin", method] })), capabilities: capabilitiesForRole(auth.role) }
-      : {}),
+    token: issueSession(req, res, signToken(user, { amr: ["pin", method] })),
+    capabilities: capabilitiesForRole(auth.role),
   });
 }
 

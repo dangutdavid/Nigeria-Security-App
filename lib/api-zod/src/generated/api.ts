@@ -89,6 +89,12 @@ export const LoginResponse = zod.object({
     .describe(
       "Sign-in only: known-device token for this badge, valid for 90 days. Absent for a browser cookie session, which receives it as a cookie instead. Keep it per badge and send it in `X-Device-Token` at the next sign-in.",
     ),
+  mfaEnrollmentRequired: zod
+    .boolean()
+    .optional()
+    .describe(
+      "Present and true when the session may only set up two-step verification (sign-in, and /auth/me for such a session).",
+    ),
 });
 
 /**
@@ -189,6 +195,12 @@ export const GetCurrentUserResponse = zod.object({
     .optional()
     .describe(
       "Sign-in only: known-device token for this badge, valid for 90 days. Absent for a browser cookie session, which receives it as a cookie instead. Keep it per badge and send it in `X-Device-Token` at the next sign-in.",
+    ),
+  mfaEnrollmentRequired: zod
+    .boolean()
+    .optional()
+    .describe(
+      "Present and true when the session may only set up two-step verification (sign-in, and /auth/me for such a session).",
     ),
 });
 

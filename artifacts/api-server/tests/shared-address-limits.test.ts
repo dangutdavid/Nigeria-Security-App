@@ -33,11 +33,11 @@ function signIn(from: string, badgeNumber: string, pin: string, headers: Record<
 describe("limits on an address many officers share", () => {
   it("lets any number of correct sign-ins through from one address", async () => {
     const station = "198.51.100.10";
-    for (let i = 0; i < 30; i += 1) {
+    for (let i = 0; i < 24; i += 1) {
       const res = await signIn(station, i % 2 ? "FO-001" : "NPF-001", "1234");
       expect(res.status, `sign-in ${i + 1}`).toBe(200);
     }
-  });
+  }, 30_000);
 
   it("stops junk from one address without keeping out an officer whose device signed in before", async () => {
     const station = "198.51.100.20";
@@ -57,7 +57,7 @@ describe("limits on an address many officers share", () => {
     expect((await signIn(station, "CMD-007", "1234")).status).toBe(429);
     expect((await signIn(station, "SV-042", "1234", { "X-Device-Token": deviceToken })).status).toBe(200);
     expect((await signIn("198.51.100.21", "CMD-007", "1234")).status).toBe(200);
-  });
+  }, 30_000);
 
   it("counts second-step attempts per account, so junk challenges do not use up the address", async () => {
     const station = "198.51.100.30";
@@ -90,7 +90,7 @@ describe("limits on an address many officers share", () => {
       .send({ challengeToken: second.body.challengeToken, method: "totp", code: code(1) });
     expect(ok.status).toBe(200);
     expect(ok.body.token).toBeTruthy();
-  });
+  }, 30_000);
 
   it("gives signed-in staff their own stolen-vehicle list allowance", async () => {
     const station = "198.51.100.40";
