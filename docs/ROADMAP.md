@@ -92,6 +92,14 @@ external pentest-style pass.
    - `decode-uri-component` (via React Navigation): slow parsing of a very
      large malformed deep link on the device; the fixed release is ESM-only and
      breaks `query-string`.
+   - Reviewed again 24 December 2026 (GitHub Dependabot alerts outside the
+     production audit): `css-what` and `domutils` (via react-native-svg) parse
+     only the app's own bundled SVG files, and the fixed releases are new majors
+     that `css-select` does not accept; `esbuild` (vite, tsx, drizzle-kit, the
+     API bundle) is affected only in its development server mode, which is
+     never run; `minimatch`, `glob`, `uuid`, `tar` and `decode-uri-component`
+     run in the Expo CLI and other build tools, with no fixed release in the
+     major version those tools use. All wait for the next Expo SDK.
    - `zod`: no longer accepted. The workspace moved to zod 4, which carries the
      fix; the 100 kB request body limit (`tests/request-body.test.ts`) stays.
 
