@@ -13,6 +13,7 @@ import { NotificationAccessCard } from "@/components/NotificationAccessCard";
 import { formatMinutesAgo, useTheftReports } from "@/context/TheftReportContext";
 import { CitizenIncidentReceipt } from "@/services/citizenIncidentApi";
 import { listReportsByAgency } from "@/services/reportRepository";
+import { usePermissions } from "@/lib/permissions";
 
 function formatElapsed(startTime: string): string {
   const diff = Math.max(0, Date.now() - new Date(startTime).getTime());
@@ -40,6 +41,7 @@ export default function HomeScreen() {
   const { incidents, unsent } = useIncidents();
   const { isOnDuty, activeSession, sessions } = usePatrol();
   const { user } = useAuth();
+  const { can } = usePermissions();
   const { nearbyAlerts, reports: theftReports, locationPermission, requestLocationPermission } = useTheftReports();
   const [citizenReports, setCitizenReports] = useState<CitizenIncidentReceipt[]>([]);
   const [elapsed, setElapsed] = useState("");
@@ -99,7 +101,10 @@ export default function HomeScreen() {
   const unassignedCount = incidents.filter((i) => i.status === "submitted").length;
   const fatalOpenCount = incidents.filter((i) => i.severity === "fatal" && i.status !== "closed").length;
   const citizenMetrics = useMemo(() => {
-    const highEmergency = citizenReports.filter((r) => r.emergencyLevel === "high" || r.emergencyLevel === "critical").length;
+    // Open ones only, as the Cases tab counts them.
+    const highEmergency = citizenReports.filter(
+      (r) => (r.emergencyLevel === "high" || r.emergencyLevel === "critical") && r.status !== "resolved" && r.status !== "closed",
+    ).length;
     const assignedOrProgress = citizenReports.filter((r) => r.status === "assigned" || r.status === "in_progress").length;
     const resolved = citizenReports.filter((r) => r.status === "resolved" || r.status === "closed").length;
     const pendingTriage = citizenReports.filter((r) => r.status === "submitted").length;
@@ -632,10 +637,12 @@ export default function HomeScreen() {
 
         {(isSupervisor || isCommander) && (
           <View style={styles.quickRow}>
-            <TouchableOpacity style={[styles.quickActionAlt, { borderColor: colors.border, backgroundColor: colors.card }]} onPress={() => router.push("/users" as any)}>
-              <Feather name="users" size={18} color={colors.text} />
-              <Text style={[styles.quickActionAltText, { color: colors.text }]}>Manage Users</Text>
-            </TouchableOpacity>
+            {can("manage_users", "user") && (
+              <TouchableOpacity style={[styles.quickActionAlt, { borderColor: colors.border, backgroundColor: colors.card }]} onPress={() => router.push("/users" as any)}>
+                <Feather name="users" size={18} color={colors.text} />
+                <Text style={[styles.quickActionAltText, { color: colors.text }]}>Manage Users</Text>
+              </TouchableOpacity>
+            )}
             <TouchableOpacity style={[styles.quickActionAlt, { borderColor: colors.border, backgroundColor: colors.card }]} onPress={() => router.push("/vehicle-lookup" as any)}>
               <Feather name="truck" size={18} color={colors.text} />
               <Text style={[styles.quickActionAltText, { color: colors.text }]}>Vehicle Lookup</Text>

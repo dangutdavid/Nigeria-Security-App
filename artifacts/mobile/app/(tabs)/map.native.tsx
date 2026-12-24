@@ -169,7 +169,8 @@ function NativeMapScreen() {
             longitudeDelta: 1.5,
           }}
         >
-          {filtered.map((inc) => (
+          {/* An incident saved without a position has 0, 0: it has no place on the map. */}
+          {filtered.filter((inc) => inc.latitude || inc.longitude).map((inc) => (
             <Marker
               key={inc.id}
               coordinate={{ latitude: inc.latitude, longitude: inc.longitude }}

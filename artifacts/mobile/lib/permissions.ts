@@ -1,4 +1,5 @@
 import { useAuth, type AgencyType, type User, type UserRole } from "@/context/AuthContext";
+import { shouldUseApi } from "@/services/apiConfig";
 
 /**
  * Centralized Role-Based Access Control (RBAC) for the multi-agency app.
@@ -114,6 +115,10 @@ const MATRIX: Record<UserRole, Capabilities> = {
 /** Core permission check. Returns false when there is no authenticated user. */
 export function can(user: User | null | undefined, action: Action, resource: Resource): boolean {
   if (!user) return false;
+  // The server lets only administrators manage accounts, so with a server an
+  // agency's own leads are not offered what it would refuse. Without one (the
+  // offline demonstration build) the device keeps the accounts itself.
+  if (resource === "user" && !isAdminRole(user.role) && shouldUseApi()) return false;
   return MATRIX[user.role]?.[resource]?.includes(action) ?? false;
 }
 

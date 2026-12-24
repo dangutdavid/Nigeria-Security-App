@@ -237,12 +237,17 @@ export default function ReportScreen() {
         return;
       }
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      const [geo] = await Location.reverseGeocodeAsync({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
+      // The position counts on its own; the state and LGA from it are a bonus
+      // (the address lookup gives nothing in a browser or without signal).
+      const position = { latitude: pos.coords.latitude, longitude: pos.coords.longitude, gpsAccuracy: pos.coords.accuracy ?? null };
+      const [geo] = await Location.reverseGeocodeAsync({ latitude: position.latitude, longitude: position.longitude }).catch(() => []);
       if (geo?.region) {
         const detectedState = NIGERIA_STATES.find((s) => s.toLowerCase() === geo.region?.toLowerCase()) ?? form.state;
         const matchLga = selectedLgas.find((l) => geo.subregion?.toLowerCase().includes(l.toLowerCase()) || l.toLowerCase().includes((geo.subregion ?? "").toLowerCase()));
-        update({ state: detectedState, lga: matchLga ?? form.lga, latitude: pos.coords.latitude, longitude: pos.coords.longitude, gpsAccuracy: pos.coords.accuracy ?? null });
+        update({ state: detectedState, lga: matchLga ?? form.lga, ...position });
         if (detectedState !== form.state) setLgaSearch("");
+      } else {
+        update(position);
       }
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch {

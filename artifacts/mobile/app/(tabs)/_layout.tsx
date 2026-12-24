@@ -7,6 +7,8 @@ import { Feather } from "@expo/vector-icons";
 import React, { useMemo } from "react";
 import { Platform, StyleSheet, View, useColorScheme } from "react-native";
 import { useColors } from "@/hooks/useColors";
+import { useAlertMarks } from "@/hooks/useAlertMarks";
+import { buildAlerts, unreadAlertCount } from "@/utils/frscAlerts";
 import { routeAwayFrom, useAuth } from "@/context/AuthContext";
 import { useIncidents } from "@/context/IncidentContext";
 
@@ -46,16 +48,12 @@ function ClassicTabLayout() {
   const { incidents } = useIncidents();
   const { user } = useAuth();
 
+  const { dismissed, read } = useAlertMarks();
+  // The same alerts the Alerts tab lists, after what was read or dismissed there.
   const alertBadge = useMemo(() => {
-    let count = 0;
-    const fatalOpen = incidents.filter((i) => i.severity === "fatal" && i.status !== "closed").length;
-    count += Math.min(fatalOpen, 2);
-    if (user?.role === "supervisor" || user?.role === "commander") {
-      const unassigned = incidents.filter((i) => i.status === "submitted").length;
-      if (unassigned > 0) count += 1;
-    }
+    const count = unreadAlertCount(buildAlerts(incidents, user?.role || "officer", user?.id), dismissed, read);
     return count > 0 ? count : undefined;
-  }, [incidents, user?.role]);
+  }, [incidents, user?.role, user?.id, dismissed, read]);
 
   return (
     <Tabs

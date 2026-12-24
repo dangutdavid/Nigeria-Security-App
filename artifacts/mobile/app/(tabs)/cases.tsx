@@ -73,6 +73,14 @@ const CITIZEN_STATUS_FLOW: Record<CitizenIncidentStatus, CitizenIncidentStatus |
   closed: null,
 };
 
+/** The citizen report emergency level that matches each incident severity. */
+const SEVERITY_TO_EMERGENCY: Record<SeverityLevel, CitizenIncidentReceipt["emergencyLevel"]> = {
+  fatal: "critical",
+  serious: "high",
+  minor: "medium",
+  property_only: "low",
+};
+
 const CITIZEN_STATUS_TO_FILTER: Record<CitizenIncidentStatus, StatusFilterValue> = {
   submitted: "submitted",
   triaged: "under_review",
@@ -344,7 +352,8 @@ export default function CasesScreen() {
     if (nextSeverity && ["all", "fatal", "serious", "minor"].includes(nextSeverity)) {
       setSeverityFilter(nextSeverity as SeverityLevel | "all");
     }
-  }, [params.status, params.severity]);
+    if (params.mine === "1") setMineOnly(true);
+  }, [params.status, params.severity, params.mine]);
 
   const SEV_ORDER: Record<string, number> = { fatal: 0, serious: 1, minor: 2, property_only: 3 };
 
@@ -395,11 +404,10 @@ export default function CasesScreen() {
         return false;
       }
     }
-    if (severityFilter !== "all") {
-      const high = report.emergencyLevel === "critical" || report.emergencyLevel === "high";
-      if (!high) return false;
-    }
-    if (selectedStates.length > 0 || selectedLGAs.length > 0) return false;
+    // A citizen report's emergency level stands for the matching severity.
+    if (severityFilter !== "all" && report.emergencyLevel !== SEVERITY_TO_EMERGENCY[severityFilter]) return false;
+    if (selectedStates.length > 0 && !selectedStates.includes(report.state ?? "")) return false;
+    if (selectedLGAs.length > 0 && !selectedLGAs.includes(report.lga ?? "")) return false;
     return true;
   });
 
@@ -418,7 +426,10 @@ export default function CasesScreen() {
     return {
       total: incidents.length + citizenReports.length,
       open: incidents.filter((i) => i.status !== "closed").length + openCitizenReports.length,
-      fatal: incidents.filter((i) => i.severity === "fatal").length + citizenReports.filter((i) => i.emergencyLevel === "critical" || i.emergencyLevel === "high").length,
+      // Open critical cases only, counted as on the home screen.
+      fatal:
+        incidents.filter((i) => i.severity === "fatal" && i.status !== "closed").length +
+        openCitizenReports.filter((i) => i.emergencyLevel === "critical" || i.emergencyLevel === "high").length,
       today: incidents.filter((i) => new Date(i.dateTime).toDateString() === todayStr).length + citizenReports.filter((i) => new Date(i.submittedAt).toDateString() === todayStr).length,
       closed: incidents.filter((i) => i.status === "closed").length + citizenReports.filter((i) => i.status === "resolved" || i.status === "closed").length,
     };
