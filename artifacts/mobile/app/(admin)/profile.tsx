@@ -22,6 +22,7 @@ export default function AdminProfileScreen() {
     { icon: "users", title: "Manage Users", sub: "Onboard and suspend agency users", route: "/(admin)/users" },
     { icon: "git-pull-request", title: "Referrals", sub: "Cross-agency report referrals", route: "/(admin)/referrals" },
     { icon: "activity", title: "Audit Log", sub: "Sign-ins, report changes and admin actions", route: "/(admin)/audit" },
+    { icon: "user-x", title: "Erase Citizen Data", sub: "Answer citizens' requests to remove their personal details", route: "/(admin)/privacy" },
     { icon: "bell", title: "Notifications", sub: "Your alerts and messages", route: "/notifications" },
     { icon: "shield", title: "Two-Step Verification", sub: "Authenticator app or SMS codes for your account", route: "/security" },
   ];

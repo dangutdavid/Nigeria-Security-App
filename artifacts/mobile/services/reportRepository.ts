@@ -17,6 +17,7 @@ import { mobileApiFetch } from "@/services/apiClient";
 import { shouldUseApi } from "@/services/apiConfig";
 import { uploadReportPhoto } from "@/services/evidenceRepository";
 import { rememberReportKey } from "@/services/myReportKeys";
+import type { PageResult } from "@/utils/paging";
 
 // The device store (the *Mock functions) stands in for the server only in the
 // offline demonstration build, where there is no server at all. A build that
@@ -363,6 +364,37 @@ export async function listReportsByAgency(
   if (api.ok) return api.data.reports ?? api.data.cases ?? [];
   logFailure("listReportsByAgency", api.error);
   return [];
+}
+
+/**
+ * One page of a staff report list: every report (agency "all", admins) or one
+ * agency's. Pass the nextCursor of the previous page to read the next one; no
+ * nextCursor means the list is complete. The offline demonstration build has
+ * no paging: its device reports come back as a single, complete page.
+ */
+export async function listReportsPage(
+  agency: string | "all",
+  options: { cursor?: string; limit?: number } = {},
+): Promise<PageResult<CitizenIncidentReceipt>> {
+  if (!shouldUseApi()) {
+    const reports = agency === "all" ? await listCitizenIncidentReports() : await listCitizenIncidentReportsByAgency(agency);
+    return { ok: true, items: reports };
+  }
+
+  const params = new URLSearchParams();
+  if (options.cursor) params.set("cursor", options.cursor);
+  if (options.limit) params.set("limit", String(options.limit));
+  const qs = params.toString();
+  const base = agency === "all" ? "/reports" : `/agencies/${encodeURIComponent(agency)}/reports`;
+  const api = await mobileApiFetch<{ reports?: CitizenIncidentReceipt[]; nextCursor?: string | null }>({
+    method: "GET",
+    path: `${base}${qs ? `?${qs}` : ""}`,
+    requireAuth: true,
+  });
+
+  if (api.ok) return { ok: true, items: api.data.reports ?? [], nextCursor: api.data.nextCursor ?? undefined };
+  logFailure("listReportsPage", api.error);
+  return { ok: false, error: api.status ? api.error : SERVER_NOT_REACHED };
 }
 
 export async function getReportById(
