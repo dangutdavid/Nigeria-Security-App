@@ -14,6 +14,7 @@ export function ScreenHeader({
   color = "#0F4C81",
   showBack = true,
   right,
+  onBack,
 }: {
   title: string;
   subtitle?: string;
@@ -21,6 +22,8 @@ export function ScreenHeader({
   showBack?: boolean;
   /** Shown at the end of the band, such as a Share button. */
   right?: React.ReactNode;
+  /** Replaces the default back action, such as going to the previous step. */
+  onBack?: () => void;
 }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -31,7 +34,7 @@ export function ScreenHeader({
         <TouchableOpacity
           accessibilityRole="button"
           accessibilityLabel="Go back"
-          onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+          onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace("/")))}
           style={styles.back}
         >
           <Feather name="arrow-left" size={22} color="#fff" />
@@ -52,5 +55,5 @@ const styles = StyleSheet.create({
   back: { width: 44, height: 44, marginLeft: -11, marginRight: 1, alignItems: "center", justifyContent: "center" },
   copy: { flex: 1 },
   title: { color: "#fff", fontFamily: "Inter_700Bold", fontSize: 22 },
-  subtitle: { color: "rgba(255,255,255,0.72)", fontFamily: "Inter_500Medium", fontSize: 13, marginTop: 2 },
+  subtitle: { color: "rgba(255,255,255,0.9)", fontFamily: "Inter_500Medium", fontSize: 13, marginTop: 2 },
 });

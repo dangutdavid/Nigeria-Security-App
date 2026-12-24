@@ -248,10 +248,21 @@ export default function CitizenIncidentReportScreen() {
       next.description = "Describe what happened in at least 12 characters.";
     }
     if (!location.trim()) next.location = "Capture or type the incident location.";
-    if (!emergencyLevel) next.emergencyLevel = "Select the emergency level.";
+    if (!emergencyLevel) next.emergencyLevel = "Choose how urgent it is.";
     if (!suggestedAgency) next.suggestedAgency = "Choose a receiving agency.";
     setErrors(next);
-    return Object.keys(next).length === 0;
+    return next;
+  }
+
+  // Returns true when the form can go. Scrolls to the top only when a field
+  // up there is wrong; the urgency and agency errors sit beside the buttons.
+  function checkForm() {
+    const next = validate();
+    if (Object.keys(next).length === 0) return true;
+    if (next.incidentType || next.description || next.location) {
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
+    }
+    return false;
   }
 
   function currentSubmission(): KeptSubmission {
@@ -275,10 +286,7 @@ export default function CitizenIncidentReportScreen() {
   }
 
   async function handleSubmit() {
-    if (!validate()) {
-      scrollRef.current?.scrollTo({ y: 0, animated: true });
-      return;
-    }
+    if (!checkForm()) return;
 
     setSubmitting(true);
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -316,10 +324,7 @@ export default function CitizenIncidentReportScreen() {
   // For a person who cannot wait for the connection: the report stays on this
   // phone and the app sends it by itself, under the same clientId.
   async function keepForLater() {
-    if (!validate()) {
-      scrollRef.current?.scrollTo({ y: 0, animated: true });
-      return;
-    }
+    if (!checkForm()) return;
     try {
       await keepReportForLater(currentSubmission());
       setKept(true);
@@ -436,12 +441,15 @@ export default function CitizenIncidentReportScreen() {
             </Text>
           ) : null}
           <View style={[styles.receiptCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <ReceiptRow label="Emergency level" value={shownReceipt.emergencyLevel.toUpperCase()} />
+            <ReceiptRow
+              label="How urgent"
+              value={EMERGENCY_LEVELS.find((level) => level.value === shownReceipt.emergencyLevel)?.label ?? shownReceipt.emergencyLevel}
+            />
             <ReceiptRow label="Location" value={shownReceipt.location} />
             {shownReceipt.state || shownReceipt.lga ? (
               <ReceiptRow label="Area" value={[shownReceipt.lga, shownReceipt.state].filter(Boolean).join(", ")} />
             ) : null}
-            <ReceiptRow label="Status" value="SUBMITTED" />
+            <ReceiptRow label="Status" value="Sent" />
           </View>
           <TouchableOpacity style={styles.doneButton} onPress={() => router.replace("/")}>
             <Feather name="home" size={17} color="#fff" />
@@ -463,7 +471,7 @@ export default function CitizenIncidentReportScreen() {
         </TouchableOpacity>
         <View style={styles.headerCopy}>
           <Text style={styles.headerTitle}>Report Incident</Text>
-          <Text style={styles.headerSub}>Citizen safety report</Text>
+          <Text style={styles.headerSub}>Tell us what happened</Text>
         </View>
       </View>
 
@@ -476,6 +484,7 @@ export default function CitizenIncidentReportScreen() {
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>
             {typeCategory ? "Incident type" : "What happened?"}
+            <Text style={styles.required}> *</Text>
           </Text>
           {!typeCategory ? (
             <View style={styles.typeGrid}>
@@ -585,7 +594,7 @@ export default function CitizenIncidentReportScreen() {
             {locationMessage ? <Text style={styles.locationHint}>{locationMessage}</Text> : null}
           </Field>
 
-          <Field label="Photo upload">
+          <Field label="Photo (optional)">
             {photoUri ? (
               <View style={styles.photoWrap}>
                 <Image source={{ uri: photoUri }} style={styles.photo} resizeMode="cover" />
@@ -607,13 +616,13 @@ export default function CitizenIncidentReportScreen() {
             )}
           </Field>
 
-          <Field label="Vehicle registration number">
+          <Field label="Vehicle registration number (optional)">
             <TextInput
               style={[styles.input, { backgroundColor: colors.muted, borderColor: colors.border, color: colors.text }]}
               value={vehicleRegistration}
               onChangeText={(value) => setVehicleRegistration(value.toUpperCase())}
               maxLength={40}
-              placeholder="Optional, e.g. ABJ 234 KA"
+              placeholder="e.g. ABJ 234 KA"
               placeholderTextColor={colors.mutedForeground}
               autoCapitalize="characters"
               autoCorrect={false}
@@ -622,7 +631,9 @@ export default function CitizenIncidentReportScreen() {
         </View>
 
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Emergency level</Text>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
+            How urgent is it?<Text style={styles.required}> *</Text>
+          </Text>
           <View style={styles.levelRow}>
             {EMERGENCY_LEVELS.map((level) => {
               const active = emergencyLevel === level.value;
@@ -650,9 +661,11 @@ export default function CitizenIncidentReportScreen() {
           <View style={styles.suggestionHeader}>
             <Feather name="send" size={18} color="#0F4C81" />
             <View style={{ flex: 1 }}>
-              <Text style={[styles.suggestionTitle, { color: colors.text }]}>Agency routing suggestion</Text>
+              <Text style={[styles.suggestionTitle, { color: colors.text }]}>Who should receive this report?</Text>
               <Text style={[styles.suggestionSub, { color: colors.mutedForeground }]}>
-                {suggestedAgency ? `Suggested route: ${AGENCY_LABELS[suggestedAgency]}` : "Choose an incident type to suggest an agency."}
+                {suggestedAgency
+                  ? `We suggest ${AGENCY_LABELS[suggestedAgency]}. Tap another agency to change it.`
+                  : "Choose what happened above and we will pick the right agency."}
               </Text>
             </View>
           </View>
@@ -740,9 +753,10 @@ function Field({
   error?: string;
   children: React.ReactNode;
 }) {
+  const colors = useColors();
   return (
     <View style={styles.field}>
-      <Text style={styles.fieldLabel}>{label}{required ? <Text style={styles.required}> *</Text> : null}</Text>
+      <Text style={[styles.fieldLabel, { color: colors.text }]}>{label}{required ? <Text style={styles.required}> *</Text> : null}</Text>
       {children}
       <ErrorText message={error} />
     </View>
@@ -755,10 +769,11 @@ function ErrorText({ message }: { message?: string }) {
 }
 
 function ReceiptRow({ label, value }: { label: string; value: string }) {
+  const colors = useColors();
   return (
     <View style={styles.receiptRow}>
-      <Text style={styles.receiptLabel}>{label}</Text>
-      <Text style={styles.receiptValue}>{value}</Text>
+      <Text style={[styles.receiptLabel, { color: colors.mutedForeground }]}>{label}</Text>
+      <Text style={[styles.receiptValue, { color: colors.text }]}>{value}</Text>
     </View>
   );
 }
@@ -807,15 +822,15 @@ const styles = StyleSheet.create({
   categoryBackText: { fontFamily: "Inter_600SemiBold", fontSize: 12, color: "#0F4C81" },
   card: { borderWidth: 1, borderRadius: 16, padding: 16, gap: 16 },
   field: { gap: 8 },
-  fieldLabel: { fontFamily: "Inter_700Bold", fontSize: 13, color: "#4B5563" },
+  fieldLabel: { fontFamily: "Inter_700Bold", fontSize: 13 },
   required: { color: "#C0392B" },
   input: { minHeight: 48, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, fontFamily: "Inter_500Medium", fontSize: 15 },
   textarea: { minHeight: 118, borderWidth: 1, borderRadius: 12, padding: 14, fontFamily: "Inter_500Medium", fontSize: 15, lineHeight: 21 },
   locationBox: { borderWidth: 1, borderRadius: 12, paddingLeft: 14, flexDirection: "row", alignItems: "center", minHeight: 58 },
   locationInput: { flex: 1, paddingVertical: 12, fontFamily: "Inter_500Medium", fontSize: 15, minHeight: 56 },
   locationButton: {
-    width: 42,
-    height: 42,
+    width: 44,
+    height: 44,
     borderRadius: 12,
     backgroundColor: "#0F4C81",
     alignItems: "center",
@@ -842,14 +857,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   levelRow: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  levelChip: { borderWidth: 1, borderRadius: 13, paddingHorizontal: 16, paddingVertical: 12 },
+  levelChip: { minHeight: 44, justifyContent: "center", borderWidth: 1, borderRadius: 13, paddingHorizontal: 16, paddingVertical: 12 },
   levelText: { fontFamily: "Inter_700Bold", fontSize: 13 },
   suggestionCard: { borderWidth: 1, borderRadius: 16, padding: 16, gap: 14 },
   suggestionHeader: { flexDirection: "row", gap: 12, alignItems: "center" },
   suggestionTitle: { fontFamily: "Inter_700Bold", fontSize: 15 },
   suggestionSub: { fontFamily: "Inter_500Medium", fontSize: 12, marginTop: 2 },
   agencyRow: { flexDirection: "row", flexWrap: "wrap", gap: 9 },
-  agencyChip: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10 },
+  agencyChip: { minHeight: 44, justifyContent: "center", borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10 },
   agencyText: { fontFamily: "Inter_700Bold", fontSize: 12 },
   errorText: { color: "#C0392B", fontFamily: "Inter_600SemiBold", fontSize: 12, lineHeight: 17 },
   submitButton: {

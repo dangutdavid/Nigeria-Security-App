@@ -18,6 +18,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ScreenHeader } from "@/components/ScreenHeader";
 import { useColors } from "@/hooks/useColors";
 import { useTheftReports } from "@/context/TheftReportContext";
 import { shouldUseApi } from "@/services/apiConfig";
@@ -64,6 +65,9 @@ export default function ReportTheftScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [submittedReport, setSubmittedReport] = useState<{ plate: string; id: string } | null>(null);
   const [graceOver, setGraceOver] = useState(false);
+  // What is missing, shown under each field.
+  const [errors, setErrors] = useState<Partial<Record<"plate" | "make" | "otherMake" | "color" | "location" | "description", string>>>({});
+  const clearError = (key: keyof typeof errors) => setErrors((prev) => (prev[key] ? { ...prev, [key]: undefined } : prev));
   // One key for this form: sending it again (after a refusal) is the same
   // police case on the server, not a second one.
   const formKey = useRef(randomId("theft"));
@@ -117,6 +121,7 @@ export default function ReportTheftScreen() {
       // Without an address (always so in a browser) the coordinates stand in.
       const parts = geo ? [geo.street, geo.district, geo.city, geo.region].filter(Boolean) : [];
       setLocation(parts.length > 0 ? parts.join(", ") : `${loc.coords.latitude.toFixed(5)}, ${loc.coords.longitude.toFixed(5)}`);
+      clearError("location");
     } catch {
       notify("Location error", "Could not detect your location. Please type it manually.");
     } finally {
@@ -158,21 +163,30 @@ export default function ReportTheftScreen() {
   }
 
   function validateStep1() {
-    if (!plate.trim()) { notify("Required", "Please enter the vehicle registration number."); return false; }
-    if (!make.trim()) { notify("Required", "Please select the vehicle make."); return false; }
-    if (make === "Other" && !otherMake.trim()) { notify("Required", "Please type the vehicle make."); return false; }
-    if (!color.trim()) { notify("Required", "Please select the vehicle colour."); return false; }
-    return true;
+    const next: typeof errors = {};
+    if (!plate.trim()) next.plate = "Enter the registration number.";
+    if (!make.trim()) next.make = "Choose the make.";
+    if (make === "Other" && !otherMake.trim()) next.otherMake = "Type the make.";
+    if (!color.trim()) next.color = "Choose the colour.";
+    setErrors(next);
+    // The registration number and make are above the fold; bring them into view.
+    if (next.plate || next.make) scrollRef.current?.scrollTo({ y: 0, animated: true });
+    return Object.keys(next).length === 0;
   }
 
   function validateStep2() {
-    if (!location.trim()) { notify("Required", "Please enter or detect the location of the theft."); return false; }
-    if (!description.trim()) { notify("Required", "Please provide a brief description."); return false; }
-    return true;
+    const next: typeof errors = {};
+    if (!location.trim()) next.location = "Type or detect where it was stolen.";
+    if (!description.trim()) next.description = "Say briefly what happened.";
+    setErrors(next);
+    return Object.keys(next).length === 0;
   }
 
   async function handleSubmit() {
-    if (!validateStep2()) return;
+    if (!validateStep2()) {
+      setStep(2);
+      return;
+    }
     setSubmitting(true);
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     try {
@@ -314,16 +328,12 @@ export default function ReportTheftScreen() {
       style={[styles.root, { backgroundColor: colors.background }]}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      {/* Header */}
-      <View style={[styles.header, { backgroundColor: "#C0392B", paddingTop: topPad + 12 }]}>
-        <View style={styles.headerRow}>
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" onPress={() => (step === 1 ? router.back() : setStep((s) => (s - 1) as 1 | 2 | 3))} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-            <Feather name="arrow-left" size={22} color="#fff" />
-          </TouchableOpacity>
-          <View style={{ flex: 1, marginLeft: 12 }}>
-            <Text style={styles.headerTitle}>Report Stolen Vehicle</Text>
-            <Text style={styles.headerSub}>Step {step} of 3</Text>
-          </View>
+      <ScreenHeader
+        title="Report Stolen Vehicle"
+        subtitle={`Step ${step} of 3`}
+        color="#C0392B"
+        onBack={step === 1 ? undefined : () => setStep((s) => (s - 1) as 1 | 2 | 3)}
+        right={
           <View style={styles.stepIndicator}>
             {[1, 2, 3].map((s) => (
               <View
@@ -332,8 +342,8 @@ export default function ReportTheftScreen() {
               />
             ))}
           </View>
-        </View>
-      </View>
+        }
+      />
 
       <ScrollView
         ref={scrollRef}
@@ -344,45 +354,54 @@ export default function ReportTheftScreen() {
         {step === 1 && (
           <>
             <View style={styles.stepHeader}>
-              <View style={[styles.stepIconWrap, { backgroundColor: "#FEE8E8" }]}>
-                <Feather name="truck" size={22} color="#C0392B" />
-              </View>
               <Text style={[styles.stepTitle, { color: colors.text }]}>Vehicle Details</Text>
               <Text style={[styles.stepSub, { color: colors.mutedForeground }]}>Enter the details of the stolen vehicle</Text>
             </View>
 
             <View style={[styles.plateWrap, { backgroundColor: "#FFF8DC", borderColor: "#C8960C" }]}>
-              <Text style={styles.plateLabel}>REGISTRATION NUMBER</Text>
+              <Text style={styles.plateLabel}>
+                REGISTRATION NUMBER<Text style={{ color: "#C0392B" }}> *</Text>
+              </Text>
               <TextInput
                 style={styles.plateInput}
                 value={plate}
-                onChangeText={(t) => setPlate(t.toUpperCase())}
+                onChangeText={(t) => {
+                  setPlate(t.toUpperCase());
+                  if (t.trim()) clearError("plate");
+                }}
                 maxLength={15}
                 placeholder="e.g. AGL 234 KJ"
-                placeholderTextColor="#C8960C99"
+                placeholderTextColor="#7A5A00"
                 autoCapitalize="characters"
                 autoCorrect={false}
               />
             </View>
+            <ErrorText message={errors.plate} />
 
             <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Field label="Make / Brand" required>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+              <Field label="Make / Brand" required error={errors.make ?? errors.otherMake}>
+                <View style={styles.colourGrid}>
                   {MAKES.map((m) => (
                     <TouchableOpacity
                       key={m}
                       style={[styles.chip, { backgroundColor: make === m ? "#C0392B" : colors.muted, borderColor: make === m ? "#C0392B" : colors.border }]}
-                      onPress={() => setMake(m)}
+                      onPress={() => {
+                        setMake(m);
+                        clearError("make");
+                      }}
                     >
                       <Text style={[styles.chipText, { color: make === m ? "#fff" : colors.text }]}>{m}</Text>
                     </TouchableOpacity>
                   ))}
-                </ScrollView>
+                </View>
                 {make === "Other" && (
                   <TextInput
                     style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.muted, marginTop: 8 }]}
                     value={otherMake}
-                    onChangeText={setOtherMake}
+                    onChangeText={(value) => {
+                      setOtherMake(value);
+                      if (value.trim()) clearError("otherMake");
+                    }}
                     maxLength={40}
                     placeholder="Enter make..."
                     placeholderTextColor={colors.mutedForeground}
@@ -401,13 +420,16 @@ export default function ReportTheftScreen() {
                 />
               </Field>
 
-              <Field label="Colour" required>
+              <Field label="Colour" required error={errors.color}>
                 <View style={styles.colourGrid}>
                   {COLORS_LIST.map((c) => (
                     <TouchableOpacity
                       key={c}
                       style={[styles.colourChip, { backgroundColor: color === c ? "#C0392B" : colors.muted, borderColor: color === c ? "#C0392B" : colors.border }]}
-                      onPress={() => setColor(c)}
+                      onPress={() => {
+                        setColor(c);
+                        clearError("color");
+                      }}
                     >
                       <Text style={[styles.colourChipText, { color: color === c ? "#fff" : colors.text }]}>{c}</Text>
                     </TouchableOpacity>
@@ -433,20 +455,20 @@ export default function ReportTheftScreen() {
         {step === 2 && (
           <>
             <View style={styles.stepHeader}>
-              <View style={[styles.stepIconWrap, { backgroundColor: "#FEE8E8" }]}>
-                <Feather name="map-pin" size={22} color="#C0392B" />
-              </View>
               <Text style={[styles.stepTitle, { color: colors.text }]}>Theft Details</Text>
               <Text style={[styles.stepSub, { color: colors.mutedForeground }]}>Where and what happened?</Text>
             </View>
 
             <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Field label="Location of Theft" required>
+              <Field label="Location of Theft" required error={errors.location}>
                 <View style={[styles.locRow, { borderColor: colors.border, backgroundColor: colors.muted }]}>
                   <TextInput
                     style={[styles.locInput, { color: colors.text }]}
                     value={location}
-                    onChangeText={setLocation}
+                    onChangeText={(value) => {
+                      setLocation(value);
+                      if (value.trim()) clearError("location");
+                    }}
                     maxLength={200}
                     placeholder="Street, area, or landmark..."
                     placeholderTextColor={colors.mutedForeground}
@@ -472,11 +494,14 @@ export default function ReportTheftScreen() {
                 )}
               </Field>
 
-              <Field label="What happened?" required>
+              <Field label="What happened?" required error={errors.description}>
                 <TextInput
                   style={[styles.textarea, { color: colors.text, borderColor: colors.border, backgroundColor: colors.muted }]}
                   value={description}
-                  onChangeText={setDescription}
+                  onChangeText={(value) => {
+                    setDescription(value);
+                    if (value.trim()) clearError("description");
+                  }}
                   maxLength={500}
                   placeholder="Describe how the vehicle was stolen, any suspects, direction of travel..."
                   placeholderTextColor={colors.mutedForeground}
@@ -523,9 +548,6 @@ export default function ReportTheftScreen() {
         {step === 3 && (
           <>
             <View style={styles.stepHeader}>
-              <View style={[styles.stepIconWrap, { backgroundColor: "#FEE8E8" }]}>
-                <Feather name="user" size={22} color="#C0392B" />
-              </View>
               <Text style={[styles.stepTitle, { color: colors.text }]}>Your Details</Text>
               <Text style={[styles.stepSub, { color: colors.mutedForeground }]}>Optional — helps FRSC officers follow up with you</Text>
             </View>
@@ -589,6 +611,7 @@ export default function ReportTheftScreen() {
               style={[styles.nextBtn, { backgroundColor: "#C0392B" }]}
               onPress={() => {
                 if (step === 1 && !validateStep1()) return;
+                if (step === 2 && !validateStep2()) return;
                 void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 setStep((s) => (s + 1) as 1 | 2 | 3);
                 setTimeout(() => scrollRef.current?.scrollTo({ y: 0, animated: true }), 100);
@@ -616,43 +639,44 @@ export default function ReportTheftScreen() {
   );
 }
 
-function Field({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
+function Field({ label, required, error, children }: { label: string; required?: boolean; error?: string; children: React.ReactNode }) {
+  const colors = useColors();
   return (
     <View style={styles.field}>
-      <Text style={styles.fieldLabel}>
+      <Text style={[styles.fieldLabel, { color: colors.text }]}>
         {label}{required ? <Text style={{ color: "#C0392B" }}> *</Text> : ""}
       </Text>
       {children}
+      <ErrorText message={error} />
     </View>
   );
 }
 
+function ErrorText({ message }: { message?: string }) {
+  if (!message) return null;
+  return <Text style={styles.errorText}>{message}</Text>;
+}
+
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  header: { paddingHorizontal: 16, paddingBottom: 16 },
-  headerRow: { flexDirection: "row", alignItems: "center" },
-  headerTitle: { fontSize: 17, fontFamily: "Inter_700Bold", color: "#fff" },
-  headerSub: { fontSize: 12, color: "rgba(255,255,255,0.75)", fontFamily: "Inter_400Regular", marginTop: 2 },
   stepIndicator: { flexDirection: "row", gap: 5 },
   stepDot: { width: 8, height: 8, borderRadius: 4 },
   scroll: { padding: 16, gap: 12 },
   stepHeader: { alignItems: "center", paddingVertical: 8 },
-  stepIconWrap: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", marginBottom: 10 },
   stepTitle: { fontSize: 20, fontFamily: "Inter_700Bold" },
   stepSub: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 4 },
   plateWrap: { borderWidth: 2, borderRadius: 14, padding: 14, alignItems: "center" },
-  plateLabel: { fontSize: 10, fontFamily: "Inter_700Bold", color: "#C8960C", letterSpacing: 1.2, marginBottom: 6 },
-  plateInput: { fontSize: 28, fontFamily: "Inter_700Bold", color: "#C8960C", textAlign: "center", minWidth: 220 },
+  plateLabel: { fontSize: 12, fontFamily: "Inter_700Bold", color: "#7A5A00", letterSpacing: 1.2, marginBottom: 6 },
+  plateInput: { fontSize: 28, fontFamily: "Inter_700Bold", color: "#5C3D00", textAlign: "center", minWidth: 220 },
   card: { borderRadius: 16, borderWidth: 1, padding: 16, gap: 0 },
   field: { marginBottom: 16 },
-  fieldLabel: { fontSize: 12, fontFamily: "Inter_700Bold", color: "#555", marginBottom: 8, textTransform: "uppercase", letterSpacing: 0.4 },
+  fieldLabel: { fontSize: 12, fontFamily: "Inter_700Bold", marginBottom: 8, textTransform: "uppercase", letterSpacing: 0.4 },
   input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, height: 48, fontSize: 15, fontFamily: "Inter_500Medium" },
   textarea: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingTop: 12, fontSize: 14, fontFamily: "Inter_400Regular", minHeight: 100 },
-  chipRow: { gap: 8, paddingVertical: 2 },
-  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  chip: { minHeight: 44, justifyContent: "center", borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
   chipText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
-  colourGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  colourChip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  colourGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  colourChip: { minHeight: 44, justifyContent: "center", borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   colourChipText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
   locRow: { flexDirection: "row", alignItems: "flex-start", borderWidth: 1, borderRadius: 12, paddingLeft: 14, paddingVertical: 4, gap: 8 },
   locInput: { flex: 1, fontSize: 14, fontFamily: "Inter_400Regular", paddingVertical: 10, minHeight: 48 },
@@ -668,7 +692,8 @@ const styles = StyleSheet.create({
   summaryCard: { borderWidth: 1, borderRadius: 16, padding: 16, alignItems: "center", gap: 6 },
   summaryTitle: { fontSize: 12, fontFamily: "Inter_700Bold", color: "#C0392B", textTransform: "uppercase", letterSpacing: 1 },
   plateBadge: { borderWidth: 2, borderRadius: 8, paddingHorizontal: 16, paddingVertical: 6, backgroundColor: "#FFF8DC" },
-  plateBadgeText: { fontSize: 22, fontFamily: "Inter_700Bold", color: "#C8960C" },
+  plateBadgeText: { fontSize: 22, fontFamily: "Inter_700Bold", color: "#5C3D00" },
+  errorText: { color: "#C0392B", fontFamily: "Inter_600SemiBold", fontSize: 12, lineHeight: 17, marginTop: 6 },
   summaryLine: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
   summaryLoc: { fontSize: 12, fontFamily: "Inter_400Regular" },
   broadcastInfo: { borderWidth: 1, borderRadius: 14, padding: 14, flexDirection: "row", alignItems: "flex-start", gap: 12 },
