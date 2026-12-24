@@ -79,6 +79,14 @@ export default function OtpVerifyScreen() {
     } else if (result === "expired") {
       setError("This code has expired. Please request a new one.");
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    } else if (result === "busy" || result === "failed") {
+      // The code was not checked, so the digits stay for another try.
+      setError(
+        result === "busy"
+          ? "Too many attempts. Wait a few minutes, then try again."
+          : "Could not reach the server. Check your connection and try again.",
+      );
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     } else {
       setError("Incorrect code. Please check and try again.");
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -101,6 +109,8 @@ export default function OtpVerifyScreen() {
           ? `A new 6-digit code has been issued.\n\n(Demo mode — your code is: ${code})`
           : "A new 6-digit code has been sent to the device registered to this badge."
       );
+    } else if (result === "busy") {
+      notify("Too Many Requests", "Wait a few minutes, then try again.");
     } else {
       notify("Error", "Could not resend code. Please try again.");
     }

@@ -50,10 +50,13 @@ export default function ResetPinScreen() {
       return;
     }
     setSaving(true);
-    const ok = await resetPinWithOtp(badge, newPin);
+    const result = await resetPinWithOtp(badge, newPin);
     setSaving(false);
 
-    if (ok) {
+    if (result === "failed") {
+      // The code still holds: the user can try again from here.
+      notify("Could Not Reset PIN", "Check your connection and try again.");
+    } else if (result === "ok") {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       notify(
         "PIN Reset Successful",

@@ -74,6 +74,8 @@ export default function SecurityScreen() {
       setLoading(false);
       return;
     }
+    setLoading(true);
+    setError("");
     const res = await getMfaStatus();
     setLoading(false);
     if (res.ok) setStatus(res.data);
@@ -210,6 +212,16 @@ export default function SecurityScreen() {
       )}
 
       {loading && <ActivityIndicator style={{ marginTop: 24 }} color={colors.primary} />}
+
+      {online && !loading && !status && (
+        <View style={card}>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>Could not load your settings</Text>
+          <Text style={[styles.body, { color: colors.mutedForeground }]}>{error || "Check your connection and try again."}</Text>
+          <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: colors.primary }]} onPress={() => void refresh()}>
+            <Text style={styles.primaryText}>Try again</Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       {recoveryCodes && (
         <View style={[...card, { borderColor: colors.warning }]}>
@@ -370,6 +382,13 @@ export default function SecurityScreen() {
             </View>
           )}
         </>
+      )}
+
+      {/* No way back into the app until setup is done, so leaving means signing out. */}
+      {mfaEnrollmentRequired && (
+        <TouchableOpacity style={[styles.secondaryBtn, { borderColor: colors.border }]} onPress={() => router.replace("/logout" as never)}>
+          <Text style={[styles.secondaryText, { color: colors.mutedForeground }]}>Sign out</Text>
+        </TouchableOpacity>
       )}
     </ScrollView>
     </View>

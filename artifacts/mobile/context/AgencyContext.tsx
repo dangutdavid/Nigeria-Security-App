@@ -3,6 +3,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import type { AgencyType } from "@/context/AuthContext";
 import { createAuditEvent } from "@/services/auditLogService";
 import {
+  assertAgencySaved,
   createAgencyOnApi,
   listAgenciesFromApi,
   updateAgencyOnApi,
@@ -216,11 +217,11 @@ export function AgencyProvider({ children }: { children: React.ReactNode }) {
       isActive: input.isActive ?? true,
     };
 
+    // The server's registry first: a change it refuses is not shown as made.
+    assertAgencySaved(await createAgencyOnApi(agency));
     const next = sortAgencies([...agencies, agency]);
     setAgencies(next);
     await persistAgencyOverrides(next);
-    // Best-effort backend registry sync; local registry remains the offline cache.
-    void createAgencyOnApi(agency);
     await createAuditEvent({
       type: "agency.created",
       title: "Agency registry entry created",
@@ -260,10 +261,7 @@ export function AgencyProvider({ children }: { children: React.ReactNode }) {
     if (!normalized.name) throw new Error("Display name is required.");
     if (!normalized.fullName) throw new Error("Full name is required.");
 
-    const next = sortAgencies(agencies.map((agency) => (agency.id === id ? normalized : agency)));
-    setAgencies(next);
-    await persistAgencyOverrides(next);
-    void updateAgencyOnApi(id, {
+    assertAgencySaved(await updateAgencyOnApi(id, {
       name: normalized.name,
       shortName: normalized.shortName,
       fullName: normalized.fullName,
@@ -272,7 +270,10 @@ export function AgencyProvider({ children }: { children: React.ReactNode }) {
       badgePrefix: normalized.badgePrefix,
       description: normalized.description,
       icon: normalized.icon,
-    });
+    }));
+    const next = sortAgencies(agencies.map((agency) => (agency.id === id ? normalized : agency)));
+    setAgencies(next);
+    await persistAgencyOverrides(next);
     if (selectedAgency?.id === id) setSelectedAgency(normalized);
 
     const changedKeys = (Object.keys(editable) as Array<keyof AgencyConfig>).filter(
@@ -296,10 +297,10 @@ export function AgencyProvider({ children }: { children: React.ReactNode }) {
     if (!target) throw new Error("Agency was not found.");
     if (target.id === "admin" && !isActive) throw new Error("Admin agency cannot be deactivated.");
 
+    assertAgencySaved(await updateAgencyOnApi(id, { isActive }));
     const next = sortAgencies(agencies.map((agency) => (agency.id === id ? { ...agency, isActive } : agency)));
     setAgencies(next);
     await persistAgencyOverrides(next);
-    void updateAgencyOnApi(id, { isActive });
 
     if (!isActive && selectedAgency?.id === id) {
       setSelectedAgency(null);

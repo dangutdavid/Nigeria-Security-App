@@ -77,6 +77,7 @@ export default function ChangePinScreen() {
       // proves the current PIN. Drop the pending challenge; we're not signing in.
       const pinAccepted = result === "ok" || result === "mfa_required" || result === "mfa_enrollment_required";
       if (result === "mfa_required") cancelMfa();
+      if (result === "locked") return stop("Account Locked", "Too many failed attempts. Try again later.");
       if (!pinAccepted) return stop("Incorrect PIN", "Your current PIN is incorrect.");
     }
 
@@ -125,10 +126,7 @@ export default function ChangePinScreen() {
               label="New PIN"
               value={newPin}
               inputRef={newPinRef}
-              onChange={(v) => {
-                setNewPin(v);
-                if (v.length >= 4) confirmRef.current?.focus();
-              }}
+              onChange={setNewPin}
               show={showNew}
               onToggleShow={() => setShowNew((v) => !v)}
               colors={colors}
@@ -159,12 +157,9 @@ export default function ChangePinScreen() {
               label="Confirm New PIN"
               value={confirmPin}
               inputRef={confirmRef}
-              onChange={(v) => {
-                setConfirmPin(v);
-                if (v.length >= 4 && v.length === newPin.length && v === newPin && currentPin.length >= 4) {
-                  handleChange();
-                }
-              }}
+              // No jump to the next field or submit while typing: a PIN may be
+              // longer than four digits, and the button reads the finished fields.
+              onChange={setConfirmPin}
               show={showConfirm}
               onToggleShow={() => setShowConfirm((v) => !v)}
               colors={colors}

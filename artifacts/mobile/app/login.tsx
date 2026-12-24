@@ -51,7 +51,7 @@ export default function LoginScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { allUsers, login } = useAuth();
+  const { allUsers, login, sessionEnded } = useAuth();
   const { selectedAgency, clearAgency } = useAgency();
 
   const [badge, setBadge] = useState("");
@@ -111,6 +111,10 @@ export default function LoginScreen() {
         setError("This account has been suspended. Contact your supervisor.");
       } else if (result === "offline") {
         setError("Could not reach the server. Check your connection and try again.");
+      } else if (result === "locked") {
+        setError("Too many attempts. Sign-in is blocked for a few minutes. Wait, then try again.");
+      } else if (result === "server_error") {
+        setError("The server could not sign you in just now. Try again in a moment.");
       } else {
         setError("Invalid badge number or PIN. Please try again.");
       }
@@ -190,7 +194,13 @@ export default function LoginScreen() {
             </View>
           </View>
 
-          {error ? <Text style={styles.errorText}>{error}</Text> : null}
+          {error ? (
+            <Text style={styles.errorText}>{error}</Text>
+          ) : sessionEnded ? (
+            <Text style={[styles.noticeText, { color: colors.text }]}>
+              Your session has ended. Sign in again. Records not yet uploaded are kept on this device.
+            </Text>
+          ) : null}
 
           <TouchableOpacity
             style={[styles.loginBtn, { backgroundColor: primaryColor }, loading && styles.loginBtnDisabled]}
@@ -268,6 +278,7 @@ const styles = StyleSheet.create({
   pinInput: { flex: 1 },
   eyeBtn: { width: 48, borderWidth: 1, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   errorText: { color: "#E53935", fontSize: 13, fontFamily: "Inter_500Medium", marginBottom: 12, textAlign: "center" },
+  noticeText: { fontSize: 13, fontFamily: "Inter_500Medium", marginBottom: 12, textAlign: "center" },
   loginBtn: { paddingVertical: 15, borderRadius: 14, alignItems: "center", marginTop: 4 },
   loginBtnDisabled: { opacity: 0.7 },
   loginBtnText: { color: "#fff", fontSize: 16, fontFamily: "Inter_700Bold" },

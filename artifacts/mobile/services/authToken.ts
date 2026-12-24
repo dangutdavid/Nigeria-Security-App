@@ -71,6 +71,15 @@ export async function getAuthToken(): Promise<string | null> {
   return cached;
 }
 
+/**
+ * Read the token from storage again, past the copy kept in memory. Another
+ * browser tab may have replaced it since this one last looked.
+ */
+export async function reloadAuthToken(): Promise<string | null> {
+  loaded = false;
+  return getAuthToken();
+}
+
 export async function clearAuthToken(): Promise<void> {
   cached = null;
   loaded = true;

@@ -114,7 +114,8 @@ export async function unreadCount(filter?: {
   return getUnreadNotificationCount(filter);
 }
 
-export async function savePushToken(token: string): Promise<void> {
+/** Registers this device's push token with the server; false when the server did not take it. */
+export async function savePushToken(token: string): Promise<boolean> {
   const api = await mobileApiFetch<{ ok?: boolean }, { token: string }>({
     method: "POST",
     path: "/push-tokens",
@@ -123,4 +124,5 @@ export async function savePushToken(token: string): Promise<void> {
   });
 
   if (!api.ok) await saveLocalPushToken(token);
+  return api.ok;
 }

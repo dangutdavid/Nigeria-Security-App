@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 
 import { createAuditEvent } from "@/services/auditLogService";
 import {
@@ -9,10 +9,13 @@ import {
   establishApiSession,
   requestOtp as requestOtpOnApi,
   resetPin as resetPinOnApi,
+  sessionNeedsMfaSetup,
   validateApiSession,
   verifyOtp as verifyOtpOnApi,
   type MfaMethod,
+  type PinResetResult,
 } from "@/services/authRepository";
+import { setSessionEndedListener } from "@/services/apiClient";
 import { sendMfaSms, verifyMfa } from "@/services/mfaRepository";
 import { demoAccountsEnabled, shouldUseApi } from "@/services/apiConfig";
 import { clearStaffStorage, closeStaffStores, countUnsentStaffRecords } from "@/services/staffData";
@@ -51,9 +54,16 @@ export interface AgencyDemoSeedInput {
  * "mfa_required": PIN accepted, second factor pending — see completeMfaLogin.
  * "mfa_enrollment_required": signed in, but the role needs 2FA set up first (enrol-only session).
  */
-export type LoginResult = "ok" | "invalid" | "inactive" | "suspended" | "mfa_required" | "mfa_enrollment_required" | "offline";
-export type OtpResult = "sent" | "not_found" | "email_mismatch" | "no_device";
-export type OtpVerifyResult = "ok" | "invalid" | "expired";
+/**
+ * "locked": the server refused to check the PIN (too many attempts).
+ * "server_error": the server answered with an error; the PIN was not checked.
+ */
+export type LoginResult =
+  | "ok" | "invalid" | "inactive" | "suspended" | "mfa_required" | "mfa_enrollment_required"
+  | "offline" | "locked" | "server_error";
+/** "busy": too many attempts for now. "failed": the server could not be reached or had an error. */
+export type OtpResult = "sent" | "not_found" | "email_mismatch" | "no_device" | "busy" | "failed";
+export type OtpVerifyResult = "ok" | "invalid" | "expired" | "busy" | "failed";
 
 interface PendingOtp {
   badgeNumber: string;
@@ -92,7 +102,7 @@ interface AuthContextType {
   ensureAgencyDemoUsers: (agency: AgencyDemoSeedInput) => Promise<User[]>;
   requestOtp: (badgeNumber: string, email: string) => Promise<{ result: OtpResult; code?: string }>;
   verifyOtp: (badgeNumber: string, code: string) => Promise<OtpVerifyResult>;
-  resetPinWithOtp: (badgeNumber: string, newPin: string) => Promise<boolean>;
+  resetPinWithOtp: (badgeNumber: string, newPin: string) => Promise<PinResetResult>;
   /** Set after login() returns "mfa_required"; cleared on success/cancel. */
   pendingMfa: PendingMfa | null;
   completeMfaLogin: (method: MfaMethod, code: string) => Promise<{ ok: true; user: User } | { ok: false; error: string }>;
@@ -101,6 +111,8 @@ interface AuthContextType {
   /** The signed-in role requires 2FA and none is set up yet (enrol-only session). */
   mfaEnrollmentRequired: boolean;
   markMfaEnrolled: () => void;
+  /** The server ended the last session (expired or revoked): the user must sign in again. */
+  sessionEnded: boolean;
 }
 
 export interface PendingMfa {
@@ -127,13 +139,14 @@ const AuthContext = createContext<AuthContextType>({
   ensureAgencyDemoUsers: async () => [],
   requestOtp: async () => ({ result: "not_found" }),
   verifyOtp: async () => "invalid",
-  resetPinWithOtp: async () => false,
+  resetPinWithOtp: async () => "failed",
   pendingMfa: null,
   completeMfaLogin: async () => ({ ok: false, error: "Not available" }),
   sendMfaSmsCode: async () => ({ ok: false, error: "Not available" }),
   cancelMfa: () => {},
   mfaEnrollmentRequired: false,
   markMfaEnrolled: () => {},
+  sessionEnded: false,
 });
 
 const SAMPLE_RECORDS: UserRecord[] = [
@@ -313,6 +326,18 @@ const USERS_STORAGE_KEY = "@frsc_users";
 const OTP_STORAGE_KEY = "@frsc_pending_otp";
 const OTP_VERIFIED_KEY = "@frsc_otp_verified";
 const OTP_TTL_MS = 10 * 60 * 1000;
+// Kept with the signed-in user, so a restart neither skips the mandatory
+// two-step setup nor the automatic sign-out after inactivity.
+const MFA_ENROL_KEY = "@security_mfa_enrollment_required";
+const LAST_ACTIVE_KEY = "@security_last_active_at";
+const SESSION_KEYS = [AUTH_STORAGE_KEY, OTP_STORAGE_KEY, OTP_VERIFIED_KEY, MFA_ENROL_KEY, LAST_ACTIVE_KEY];
+
+/** Staff are signed out after this long without using the app (0 turns it off). */
+function idleLimitMs(): number {
+  return Number(process.env.EXPO_PUBLIC_IDLE_LOGOUT_MINUTES ?? 15) * 60 * 1000;
+}
+
+const markActive = () => AsyncStorage.setItem(LAST_ACTIVE_KEY, String(Date.now())).catch(() => undefined);
 
 export function normalizeRole(role: UserRole | "field_officer" | undefined): UserRole {
   if (role === "field_officer") return "officer";
@@ -374,6 +399,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [pendingMfa, setPendingMfa] = useState<PendingMfa | null>(null);
   const backgroundedAt = useRef<number | null>(null);
   const [mfaEnrollmentRequired, setMfaEnrollmentRequired] = useState(false);
+  const [sessionEnded, setSessionEnded] = useState(false);
   const [records, setRecords] = useState<UserRecord[]>(SEED_RECORDS);
 
   useEffect(() => {
@@ -383,22 +409,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   async function loadAll() {
     try {
       void retryPendingLogout();
-      const [storedUser, storedUsers] = await Promise.all([
+      const [storedUser, storedUsers, enrolment, lastActive] = await Promise.all([
         AsyncStorage.getItem(AUTH_STORAGE_KEY),
         AsyncStorage.getItem(USERS_STORAGE_KEY),
+        AsyncStorage.getItem(MFA_ENROL_KEY),
+        AsyncStorage.getItem(LAST_ACTIVE_KEY),
       ]);
-      if (storedUser) {
-        const parsed: StoredUser = JSON.parse(storedUser);
-        setUser(normalizeUser(parsed));
-        // Best-effort: validate any persisted backend token (API mode only).
-        // A network failure leaves the token in place; only an explicit
-        // 401/403 clears it. Never logs the user out of local/mock mode.
-        try {
-          setApiSessionEstablished(await validateApiSession());
-        } catch {
-          setApiSessionEstablished(false);
-        }
-      }
+      // The saved session first: ending it resets the user list read next.
+      if (storedUser) await restoreSession(normalizeUser(JSON.parse(storedUser) as StoredUser), enrolment, lastActive);
       if (storedUsers) {
         const parsed: StoredUserRecord[] = JSON.parse(storedUsers);
         const patched: UserRecord[] = parsed.map((r) => ({
@@ -413,6 +431,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setIsLoading(false);
     }
+  }
+
+  async function restoreSession(restored: User, enrolment: string | null, lastActive: string | null) {
+    const limitMs = idleLimitMs();
+    if (restored.role !== "citizen" && limitMs > 0 && lastActive && Date.now() - Number(lastActive) >= limitMs) {
+      // Closed or killed and left longer than the idle limit: the session
+      // ends as it would have in the background.
+      await endSessionKeepingUnsent(restored, "Automatic sign-out", `${restored.name} was signed out after inactivity.`);
+      return;
+    }
+    // A network failure leaves the session in place (it is checked again
+    // later); a refusal from the server ends it. Outside demo builds a
+    // signed-in user always has a server session.
+    const check = await validateApiSession().catch(() => "unknown" as const);
+    const noSession = check === "none" && shouldUseApi() && !demoAccountsEnabled() && restored.role !== "citizen";
+    if (check === "ended" || noSession) {
+      setSessionEnded(true);
+      await endSessionKeepingUnsent(restored, "Session ended", `${restored.name}'s session ended on the server.`);
+      return;
+    }
+    // The server's word on two-step setup wins over what was saved; offline, the saved state stands.
+    const needsSetup = check === "valid" ? (sessionNeedsMfaSetup() ?? enrolment === "1") : enrolment === "1";
+    if (needsSetup) await AsyncStorage.setItem(MFA_ENROL_KEY, "1");
+    else await AsyncStorage.removeItem(MFA_ENROL_KEY);
+    setUser(restored);
+    setApiSessionEstablished(check === "valid");
+    setMfaEnrollmentRequired(needsSetup);
+    if (restored.role !== "citizen") void markActive();
   }
 
   async function persistRecords(next: UserRecord[]) {
@@ -448,6 +494,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await auditFailed(outcome.reason === "inactive" ? "server_inactive" : "server_rejected");
         return outcome.reason;
       }
+      // The server answered without checking the PIN: never sign in on the device instead.
+      if (outcome.status === "refused") {
+        await auditFailed(outcome.reason === "locked" ? "server_locked" : "server_error");
+        return outcome.reason === "locked" ? "locked" : "server_error";
+      }
       if (outcome.status === "mfa_required") {
         // PIN accepted; the server withholds the session until a second factor.
         setPendingMfa({
@@ -478,8 +529,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
         await handOver(user);
         await AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(user));
+        if (outcome.enrollmentRequired) await AsyncStorage.setItem(MFA_ENROL_KEY, "1");
+        else await AsyncStorage.removeItem(MFA_ENROL_KEY);
+        void markActive();
         setUser(user);
         setApiSessionEstablished(true);
+        setSessionEnded(false);
         setMfaEnrollmentRequired(Boolean(outcome.enrollmentRequired));
         await createAuditEvent({
           type: "auth.login",
@@ -516,7 +571,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     await handOver(entry.user);
     await AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(entry.user));
+    await AsyncStorage.removeItem(MFA_ENROL_KEY);
+    void markActive();
     setUser(entry.user);
+    setSessionEnded(false);
+    setMfaEnrollmentRequired(false);
     // API mode but the backend was unreachable — offline login, no server session.
     setApiSessionEstablished(false);
     await createAuditEvent({
@@ -544,8 +603,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!signedIn) return { ok: false as const, error: "Account profile not found." };
     await handOver(signedIn);
     await AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(signedIn));
+    await AsyncStorage.removeItem(MFA_ENROL_KEY);
+    void markActive();
     setUser(signedIn);
     setApiSessionEstablished(true);
+    setSessionEnded(false);
     setMfaEnrollmentRequired(false);
     setPendingMfa(null);
     await createAuditEvent({
@@ -569,11 +631,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // app returns from the background after the idle limit, so an unattended or
   // lost phone doesn't stay signed in. Citizens have no session to protect.
   useEffect(() => {
-    const limitMs = Number(process.env.EXPO_PUBLIC_IDLE_LOGOUT_MINUTES ?? 15) * 60 * 1000;
+    const limitMs = idleLimitMs();
     if (!user || user.role === "citizen" || !(limitMs > 0)) return;
+    // The time last seen in use is also kept on the device, for when the app
+    // is closed or killed instead of coming back (checked in loadAll).
+    const heartbeat = setInterval(() => {
+      if (AppState.currentState === "active") void markActive();
+    }, 60 * 1000);
     const sub = AppState.addEventListener("change", (state) => {
       if (state === "background" || state === "inactive") {
         backgroundedAt.current ??= Date.now();
+        void AsyncStorage.setItem(LAST_ACTIVE_KEY, String(backgroundedAt.current)).catch(() => undefined);
         return;
       }
       if (state === "active") {
@@ -585,12 +653,85 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           void countUnsentStaffRecords({ agency: user.agency, userId: user.id }).then((unsent) =>
             endSession(unsent > 0, "Automatic sign-out", `${user.name} was signed out after inactivity.`),
           );
-        }
+        } else void markActive();
       }
     });
-    return () => sub.remove();
+    return () => {
+      clearInterval(heartbeat);
+      sub.remove();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
+
+  // The server refused the session a request carried: sign out, keeping what
+  // was not uploaded for the next sign-in, and say why on the sign-in screen.
+  const endingSession = useRef(false);
+  const sessionLostRef = useRef(sessionLost);
+  sessionLostRef.current = sessionLost;
+  async function sessionLost() {
+    if (!user || endingSession.current) return;
+    endingSession.current = true;
+    try {
+      const unsent = await countUnsentStaffRecords({ uploadFirst: false });
+      setSessionEnded(true);
+      await endSession(unsent > 0, "Session ended", `${user.name}'s session ended on the server.`);
+    } finally {
+      endingSession.current = false;
+    }
+  }
+  useEffect(() => {
+    setSessionEndedListener(() => void sessionLostRef.current());
+    return () => setSessionEndedListener(null);
+  }, []);
+
+  // A phone that was set up for push notifications is registered again for
+  // whoever now holds the session, so alerts and PIN-reset codes stop going
+  // to the officer who used it before.
+  useEffect(() => {
+    if (!user || !apiSessionEstablished || mfaEnrollmentRequired || Platform.OS === "web") return;
+    // Loaded here, not at the top, to keep the notification modules out of
+    // everything that only needs the sign-in helpers.
+    void (async () => {
+      const [{ getSavedPushToken }, { savePushToken }] = await Promise.all([
+        import("@/services/pushNotificationService"),
+        import("@/services/notificationRepository"),
+      ]);
+      const token = await getSavedPushToken();
+      if (token) await savePushToken(token);
+    })().catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, apiSessionEstablished, mfaEnrollmentRequired]);
+
+  // A session check that got no answer (weak signal, server down) is asked
+  // again when the app comes back to the front and every half minute, so
+  // uploads start once the server can be reached.
+  useEffect(() => {
+    if (!user || apiSessionEstablished || !shouldUseApi()) return;
+    let stopped = false;
+    const recheck = () => {
+      void validateApiSession().then((check) => {
+        if (stopped) return;
+        if (check === "valid") {
+          setApiSessionEstablished(true);
+          if (sessionNeedsMfaSetup()) {
+            setMfaEnrollmentRequired(true);
+            void AsyncStorage.setItem(MFA_ENROL_KEY, "1").catch(() => undefined);
+          }
+        }
+        else if (check === "ended") void sessionLostRef.current();
+      });
+    };
+    const timer = setInterval(recheck, 30 * 1000);
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") recheck();
+    });
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, [user, apiSessionEstablished]);
+
 
   async function logout(options: { discardUnsent?: boolean } = {}): Promise<number> {
     const unsent = options.discardUnsent ? 0 : await countUnsentStaffRecords({ agency: user?.agency, userId: user?.id });
@@ -606,9 +747,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    * records in device storage go too, unless `keepRecords` (some could not be
    * uploaded and nobody chose to lose them).
    */
-  async function endSession(keepRecords: boolean, title = "User signed out", detail?: string) {
-    const previousUser = user;
-    await AsyncStorage.multiRemove([AUTH_STORAGE_KEY, OTP_STORAGE_KEY, OTP_VERIFIED_KEY]);
+  async function endSession(keepRecords: boolean, title = "User signed out", detail?: string, previousUser = user) {
+    await AsyncStorage.multiRemove(SESSION_KEYS);
     void clearApiSession();
     // Memory first, so nothing still running writes a record back into the
     // storage that is cleared next.
@@ -628,7 +768,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
     }
     setApiSessionEstablished(false);
+    setMfaEnrollmentRequired(false);
     setUser(null);
+  }
+
+  /** Ends a session restored at start-up; records not uploaded stay for the next sign-in. */
+  async function endSessionKeepingUnsent(previousUser: User, title: string, detail: string) {
+    const unsent = await countUnsentStaffRecords({ uploadFirst: false });
+    await endSession(unsent > 0, title, detail, previousUser);
   }
 
   /**
@@ -835,8 +982,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   async function localRequestOtp(badgeNumber: string, email: string): Promise<{ result: OtpResult; code?: string }> {
-    // On-device PIN reset only changes the demo accounts' local PINs.
-    if (!demoAccountsEnabled()) return { result: "not_found" };
+    // On-device PIN reset only changes the demo accounts' local PINs; anyone
+    // else needs the server, which could not be reached.
+    if (!demoAccountsEnabled()) return { result: "failed" };
     const entry = records.find((r) => r.user.badgeNumber.toUpperCase() === badgeNumber.toUpperCase());
     if (!entry) return { result: "not_found" };
     if (email && entry.user.email.toLowerCase() !== email.toLowerCase()) return { result: "email_mismatch" };
@@ -847,6 +995,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   async function localVerifyOtp(badgeNumber: string, code: string): Promise<OtpVerifyResult> {
+    if (!demoAccountsEnabled()) return "failed";
     const raw = await AsyncStorage.getItem(OTP_STORAGE_KEY);
     if (!raw) return "invalid";
     const otp: PendingOtp = JSON.parse(raw);
@@ -886,7 +1035,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     <AuthContext.Provider value={{
       user, isLoading, apiSessionEstablished, login, logout,
       pendingMfa, completeMfaLogin, sendMfaSmsCode, cancelMfa: () => setPendingMfa(null),
-      mfaEnrollmentRequired, markMfaEnrolled: () => setMfaEnrollmentRequired(false),
+      mfaEnrollmentRequired, sessionEnded,
+      markMfaEnrolled: () => {
+        setMfaEnrollmentRequired(false);
+        void AsyncStorage.removeItem(MFA_ENROL_KEY).catch(() => undefined);
+      },
       allUsers, addUser, updateUser, deleteUser, resetPin, getUserById,
       mergeApiUsers, ensureAgencyDemoUsers, requestOtp, verifyOtp, resetPinWithOtp,
     }}>

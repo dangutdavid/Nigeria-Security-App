@@ -120,11 +120,15 @@ export function NotificationCenter({ bottomPadding = 28 }: { bottomPadding?: num
 
   async function tryPushRegistration() {
     const result = await registerForPushNotifications();
-    if (result.ok && result.token) {
-      // Register the device token with the backend so it receives real pushes.
-      await savePushTokenApi(result.token);
-    }
-    setPushMessage(result.ok ? "Push notifications are ready." : result.reason ?? "Push notification setup is not available yet.");
+    // Register the device token with the backend so it receives real pushes.
+    const registered = result.ok && result.token ? await savePushTokenApi(result.token) : false;
+    setPushMessage(
+      registered
+        ? "Push notifications are ready."
+        : result.ok
+          ? "The server did not register this device. Sign in and try again."
+          : result.reason ?? "Push notification setup is not available yet.",
+    );
   }
 
   return (
