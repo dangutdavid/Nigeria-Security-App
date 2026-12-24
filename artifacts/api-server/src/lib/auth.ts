@@ -894,11 +894,24 @@ export async function sessionStillValid(claims: AuthClaims): Promise<boolean> {
   if (userRepository.kind !== "db") return true;
   // PRIVILEGE BOUNDARY: runs before the caller's identity is established.
   const state = await runAsSystem(() => userRepository.sessionState(claims.sub));
-  // No stored account: only the sample accounts, which production refuses.
-  if (!state) return demoAuthEnabled();
+  // No stored account: only a sample account made up at sign-in for a custom
+  // agency (synthesizeDynamicUser), which production refuses. Anything else
+  // names nobody, so it is refused even where sample accounts are allowed.
+  if (!state) return demoAuthEnabled() && isSynthesizedSession(claims);
   if (!demoAuthEnabled() && SEED_BADGES.has(state.badgeNumber)) return false;
   if (!state.isActive || state.role !== claims.role || state.agency !== claims.agency) return false;
   return state.validAfter === null || issuedAt(claims) >= state.validAfter;
+}
+
+/** Whether claims have exactly the shape synthesizeDynamicUser gives a sample user. */
+function isSynthesizedSession(claims: AuthClaims): boolean {
+  const role = roleFromBadgeSuffix(claims.badgeNumber);
+  return (
+    role !== null &&
+    role === claims.role &&
+    !isAdminRole(role) &&
+    claims.sub === `${claims.agency}-${claims.badgeNumber.toLowerCase()}`
+  );
 }
 
 /** End every session a user holds (PRIVILEGE BOUNDARY: administrative reset). */

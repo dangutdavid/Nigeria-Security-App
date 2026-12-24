@@ -16,12 +16,22 @@ const router: IRouter = Router();
 //  1. Per-IP rate limit — bounds a single caller (default 15 / 10 min).
 //  2. Server-wide daily budget — bounds aggregate spend across all IPs so a
 //     distributed abuser can't run the bill up (default 2000 calls / UTC day).
-// Both are tunable via env for load without a code change.
+//  3. Per-address daily cap — well below the server-wide budget, so one
+//     address that stays inside its short-term limit all day cannot use up
+//     the whole country's budget (default 100 / 24 h).
+// All are tunable via env for load without a code change.
 const assistantRateLimit = rateLimit({
   name: "assistant",
   windowMs: envInt("ASSISTANT_RATE_WINDOW_MS", 10 * 60 * 1000),
   max: envInt("ASSISTANT_RATE_MAX", 15),
   message: "Too many assistant requests. Please slow down and try again shortly.",
+});
+
+const assistantDailyPerAddress = rateLimit({
+  name: "assistant_daily",
+  windowMs: 24 * 60 * 60 * 1000,
+  max: envInt("ASSISTANT_DAILY_PER_ADDRESS", 100),
+  message: "You have reached today's limit for the assistant. Please try again tomorrow.",
 });
 
 const assistantDailyBudget = dailyBudget({
@@ -36,10 +46,17 @@ const assistantDailyBudget = dailyBudget({
 // general-purpose model by sending book-length prompts.
 const MAX_CONVERSATION_CHARS = 12_000;
 
-router.post("/assistant/chat", assistantRateLimit, async (req, res) => {
+router.post("/assistant/chat", assistantRateLimit, assistantDailyPerAddress, async (req, res) => {
   const result = AssistantChatRequestSchema.safeParse(req.body);
   if (!result.success) {
     res.status(400).json({ error: "Validation failed", issues: result.error.flatten() });
+    return;
+  }
+  // A conversation starts with the citizen and ends with their question; one
+  // that does not would be refused by the provider after spending the budget.
+  const { messages } = result.data;
+  if (messages[0]?.role !== "user" || messages[messages.length - 1]?.role !== "user") {
+    res.status(400).json({ error: "A conversation must start and end with your message." });
     return;
   }
 

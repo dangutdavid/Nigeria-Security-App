@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import request from "supertest";
 import { app, loginAs } from "./helpers";
+import { signToken } from "../src/lib/auth";
 
 const dbMode = Boolean(process.env.DATABASE_URL);
 const me = (token: string) => request(app).get("/api/auth/me").set("Authorization", `Bearer ${token}`);
@@ -82,6 +83,21 @@ describe.skipIf(!dbMode)("a session follows the account it belongs to", () => {
     const third = await loginAs(officer.badgeNumber, "482716");
     await request(app).patch(`/api/admin/users/${officer.id}`).set(as).send({ isActive: true, role: "officer", agency: "frsc", displayName: "Renamed" }).expect(200);
     expect((await me(third)).status).toBe(200);
+  });
+});
+
+describe.skipIf(!dbMode)("a token for an account that does not exist", () => {
+  it("is refused, even where sample accounts are allowed", async () => {
+    for (const role of ["officer", "super_admin"] as const) {
+      const forged = signToken({ id: "forged-no-such-user", name: "Nobody", badgeNumber: "ZZ-1", agency: "admin", role });
+      expect((await me(forged)).status, role).toBe(401);
+    }
+  });
+
+  it("is accepted for a sample user made up at sign-in for a custom agency", async () => {
+    const res = await request(app).post("/api/auth/login").send({ badgeNumber: "DSS-001", pin: "1234", agency: "dss" });
+    expect(res.status).toBe(200);
+    expect((await me(res.body.token)).status).toBe(200);
   });
 });
 
