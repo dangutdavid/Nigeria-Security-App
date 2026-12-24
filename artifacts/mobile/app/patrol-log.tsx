@@ -189,15 +189,15 @@ export default function PatrolLogScreen() {
       {/* Header */}
       <View style={[styles.header, { backgroundColor: colors.primary, paddingTop: topPad + 12 }]}>
         <View style={styles.headerRow}>
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" onPress={() => router.back()}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" onPress={() => router.back()} hitSlop={12}>
             <Feather name="arrow-left" size={22} color="#fff" />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Duty & Patrol Log</Text>
           <View
-            style={[styles.statusBadge, { backgroundColor: statusColor + "25", borderColor: statusColor + "50" }]}
+            style={[styles.statusBadge, { backgroundColor: "rgba(255,255,255,0.16)", borderColor: "rgba(255,255,255,0.35)" }]}
           >
-            <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
-            <Text style={[styles.statusLabel, { color: statusColor }]}>{statusLabel}</Text>
+            <View style={[styles.statusDot, { backgroundColor: activeSession ? statusColor : "rgba(255,255,255,0.6)" }]} />
+            <Text style={[styles.statusLabel, { color: "#fff" }]}>{statusLabel}</Text>
           </View>
         </View>
       </View>
@@ -216,7 +216,7 @@ export default function PatrolLogScreen() {
             <Text
               style={[
                 styles.tabText,
-                { color: tab === t ? colors.primary : colors.mutedForeground },
+                { color: tab === t ? colors.tint : colors.mutedForeground },
               ]}
             >
               {t === "active" ? "Active Session" : `History (${sessions.length})`}
@@ -243,7 +243,7 @@ export default function PatrolLogScreen() {
                       Started {formatTime(activeSession.startTime)} · {formatDuration(activeSession.startTime)} elapsed
                     </Text>
                   </View>
-                  <Text style={[styles.encounterCount, { color: colors.primary }]}>
+                  <Text style={[styles.encounterCount, { color: colors.tint }]}>
                     {activeSession.encounters.length} entries
                   </Text>
                 </View>
@@ -380,7 +380,7 @@ export default function PatrolLogScreen() {
             ].map((item, i, arr) => (
               <React.Fragment key={item.label}>
                 <View style={styles.historyLifetimeStat}>
-                  <Text style={[styles.historyLifetimeVal, { color: colors.primary }]}>{item.value}</Text>
+                  <Text style={[styles.historyLifetimeVal, { color: colors.tint }]}>{item.value}</Text>
                   <Text style={[styles.historyLifetimeLabel, { color: colors.mutedForeground }]}>{item.label}</Text>
                 </View>
                 {i < arr.length - 1 && <View style={[styles.historyLifetimeDivider, { backgroundColor: colors.border }]} />}
@@ -412,7 +412,7 @@ export default function PatrolLogScreen() {
             >
               <View style={styles.historyTop}>
                 <Text style={[styles.historyRoute, { color: colors.text }]}>{item.route}</Text>
-                <Text style={[styles.historyDuration, { color: colors.primary }]}>
+                <Text style={[styles.historyDuration, { color: colors.tint }]}>
                   {formatDuration(item.startTime, item.endTime)}
                 </Text>
               </View>
@@ -509,18 +509,18 @@ export default function PatrolLogScreen() {
                     <Feather
                       name="navigation"
                       size={14}
-                      color={selectedRoute === route ? colors.primary : colors.mutedForeground}
+                      color={selectedRoute === route ? colors.tint : colors.mutedForeground}
                     />
                     <Text
                       style={[
                         styles.routeText,
-                        { color: selectedRoute === route ? colors.primary : colors.text },
+                        { color: selectedRoute === route ? colors.tint : colors.text },
                       ]}
                     >
                       {route}
                     </Text>
                     {selectedRoute === route && (
-                      <Feather name="check" size={16} color={colors.primary} />
+                      <Feather name="check" size={16} color={colors.tint} />
                     )}
                   </TouchableOpacity>
                 ))}

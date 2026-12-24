@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
+import { confirmAction } from "@/utils/confirm";
 import { dismissAlerts, markAlertsRead, useAlertMarks } from "@/hooks/useAlertMarks";
 import { buildAlerts } from "@/utils/frscAlerts";
 import { useAuth } from "@/context/AuthContext";
@@ -27,16 +28,15 @@ const ALERT_ICONS: Record<string, string> = {
   critical: "alert-octagon",
 };
 
-const ALERT_COLORS: Record<string, string> = {
-  assignment: "#2C7BE5",
-  escalation: "#E67E22",
-  update: "#27AE60",
-  sync: "#6B7A8A",
-  critical: "#C0392B",
-};
-
 export default function AlertsScreen() {
   const colors = useColors();
+  const ALERT_COLORS: Record<string, string> = {
+    assignment: colors.infoText,
+    escalation: colors.warningText,
+    update: colors.successText,
+    sync: colors.mutedForeground,
+    critical: colors.fatal,
+  };
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const { incidents } = useIncidents();
@@ -101,7 +101,7 @@ export default function AlertsScreen() {
             <Text style={[styles.title, { color: colors.text }]}>Alerts</Text>
           </View>
           {unreadCount > 0 && (
-            <View style={[styles.badge, { backgroundColor: colors.fatal }]}>
+            <View style={[styles.badge, { backgroundColor: colors.destructive }]}>
               <Text style={styles.badgeText}>{unreadCount}</Text>
             </View>
           )}
@@ -112,18 +112,26 @@ export default function AlertsScreen() {
               activeOpacity={0.75}
               style={[styles.headerAction, { borderColor: colors.border }]}
             >
-              <Feather name="check-circle" size={13} color={colors.primary} />
-              <Text style={[styles.headerActionText, { color: colors.primary }]}>Read all</Text>
+              <Feather name="check-circle" size={13} color={colors.tint} />
+              <Text style={[styles.headerActionText, { color: colors.tint }]}>Read all</Text>
             </TouchableOpacity>
           )}
           {alerts.length > 0 && (
             <TouchableOpacity
-              onPress={() => dismissAll(alerts.map((a) => a.id))}
+              onPress={() =>
+                confirmAction({
+                  title: "Clear All Alerts?",
+                  message: `This removes ${alerts.length} alert${alerts.length === 1 ? "" : "s"} from this list.`,
+                  confirmText: "Clear",
+                  destructive: true,
+                  onConfirm: () => dismissAll(alerts.map((a) => a.id)),
+                })
+              }
               activeOpacity={0.75}
               style={[styles.headerAction, { borderColor: colors.border }]}
             >
               <Feather name="trash-2" size={13} color={colors.mutedForeground} />
-              <Text style={[styles.headerActionText, { color: colors.mutedForeground }]}>Clear</Text>
+              <Text style={[styles.headerActionText, { color: colors.text }]}>Clear</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -141,7 +149,7 @@ export default function AlertsScreen() {
               style={[styles.unreadToggle, { backgroundColor: unreadOnly ? colors.primary : colors.muted, borderColor: unreadOnly ? colors.primary : colors.border }]}
               activeOpacity={0.75}
             >
-              <Text style={[styles.unreadToggleText, { color: unreadOnly ? "#fff" : colors.mutedForeground }]}>
+              <Text style={[styles.unreadToggleText, { color: unreadOnly ? "#fff" : colors.text }]}>
                 {unreadOnly ? "Unread only ✓" : "Unread only"}
               </Text>
             </TouchableOpacity>
@@ -152,29 +160,29 @@ export default function AlertsScreen() {
       {/* Stolen Vehicle Alert Banner */}
       {activeTheftCount > 0 && (
         <TouchableOpacity
-          style={[styles.theftBanner, { backgroundColor: "#FEE8E8", borderColor: "#C0392B30" }]}
+          style={[styles.theftBanner, { backgroundColor: colors.fatalLight, borderColor: colors.fatal + "30" }]}
           onPress={() => router.push("/theft-alerts" as any)}
           activeOpacity={0.85}
         >
-          <View style={[styles.theftBannerIcon, { backgroundColor: "#C0392B22" }]}>
-            <Feather name="alert-triangle" size={18} color="#C0392B" />
+          <View style={[styles.theftBannerIcon, { backgroundColor: colors.fatal + "22" }]}>
+            <Feather name="alert-triangle" size={18} color={colors.fatal} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.theftBannerTitle}>
+            <Text style={[styles.theftBannerTitle, { color: colors.fatal }]}>
               {nearbyAlerts.length > 0
                 ? `${nearbyAlerts.length} Stolen Vehicle${nearbyAlerts.length > 1 ? "s" : ""} Nearby`
                 : `${activeTheftCount} Active Stolen Vehicle Report${activeTheftCount > 1 ? "s" : ""}`}
             </Text>
             {nearbyAlerts.length > 0 && (
-              <Text style={styles.theftBannerSub}>
+              <Text style={[styles.theftBannerSub, { color: colors.text }]}>
                 Nearest: {nearbyAlerts[0].plate} · {nearbyAlerts[0].color} {nearbyAlerts[0].make} · {formatMinutesAgo(nearbyAlerts[0].reportedAt)}
               </Text>
             )}
             {nearbyAlerts.length === 0 && locationPermission !== "granted" && (
-              <Text style={styles.theftBannerSub}>Tap to enable location & see nearby alerts</Text>
+              <Text style={[styles.theftBannerSub, { color: colors.text }]}>Tap to enable location & see nearby alerts</Text>
             )}
           </View>
-          <Feather name="chevron-right" size={16} color="#C0392B" />
+          <Feather name="chevron-right" size={16} color={colors.fatal} />
         </TouchableOpacity>
       )}
 
@@ -185,9 +193,9 @@ export default function AlertsScreen() {
         return (
           <View style={[styles.typeSummaryRow, { backgroundColor: colors.muted, borderBottomColor: colors.border }]}>
             {typeEntries.map(([type, count]) => (
-              <View key={type} style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: (ALERT_COLORS[type] ?? colors.primary) + "18" }}>
-                <Feather name={ALERT_ICONS[type] as any} size={11} color={ALERT_COLORS[type] ?? colors.primary} />
-                <Text style={{ fontSize: 11, fontFamily: "Inter_600SemiBold", color: ALERT_COLORS[type] ?? colors.primary }}>{count}</Text>
+              <View key={type} style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: (ALERT_COLORS[type] ?? colors.tint) + "18" }}>
+                <Feather name={ALERT_ICONS[type] as any} size={11} color={ALERT_COLORS[type] ?? colors.tint} />
+                <Text style={{ fontSize: 11, fontFamily: "Inter_600SemiBold", color: ALERT_COLORS[type] ?? colors.tint }}>{count}</Text>
               </View>
             ))}
           </View>
@@ -255,7 +263,7 @@ export default function AlertsScreen() {
                     {item.time}
                   </Text>
                   {item.incidentId && (
-                    <Text style={[styles.viewLink, { color: colors.primary }]}>
+                    <Text style={[styles.viewLink, { color: colors.tint }]}>
                       {item.incidentId === "unassigned" ? "Review cases" : "View case"}
                     </Text>
                   )}
@@ -316,8 +324,8 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   subRow: { flexDirection: "row", alignItems: "center", marginTop: 3, gap: 8 },
-  unreadToggle: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  unreadToggleText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
+  unreadToggle: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, minHeight: 44, justifyContent: "center" },
+  unreadToggleText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   typeSummaryRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderBottomWidth: 1 },
   list: {
     padding: 14,
@@ -378,21 +386,23 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontFamily: "Inter_700Bold",
   },
+  // 44 px target; the negative margins keep the cross where it was.
   dismissBtn: {
-    padding: 4,
+    padding: 14,
+    margin: -10,
   },
   headerAction: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
+    paddingHorizontal: 12,
+    minHeight: 44,
     borderRadius: 8,
     borderWidth: 1,
-    marginLeft: 6,
+    marginLeft: 8,
   },
   headerActionText: {
-    fontSize: 11,
+    fontSize: 13,
     fontFamily: "Inter_600SemiBold",
   },
   empty: {
@@ -410,6 +420,6 @@ const styles = StyleSheet.create({
   },
   theftBanner: { flexDirection: "row", alignItems: "center", gap: 12, marginHorizontal: 14, marginTop: 10, marginBottom: 2, borderRadius: 14, borderWidth: 1, padding: 12 },
   theftBannerIcon: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
-  theftBannerTitle: { fontSize: 13, fontFamily: "Inter_700Bold", color: "#C0392B" },
-  theftBannerSub: { fontSize: 11, fontFamily: "Inter_400Regular", color: "#8B0000", marginTop: 2 },
+  theftBannerTitle: { fontSize: 13, fontFamily: "Inter_700Bold" },
+  theftBannerSub: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
 });

@@ -168,7 +168,7 @@ export function IncidentCard({ incident }: IncidentCardProps) {
         {isDraft && (
           <View style={[styles.draftBanner, { backgroundColor: colors.warning + "14" }]}>
             <Feather name="cloud-off" size={11} color={colors.warning} />
-            <Text style={[styles.draftBannerText, { color: colors.warning }]}>UNSENT DRAFT</Text>
+            <Text style={[styles.draftBannerText, { color: colors.warningText }]}>UNSENT DRAFT</Text>
           </View>
         )}
         <View style={styles.cardContent}>
@@ -200,8 +200,8 @@ export function IncidentCard({ incident }: IncidentCardProps) {
           <View style={styles.locationChips}>
             {incident.state ? (
               <View style={[styles.locChip, { backgroundColor: colors.infoLight }]}>
-                <Feather name="flag" size={10} color={colors.info} />
-                <Text style={[styles.locChipText, { color: colors.info }]}>{incident.state}</Text>
+                <Feather name="flag" size={10} color={colors.infoText} />
+                <Text style={[styles.locChipText, { color: colors.infoText }]}>{incident.state}</Text>
               </View>
             ) : null}
             {incident.lga ? (
@@ -232,14 +232,14 @@ export function IncidentCard({ incident }: IncidentCardProps) {
           </View>
           <View style={styles.timeRow}>
             {shouldUseApi() && isDemoIncident(incident) && (
-              <View style={styles.demoPill}>
-                <Text style={styles.demoPillText}>DEMO</Text>
+              <View style={[styles.demoPill, { borderColor: colors.secondary }]}>
+                <Text style={[styles.demoPillText, { color: colors.text }]}>DEMO</Text>
               </View>
             )}
             {user?.id === incident.assignedTo && incident.status !== "closed" && (
-              <View style={[styles.assignedMePill, { backgroundColor: colors.primary + "15" }]}>
-                <View style={[styles.assignedMeDot, { backgroundColor: colors.primary }]} />
-                <Text style={[styles.assignedMeText, { color: colors.primary }]}>Assigned</Text>
+              <View style={[styles.assignedMePill, { backgroundColor: colors.tint + "15" }]}>
+                <View style={[styles.assignedMeDot, { backgroundColor: colors.tint }]} />
+                <Text style={[styles.assignedMeText, { color: colors.tint }]}>Mine</Text>
               </View>
             )}
             {incident.pendingSync && (
@@ -355,13 +355,13 @@ export function IncidentCard({ incident }: IncidentCardProps) {
                 <ActionRow
                   icon="eye"
                   label="View Details"
-                  color={colors.primary}
+                  color={colors.tint}
                   onPress={() => { closeSheet(); router.push(`/case/${incident.id}` as any); }}
                 />
                 <ActionRow
                   icon="message-square"
                   label="Add Quick Note"
-                  color={colors.secondary}
+                  color={colors.secondaryText}
                   onPress={() => setNoteMode(true)}
                 />
                 {canChangeStatus && (
@@ -465,7 +465,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   draftBannerText: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: "Inter_700Bold",
     letterSpacing: 0.6,
   },
@@ -490,7 +490,7 @@ const styles = StyleSheet.create({
     marginRight: 6,
   },
   id: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: "Inter_500Medium",
     marginBottom: 1,
   },
@@ -523,7 +523,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   time: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: "Inter_400Regular",
   },
   locationChips: {
@@ -542,7 +542,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
   },
   locChipText: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: "Inter_600SemiBold",
   },
   countChip: {
@@ -554,7 +554,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   countChipText: {
-    fontSize: 10,
+    fontSize: 12,
     fontFamily: "Inter_700Bold",
   },
   assignedMePill: {
@@ -572,7 +572,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   assignedMeText: {
-    fontSize: 10,
+    fontSize: 12,
     fontFamily: "Inter_700Bold",
   },
   demoPill: {
@@ -581,13 +581,11 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: "#F2C94C33",
     borderWidth: 1,
-    borderColor: "#B7791F",
     marginRight: 6,
   },
   demoPillText: {
-    fontSize: 9,
+    fontSize: 11,
     fontFamily: "Inter_700Bold",
-    color: "#B7791F",
     letterSpacing: 0.8,
   },
   backdrop: {

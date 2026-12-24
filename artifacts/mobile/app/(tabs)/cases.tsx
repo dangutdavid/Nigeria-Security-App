@@ -64,6 +64,11 @@ const CITIZEN_TYPE_LABELS: Record<string, string> = {
   vehicle_theft: "Vehicle Theft Referral",
 };
 
+/** "robbery" or "road_crash" as a person would write it: "Robbery", "Road Crash". */
+function citizenTypeLabel(type: string): string {
+  return CITIZEN_TYPE_LABELS[type] ?? type.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 const CITIZEN_STATUS_FLOW: Record<CitizenIncidentStatus, CitizenIncidentStatus | null> = {
   submitted: "triaged",
   triaged: "assigned",
@@ -194,18 +199,18 @@ function LocationFilterSheet({
           </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: colors.text }]}>Location Filter</Text>
           <TouchableOpacity onPress={clearAll}>
-            <Text style={[styles.clearBtn, { color: colors.primary }]}>Clear all</Text>
+            <Text style={[styles.clearBtn, { color: colors.tint }]}>Clear all</Text>
           </TouchableOpacity>
         </View>
 
         <View style={[styles.gpsRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Feather name="navigation" size={16} color={colors.primary} />
+          <Feather name="navigation" size={16} color={colors.tint} />
           <View style={{ flex: 1 }}>
             <Text style={[styles.gpsTitle, { color: colors.text }]}>Use My Location</Text>
             {locMsg ? <Text style={[styles.gpsMsg, { color: colors.mutedForeground }]}>{locMsg}</Text> : <Text style={[styles.gpsMsg, { color: colors.mutedForeground }]}>Auto-detect your state &amp; LGA from GPS</Text>}
           </View>
           {locating ? (
-            <ActivityIndicator size="small" color={colors.primary} />
+            <ActivityIndicator size="small" color={colors.tint} />
           ) : (
             <TouchableOpacity style={[styles.gpsBtn, { backgroundColor: colors.primary }]} onPress={handleNearMe}>
               <Text style={styles.gpsBtnText}>Detect</Text>
@@ -216,7 +221,7 @@ function LocationFilterSheet({
         <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1 }}>
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
-              <Feather name="map" size={14} color={colors.primary} />
+              <Feather name="map" size={14} color={colors.tint} />
               <Text style={[styles.sectionTitle, { color: colors.text }]}>State{draftStates.length > 0 ? ` (${draftStates.length} selected)` : ""}</Text>
             </View>
 
@@ -255,7 +260,7 @@ function LocationFilterSheet({
           {activeState && (
             <View style={styles.section}>
               <View style={styles.sectionHeader}>
-                <Feather name="map-pin" size={14} color={colors.secondary} />
+                <Feather name="map-pin" size={14} color={colors.secondaryText} />
                 <Text style={[styles.sectionTitle, { color: colors.text }]}>Local Government{draftLGAs.length > 0 ? ` (${draftLGAs.length} selected)` : ""}</Text>
               </View>
               <Text style={[styles.sectionHint, { color: colors.mutedForeground }]}>{activeState}</Text>
@@ -264,8 +269,8 @@ function LocationFilterSheet({
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.badgesRow}>
                   {draftLGAs.map((l) => (
                     <TouchableOpacity key={`lga-${l}`} style={[styles.badge, { backgroundColor: colors.secondary }]} onPress={() => toggleLGA(l)}>
-                      <Text style={styles.badgeText}>{l}</Text>
-                      <Feather name="x" size={11} color="#fff" />
+                      <Text style={[styles.badgeText, { color: colors.secondaryForeground }]}>{l}</Text>
+                      <Feather name="x" size={11} color={colors.secondaryForeground} />
                     </TouchableOpacity>
                   ))}
                 </ScrollView>
@@ -276,7 +281,7 @@ function LocationFilterSheet({
                   <Text style={[styles.quickLabel, { color: colors.mutedForeground }]}>Quick pick:</Text>
                   {(NIGERIA_STATE_LGAS.find((s) => s.name === activeState)?.lgas.slice(0, 5) ?? []).map((l) => (
                     <TouchableOpacity key={`quick-${activeState}-${l}`} style={[styles.quickChip, { borderColor: colors.secondary }]} onPress={() => toggleLGA(l)}>
-                      <Text style={[styles.quickChipText, { color: colors.secondary }]}>{l}</Text>
+                      <Text style={[styles.quickChipText, { color: colors.secondaryText }]}>{l}</Text>
                     </TouchableOpacity>
                   ))}
                 </View>
@@ -287,8 +292,8 @@ function LocationFilterSheet({
                   const active = draftLGAs.includes(l);
                   return (
                     <TouchableOpacity key={l} style={[styles.chip, { backgroundColor: active ? colors.secondary : colors.muted, borderColor: active ? colors.secondary : colors.border }]} onPress={() => toggleLGA(l)}>
-                      {active && <Feather name="check" size={11} color="#fff" style={{ marginRight: 3 }} />}
-                      <Text style={[styles.chipText, { color: active ? "#fff" : colors.text }]}>{l}</Text>
+                      {active && <Feather name="check" size={11} color={colors.secondaryForeground} style={{ marginRight: 3 }} />}
+                      <Text style={[styles.chipText, { color: active ? colors.secondaryForeground : colors.text }]}>{l}</Text>
                     </TouchableOpacity>
                   );
                 })}
@@ -394,7 +399,7 @@ export default function CasesScreen() {
     }
     if (query) {
       const q = query.toLowerCase();
-      const haystack = `${report.reference} ${CITIZEN_TYPE_LABELS[report.incidentType] ?? report.incidentType} ${report.location} ${report.description} ${report.vehicleRegistration ?? ""}`.toLowerCase();
+      const haystack = `${report.reference} ${citizenTypeLabel(report.incidentType)} ${report.location} ${report.description} ${report.vehicleRegistration ?? ""}`.toLowerCase();
       if (!haystack.includes(q)) return false;
     }
     if (statusFilter !== "all") {
@@ -456,18 +461,26 @@ export default function CasesScreen() {
     setRefreshing(false);
   };
 
-  async function advanceCitizenReport(report: CitizenIncidentReceipt) {
+  function advanceCitizenReport(report: CitizenIncidentReceipt) {
     const nextStatus = CITIZEN_STATUS_FLOW[report.status];
     if (!nextStatus) return;
-    const updated = await updateReportStatus({
-      reference: report.reference,
-      status: nextStatus,
-      actorName: user?.name ?? "FRSC",
-      actorAgencyLabel: "FRSC",
+    const label = formatCitizenIncidentStatus(nextStatus);
+    confirmAction({
+      title: `Mark ${label}?`,
+      message: "The person who sent this report will be told.",
+      confirmText: `Mark ${label}`,
+      onConfirm: async () => {
+        const updated = await updateReportStatus({
+          reference: report.reference,
+          status: nextStatus,
+          actorName: user?.name ?? "FRSC",
+          actorAgencyLabel: "FRSC",
+        });
+        if (updated) await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        else notifyNotSaved();
+        await loadCitizenReports();
+      },
     });
-    if (updated) await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    else notifyNotSaved();
-    await loadCitizenReports();
   }
 
   const myDraftIds = useMemo(
@@ -509,8 +522,8 @@ export default function CasesScreen() {
             <Text style={[styles.headerSubtitle, { color: colors.mutedForeground }]}>Browse and manage incidents</Text>
           </View>
           <TouchableOpacity style={[styles.headerBtn, { backgroundColor: colors.secondary }]} onPress={() => router.push("/report")} activeOpacity={0.85}>
-            <Feather name="plus" size={16} color="#fff" />
-            <Text style={styles.headerBtnText}>Add</Text>
+            <Feather name="plus" size={16} color={colors.secondaryForeground} />
+            <Text style={[styles.headerBtnText, { color: colors.secondaryForeground }]}>Add</Text>
           </TouchableOpacity>
         </View>
         <View style={[styles.searchBar, { backgroundColor: colors.muted, borderColor: colors.border }]}>
@@ -533,185 +546,180 @@ export default function CasesScreen() {
           )}
         </View>
       </View>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={[styles.statsStrip, { backgroundColor: colors.background }]}
-        contentContainerStyle={styles.statsStripContent}
-      >
-        <TouchableOpacity
-          style={[styles.statChip, { backgroundColor: statusFilter === "all" && severityFilter === "all" && !mineOnly && !todayOnly ? colors.primary : colors.card, borderColor: statusFilter === "all" && severityFilter === "all" && !mineOnly && !todayOnly ? colors.primary : colors.border }]}
-          onPress={() => { setStatusFilter("all"); setSeverityFilter("all"); setMineOnly(false); setTodayOnly(false); }}
-          activeOpacity={0.75}
-        >
-          <Text style={[styles.statChipNum, { color: statusFilter === "all" && severityFilter === "all" && !mineOnly && !todayOnly ? "#fff" : colors.text }]}>{quickStats.total}</Text>
-          <Text style={[styles.statChipLabel, { color: statusFilter === "all" && severityFilter === "all" && !mineOnly && !todayOnly ? "rgba(255,255,255,0.85)" : colors.mutedForeground }]}>Total</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.statChip, { backgroundColor: statusFilter === "open" ? "#E67E22" : colors.card, borderColor: statusFilter === "open" ? "#E67E22" : colors.border }]}
-          onPress={() => setStatusFilter(statusFilter === "open" ? "all" : "open")}
-          activeOpacity={0.75}
-        >
-          <Text style={[styles.statChipNum, { color: statusFilter === "open" ? "#fff" : colors.text }]}>{quickStats.open}</Text>
-          <Text style={[styles.statChipLabel, { color: statusFilter === "open" ? "rgba(255,255,255,0.85)" : colors.mutedForeground }]}>Open</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.statChip, { backgroundColor: severityFilter === "fatal" ? colors.fatal : colors.card, borderColor: severityFilter === "fatal" ? colors.fatal : colors.border }]}
-          onPress={() => setSeverityFilter(severityFilter === "fatal" ? "all" : "fatal")}
-          activeOpacity={0.75}
-        >
-          <Text style={[styles.statChipNum, { color: severityFilter === "fatal" ? "#fff" : colors.fatal }]}>{quickStats.fatal}</Text>
-          <Text style={[styles.statChipLabel, { color: severityFilter === "fatal" ? "rgba(255,255,255,0.85)" : colors.mutedForeground }]}>Critical</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.statChip, { backgroundColor: todayOnly ? colors.primary : colors.card, borderColor: todayOnly ? colors.primary : colors.border }]}
-          onPress={() => setTodayOnly(!todayOnly)}
-          activeOpacity={0.75}
-        >
-          <Text style={[styles.statChipNum, { color: todayOnly ? "#fff" : colors.text }]}>{quickStats.today}</Text>
-          <Text style={[styles.statChipLabel, { color: todayOnly ? "rgba(255,255,255,0.85)" : colors.mutedForeground }]}>Today</Text>
-        </TouchableOpacity>
-        {user?.role !== "officer" && (
-          <TouchableOpacity
-            style={[styles.statChip, { backgroundColor: mineOnly ? colors.secondary : colors.card, borderColor: mineOnly ? colors.secondary : colors.border }]}
-            onPress={() => setMineOnly(!mineOnly)}
-            activeOpacity={0.75}
-          >
-            <Text style={[styles.statChipNum, { color: mineOnly ? "#fff" : colors.text }]}>
-              {incidents.filter((i) => i.reportedBy === user?.id).length}
-            </Text>
-            <Text style={[styles.statChipLabel, { color: mineOnly ? "rgba(255,255,255,0.85)" : colors.mutedForeground }]}>Mine</Text>
-          </TouchableOpacity>
-        )}
-        {quickStats.closed > 0 && (
-          <TouchableOpacity
-            style={[styles.statChip, { backgroundColor: statusFilter === "closed" ? "#27AE60" : colors.card, borderColor: statusFilter === "closed" ? "#27AE60" : colors.border }]}
-            onPress={() => setStatusFilter(statusFilter === "closed" ? "all" : "closed")}
-            activeOpacity={0.75}
-          >
-            <Text style={[styles.statChipNum, { color: statusFilter === "closed" ? "#fff" : "#27AE60" }]}>{quickStats.closed}</Text>
-            <Text style={[styles.statChipLabel, { color: statusFilter === "closed" ? "rgba(255,255,255,0.85)" : colors.mutedForeground }]}>Closed</Text>
-          </TouchableOpacity>
-        )}
-        {draftCount > 0 && (
-          <TouchableOpacity
-            style={[styles.statChip, { backgroundColor: draftOnly ? colors.warning : colors.card, borderColor: draftOnly ? colors.warning : colors.border }]}
-            onPress={() => setDraftOnly(!draftOnly)}
-            activeOpacity={0.75}
-          >
-            <Text style={[styles.statChipNum, { color: draftOnly ? "#fff" : colors.warning }]}>{draftCount}</Text>
-            <Text style={[styles.statChipLabel, { color: draftOnly ? "rgba(255,255,255,0.85)" : colors.mutedForeground }]}>Drafts</Text>
-          </TouchableOpacity>
-        )}
-      </ScrollView>
-
-      <View style={[styles.headerActionRow, { borderBottomColor: colors.border, backgroundColor: colors.background }]}>
-        <View style={styles.headerActionsTop}>
-          <TouchableOpacity style={[styles.filterSummaryBtn, { borderColor: activeFiltersCount > 0 ? colors.primary : colors.border, backgroundColor: activeFiltersCount > 0 ? colors.primary + "12" : colors.card }]} onPress={() => setLocationModalVisible(true)} activeOpacity={0.85}>
-            <Feather name="sliders" size={16} color={activeFiltersCount > 0 ? colors.primary : colors.text} />
-            <Text style={[styles.filterSummaryText, { color: activeFiltersCount > 0 ? colors.primary : colors.text }]}>{activeFiltersCount > 0 ? `${activeFiltersCount} filter${activeFiltersCount > 1 ? "s" : ""}` : "Filters"}</Text>
-          </TouchableOpacity>
-          {(activeFiltersCount > 0 || query.length > 0) && (
-            <TouchableOpacity
-              style={[styles.clearAllBtn, { borderColor: colors.border }]}
-              onPress={() => { setQuery(""); setStatusFilter("all"); setSeverityFilter("all"); setMineOnly(false); setTodayOnly(false); setDraftOnly(false); setSelectedStates([]); setSelectedLGAs([]); }}
-              activeOpacity={0.75}
-            >
-              <Feather name="x" size={14} color={colors.mutedForeground} />
-              <Text style={[styles.clearAllBtnText, { color: colors.mutedForeground }]}>Clear all</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-        {locationActive && (
-          <View style={styles.locationSummaryRow}>
-            <Text style={[styles.locationSummaryText, { color: colors.mutedForeground }]}>
-              {selectedStates.length > 0 ? `State: ${selectedStates.join(", ")}` : "State: any"}
-              {selectedLGAs.length > 0 ? ` · LGA: ${selectedLGAs.join(", ")}` : ""}
-            </Text>
-            <TouchableOpacity onPress={() => { setSelectedStates([]); setSelectedLGAs([]); }} activeOpacity={0.8}>
-              <Text style={[styles.locationClearText, { color: colors.primary }]}>Clear</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-        <View style={styles.filterMetaRow}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <Text style={[styles.filterMeta, { color: colors.mutedForeground }]}>
-              {filtered.length + filteredCitizenReports.length} of {incidents.length + citizenReports.length}
-              {filtered.reduce((s, i) => s + i.victims.length, 0) > 0 ? ` · ${filtered.reduce((s, i) => s + i.victims.length, 0)} victims` : ""}
-              {filtered.filter((i) => i.severity === "fatal" && i.status !== "closed").length > 0 ? ` · ` : ""}
-            </Text>
-            {filtered.filter((i) => i.severity === "fatal" && i.status !== "closed").length > 0 && (
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: colors.fatalLight, borderRadius: 99, paddingHorizontal: 7, paddingVertical: 2 }}>
-                <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: colors.fatal }} />
-                <Text style={{ fontSize: 11, fontFamily: "Inter_700Bold", color: colors.fatal }}>
-                  {filtered.filter((i) => i.severity === "fatal" && i.status !== "closed").length} fatal open
-                </Text>
-              </View>
-            )}
-            {activeFiltersCount > 0 && (
-              <TouchableOpacity
-                onPress={() => {
-                  setStatusFilter("all");
-                  setSeverityFilter("all");
-                  setMineOnly(false);
-                  setTodayOnly(false);
-                  setDraftOnly(false);
-                  setSelectedStates([]);
-                  setSelectedLGAs([]);
-                }}
-                style={[styles.resetBtn, { backgroundColor: colors.primary + "18", borderColor: colors.primary + "40" }]}
-              >
-                <Feather name="x" size={10} color={colors.primary} />
-                <Text style={[styles.resetBtnText, { color: colors.primary }]}>Reset ({activeFiltersCount})</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-          <View style={styles.sortRow}>
-            {(["newest", "oldest", "severity"] as const).map((s) => (
-              <TouchableOpacity
-                key={s}
-                onPress={() => setSortBy(s)}
-                style={[styles.sortChip, { backgroundColor: sortBy === s ? colors.primary : colors.muted, borderColor: sortBy === s ? colors.primary : colors.border }]}
-                activeOpacity={0.75}
-              >
-                <Text style={[styles.sortChipText, { color: sortBy === s ? "#fff" : colors.mutedForeground }]}>
-                  {s === "newest" ? "Newest" : s === "oldest" ? "Oldest" : "Severity"}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.presetRow}>
-          <TouchableOpacity style={[styles.presetChip, { backgroundColor: mineOnly ? colors.primary + "18" : colors.card, borderColor: colors.border }]} onPress={() => setMineOnly((v) => !v)}>
-            <Text style={[styles.presetChipText, { color: colors.text }]}>{mineOnly ? "My cases ✓" : "My cases"}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.presetChip, { backgroundColor: todayOnly ? colors.primary + "18" : colors.card, borderColor: colors.border }]} onPress={() => setTodayOnly((v) => !v)}>
-            <Text style={[styles.presetChipText, { color: colors.text }]}>{todayOnly ? "Today ✓" : "Today"}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.presetChip, { backgroundColor: severityFilter === "fatal" ? colors.fatalLight : colors.card, borderColor: colors.border }]} onPress={() => setSeverityFilter((v) => (v === "fatal" ? "all" : "fatal"))}>
-            <Text style={[styles.presetChipText, { color: colors.text }]}>Fatal</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.presetChip, { backgroundColor: statusFilter === "open" ? colors.primary + "18" : colors.card, borderColor: colors.border }]} onPress={() => setStatusFilter((v) => (v === "open" ? "all" : "open"))}>
-            <Text style={[styles.presetChipText, { color: colors.text }]}>Open</Text>
-          </TouchableOpacity>
-          {draftCount > 0 && (
-            <TouchableOpacity style={[styles.presetChip, { backgroundColor: draftOnly ? colors.warning + "22" : colors.card, borderColor: draftOnly ? colors.warning : colors.border }]} onPress={() => setDraftOnly((v) => !v)}>
-              <Feather name="cloud-off" size={12} color={draftOnly ? colors.warning : colors.mutedForeground} />
-              <Text style={[styles.presetChipText, { color: draftOnly ? colors.warning : colors.text }]}>Drafts{draftCount > 0 ? ` (${draftCount})` : ""}</Text>
-            </TouchableOpacity>
-          )}
-        </ScrollView>
-      </View>
       <FlatList
         data={sorted}
         keyExtractor={(i) => i.id}
         contentContainerStyle={[styles.list, { paddingBottom: draftOnly && myDraftIds.length > 0 ? bottomPad + 64 : bottomPad }, sorted.length === 0 && filteredCitizenReports.length === 0 && styles.emptyList]}
         ListHeaderComponent={
-          filteredCitizenReports.length > 0 ? (
+          <>
+            {/* Scrolls with the list so only the title and search stay fixed. */}
+            <View style={styles.listTop}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={[styles.statsStrip, { backgroundColor: colors.background }]}
+              contentContainerStyle={styles.statsStripContent}
+            >
+              <TouchableOpacity
+                style={[styles.statChip, { backgroundColor: statusFilter === "all" && severityFilter === "all" && !mineOnly && !todayOnly ? colors.primary : colors.card, borderColor: statusFilter === "all" && severityFilter === "all" && !mineOnly && !todayOnly ? colors.primary : colors.border }]}
+                onPress={() => { setStatusFilter("all"); setSeverityFilter("all"); setMineOnly(false); setTodayOnly(false); }}
+                activeOpacity={0.75}
+              >
+                <Text style={[styles.statChipNum, { color: statusFilter === "all" && severityFilter === "all" && !mineOnly && !todayOnly ? "#fff" : colors.text }]}>{quickStats.total}</Text>
+                <Text style={[styles.statChipLabel, { color: statusFilter === "all" && severityFilter === "all" && !mineOnly && !todayOnly ? "rgba(255,255,255,0.85)" : colors.mutedForeground }]}>Total</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.statChip, { backgroundColor: statusFilter === "open" ? colors.warning : colors.card, borderColor: statusFilter === "open" ? colors.warning : colors.border }]}
+                onPress={() => setStatusFilter(statusFilter === "open" ? "all" : "open")}
+                activeOpacity={0.75}
+              >
+                <Text style={[styles.statChipNum, { color: statusFilter === "open" ? "#1A1A2E" : colors.text }]}>{quickStats.open}</Text>
+                <Text style={[styles.statChipLabel, { color: statusFilter === "open" ? "#1A1A2E" : colors.mutedForeground }]}>Open</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.statChip, { backgroundColor: severityFilter === "fatal" ? colors.destructive : colors.card, borderColor: severityFilter === "fatal" ? colors.destructive : colors.border }]}
+                onPress={() => setSeverityFilter(severityFilter === "fatal" ? "all" : "fatal")}
+                activeOpacity={0.75}
+              >
+                <Text style={[styles.statChipNum, { color: severityFilter === "fatal" ? "#fff" : colors.fatal }]}>{quickStats.fatal}</Text>
+                <Text style={[styles.statChipLabel, { color: severityFilter === "fatal" ? "rgba(255,255,255,0.85)" : colors.mutedForeground }]}>Critical</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.statChip, { backgroundColor: todayOnly ? colors.primary : colors.card, borderColor: todayOnly ? colors.primary : colors.border }]}
+                onPress={() => setTodayOnly(!todayOnly)}
+                activeOpacity={0.75}
+              >
+                <Text style={[styles.statChipNum, { color: todayOnly ? "#fff" : colors.text }]}>{quickStats.today}</Text>
+                <Text style={[styles.statChipLabel, { color: todayOnly ? "rgba(255,255,255,0.85)" : colors.mutedForeground }]}>Today</Text>
+              </TouchableOpacity>
+              {user?.role !== "officer" && (
+                <TouchableOpacity
+                  style={[styles.statChip, { backgroundColor: mineOnly ? colors.secondary : colors.card, borderColor: mineOnly ? colors.secondary : colors.border }]}
+                  onPress={() => setMineOnly(!mineOnly)}
+                  activeOpacity={0.75}
+                >
+                  <Text style={[styles.statChipNum, { color: mineOnly ? colors.secondaryForeground : colors.text }]}>
+                    {incidents.filter((i) => i.reportedBy === user?.id).length}
+                  </Text>
+                  <Text style={[styles.statChipLabel, { color: mineOnly ? colors.secondaryForeground : colors.mutedForeground }]}>Mine</Text>
+                </TouchableOpacity>
+              )}
+              {quickStats.closed > 0 && (
+                <TouchableOpacity
+                  style={[styles.statChip, { backgroundColor: statusFilter === "closed" ? colors.success : colors.card, borderColor: statusFilter === "closed" ? colors.success : colors.border }]}
+                  onPress={() => setStatusFilter(statusFilter === "closed" ? "all" : "closed")}
+                  activeOpacity={0.75}
+                >
+                  <Text style={[styles.statChipNum, { color: statusFilter === "closed" ? "#1A1A2E" : colors.successText }]}>{quickStats.closed}</Text>
+                  <Text style={[styles.statChipLabel, { color: statusFilter === "closed" ? "#1A1A2E" : colors.mutedForeground }]}>Closed</Text>
+                </TouchableOpacity>
+              )}
+              {draftCount > 0 && (
+                <TouchableOpacity
+                  style={[styles.statChip, { backgroundColor: draftOnly ? colors.warning : colors.card, borderColor: draftOnly ? colors.warning : colors.border }]}
+                  onPress={() => setDraftOnly(!draftOnly)}
+                  activeOpacity={0.75}
+                >
+                  <Text style={[styles.statChipNum, { color: draftOnly ? "#1A1A2E" : colors.warningText }]}>{draftCount}</Text>
+                  <Text style={[styles.statChipLabel, { color: draftOnly ? "#1A1A2E" : colors.mutedForeground }]}>Drafts</Text>
+                </TouchableOpacity>
+              )}
+            </ScrollView>
+
+            <View style={[styles.headerActionRow, { borderBottomColor: colors.border, backgroundColor: colors.background }]}>
+              <View style={styles.headerActionsTop}>
+                <TouchableOpacity style={[styles.filterSummaryBtn, { borderColor: activeFiltersCount > 0 ? colors.primary : colors.border, backgroundColor: activeFiltersCount > 0 ? colors.primary + "12" : colors.card }]} onPress={() => setLocationModalVisible(true)} activeOpacity={0.85}>
+                  <Feather name="sliders" size={16} color={activeFiltersCount > 0 ? colors.tint : colors.text} />
+                  <Text style={[styles.filterSummaryText, { color: activeFiltersCount > 0 ? colors.tint : colors.text }]}>{activeFiltersCount > 0 ? `${activeFiltersCount} filter${activeFiltersCount > 1 ? "s" : ""}` : "Filters"}</Text>
+                </TouchableOpacity>
+                {(activeFiltersCount > 0 || query.length > 0) && (
+                  <TouchableOpacity
+                    style={[styles.clearAllBtn, { borderColor: colors.border }]}
+                    onPress={() => { setQuery(""); setStatusFilter("all"); setSeverityFilter("all"); setMineOnly(false); setTodayOnly(false); setDraftOnly(false); setSelectedStates([]); setSelectedLGAs([]); }}
+                    activeOpacity={0.75}
+                  >
+                    <Feather name="x" size={14} color={colors.mutedForeground} />
+                    <Text style={[styles.clearAllBtnText, { color: colors.mutedForeground }]}>Clear all</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+              {locationActive && (
+                <View style={styles.locationSummaryRow}>
+                  <Text style={[styles.locationSummaryText, { color: colors.mutedForeground }]}>
+                    {selectedStates.length > 0 ? `State: ${selectedStates.join(", ")}` : "State: any"}
+                    {selectedLGAs.length > 0 ? ` · LGA: ${selectedLGAs.join(", ")}` : ""}
+                  </Text>
+                  <TouchableOpacity onPress={() => { setSelectedStates([]); setSelectedLGAs([]); }} activeOpacity={0.8}>
+                    <Text style={[styles.locationClearText, { color: colors.tint }]}>Clear</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+              <View style={styles.filterMetaRow}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                  <Text style={[styles.filterMeta, { color: colors.mutedForeground }]}>
+                    {filtered.length + filteredCitizenReports.length} of {incidents.length + citizenReports.length}
+                    {filtered.reduce((s, i) => s + i.victims.length, 0) > 0 ? ` · ${filtered.reduce((s, i) => s + i.victims.length, 0)} victims` : ""}
+                    {filtered.filter((i) => i.severity === "fatal" && i.status !== "closed").length > 0 ? ` · ` : ""}
+                  </Text>
+                  {filtered.filter((i) => i.severity === "fatal" && i.status !== "closed").length > 0 && (
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: colors.fatalLight, borderRadius: 99, paddingHorizontal: 7, paddingVertical: 2 }}>
+                      <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: colors.fatal }} />
+                      <Text style={{ fontSize: 11, fontFamily: "Inter_700Bold", color: colors.fatal }}>
+                        {filtered.filter((i) => i.severity === "fatal" && i.status !== "closed").length} fatal open
+                      </Text>
+                    </View>
+                  )}
+                  {activeFiltersCount > 0 && (
+                    <TouchableOpacity
+                      onPress={() => {
+                        setStatusFilter("all");
+                        setSeverityFilter("all");
+                        setMineOnly(false);
+                        setTodayOnly(false);
+                        setDraftOnly(false);
+                        setSelectedStates([]);
+                        setSelectedLGAs([]);
+                      }}
+                      style={[styles.resetBtn, { backgroundColor: colors.primary + "18", borderColor: colors.primary + "40" }]}
+                    >
+                      <Feather name="x" size={10} color={colors.tint} />
+                      <Text style={[styles.resetBtnText, { color: colors.tint }]}>Reset ({activeFiltersCount})</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+                <View style={styles.sortRow}>
+                  {(["newest", "oldest", "severity"] as const).map((s) => (
+                    <TouchableOpacity
+                      key={s}
+                      onPress={() => setSortBy(s)}
+                      style={[styles.sortChip, { backgroundColor: sortBy === s ? colors.primary : colors.muted, borderColor: sortBy === s ? colors.primary : colors.border }]}
+                      activeOpacity={0.75}
+                    >
+                      <Text style={[styles.sortChipText, { color: sortBy === s ? "#fff" : colors.mutedForeground }]}>
+                        {s === "newest" ? "Newest" : s === "oldest" ? "Oldest" : "Severity"}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.presetRow}>
+                <TouchableOpacity style={[styles.presetChip, { backgroundColor: mineOnly ? colors.primary + "18" : colors.card, borderColor: colors.border }]} onPress={() => setMineOnly((v) => !v)}>
+                  <Text style={[styles.presetChipText, { color: colors.text }]}>{mineOnly ? "My cases ✓" : "My cases"}</Text>
+                </TouchableOpacity>
+                {draftCount > 0 && (
+                  <TouchableOpacity style={[styles.presetChip, { backgroundColor: draftOnly ? colors.warning + "22" : colors.card, borderColor: draftOnly ? colors.warning : colors.border }]} onPress={() => setDraftOnly((v) => !v)}>
+                    <Feather name="cloud-off" size={12} color={draftOnly ? colors.warningText : colors.mutedForeground} />
+                    <Text style={[styles.presetChipText, { color: draftOnly ? colors.warningText : colors.text }]}>Drafts{draftCount > 0 ? ` (${draftCount})` : ""}</Text>
+                  </TouchableOpacity>
+                )}
+              </ScrollView>
+            </View>
+            </View>
+          {filteredCitizenReports.length > 0 ? (
             <View style={styles.citizenListSection}>
               <View style={styles.citizenListHeader}>
                 <Text style={[styles.citizenListTitle, { color: colors.mutedForeground }]}>CITIZEN REPORTS</Text>
-                <Text style={[styles.citizenListCount, { color: colors.primary }]}>{filteredCitizenReports.length}</Text>
+                <Text style={[styles.citizenListCount, { color: colors.tint }]}>{filteredCitizenReports.length}</Text>
               </View>
               {filteredCitizenReports.map((report) => (
                 <CitizenReportCard
@@ -722,12 +730,12 @@ export default function CasesScreen() {
                 />
               ))}
             </View>
-          ) : null
+          ) : null}
+          </>
         }
         renderItem={({ item }) => <IncidentCard incident={item} />}
-        scrollEnabled={!!sorted.length || !!filteredCitizenReports.length}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.tint} />}
         ListEmptyComponent={<View style={styles.emptyState}><Feather name="map-pin" size={40} color={colors.mutedForeground} /><Text style={[styles.emptyTitle, { color: colors.text }]}>No cases found</Text></View>}
       />
 
@@ -737,9 +745,9 @@ export default function CasesScreen() {
           onPress={submitAllDrafts}
           activeOpacity={0.88}
         >
-          <Feather name="send" size={16} color="#fff" />
-          <Text style={styles.submitAllText}>Submit {myDraftIds.length} draft{myDraftIds.length > 1 ? "s" : ""}</Text>
-          <Feather name="chevron-right" size={16} color="#fff" />
+          <Feather name="send" size={16} color="#1A1A2E" />
+          <Text style={[styles.submitAllText, { color: "#1A1A2E" }]}>Submit {myDraftIds.length} draft{myDraftIds.length > 1 ? "s" : ""}</Text>
+          <Feather name="chevron-right" size={16} color="#1A1A2E" />
         </TouchableOpacity>
       )}
 
@@ -779,9 +787,9 @@ function CitizenReportCard({
   return (
     <View style={[styles.citizenCard, { backgroundColor: colors.card, borderColor: isHigh ? colors.fatal + "55" : colors.border }]}>
       <View style={styles.citizenCardTop}>
-        <View style={[styles.sourcePill, { backgroundColor: colors.primary + "14", borderColor: colors.primary + "35" }]}>
-          <Feather name="user" size={11} color={colors.primary} />
-          <Text style={[styles.sourcePillText, { color: colors.primary }]}>Citizen Report</Text>
+        <View style={[styles.sourcePill, { backgroundColor: colors.tint + "14", borderColor: colors.tint + "35" }]}>
+          <Feather name="user" size={11} color={colors.tint} />
+          <Text style={[styles.sourcePillText, { color: colors.tint }]}>Citizen Report</Text>
         </View>
         <View style={[styles.statusPill, { backgroundColor: statusColor(report.status, colors) + "16" }]}>
           <Text style={[styles.statusPillText, { color: statusColor(report.status, colors) }]}>
@@ -791,7 +799,7 @@ function CitizenReportCard({
       </View>
 
       <Text style={[styles.citizenTitle, { color: colors.text }]}>
-        {CITIZEN_TYPE_LABELS[report.incidentType] ?? report.incidentType}
+        {citizenTypeLabel(report.incidentType)}
       </Text>
       <Text style={[styles.citizenReference, { color: colors.mutedForeground }]}>
         {report.reference} · {submittedAt}
@@ -810,21 +818,22 @@ function CitizenReportCard({
         <View style={[styles.metaChip, { backgroundColor: isHigh ? colors.fatal + "12" : colors.muted }]}>
           <Feather name="alert-circle" size={12} color={isHigh ? colors.fatal : colors.mutedForeground} />
           <Text style={[styles.metaChipText, { color: isHigh ? colors.fatal : colors.mutedForeground }]}>
-            {report.emergencyLevel.toUpperCase()}
+            {report.emergencyLevel.charAt(0).toUpperCase() + report.emergencyLevel.slice(1)}
           </Text>
         </View>
       </View>
 
       {report.vehicleRegistration ? (
         <View style={[styles.vehicleRow, { borderColor: colors.border }]}>
-          <Feather name="truck" size={13} color={colors.primary} />
+          <Feather name="truck" size={13} color={colors.tint} />
           <Text style={[styles.vehicleText, { color: colors.text }]}>{report.vehicleRegistration}</Text>
         </View>
       ) : null}
 
       {latestTimeline ? (
         <Text style={[styles.timelineHint, { color: colors.mutedForeground }]}>
-          Latest: {latestTimeline.action} by {latestTimeline.by}
+          Latest: {latestTimeline.action}
+          {latestTimeline.action.includes(latestTimeline.by) ? "" : ` by ${latestTimeline.by}`}
         </Text>
       ) : null}
 
@@ -835,8 +844,8 @@ function CitizenReportCard({
         </TouchableOpacity>
       ) : (
         <View style={[styles.resolvedBanner, { backgroundColor: colors.successLight }]}>
-          <Feather name="check-circle" size={14} color={colors.success} />
-          <Text style={[styles.resolvedText, { color: colors.success }]}>Resolved citizen report</Text>
+          <Feather name="check-circle" size={14} color={colors.successText} />
+          <Text style={[styles.resolvedText, { color: colors.successText }]}>Resolved citizen report</Text>
         </View>
       )}
     </View>
@@ -844,11 +853,11 @@ function CitizenReportCard({
 }
 
 function statusColor(status: CitizenIncidentStatus, colors: ReturnType<typeof useColors>) {
-  if (status === "submitted") return colors.warning;
-  if (status === "triaged") return colors.primary;
-  if (status === "assigned") return colors.secondary;
+  if (status === "submitted") return colors.warningText;
+  if (status === "triaged") return colors.tint;
+  if (status === "assigned") return colors.secondaryText;
   if (status === "in_progress") return "#7C3AED";
-  return colors.success;
+  return colors.successText;
 }
 
 const styles = StyleSheet.create({
@@ -899,7 +908,7 @@ const styles = StyleSheet.create({
     height: 38,
     borderRadius: 20,
   },
-  headerBtnText: { color: "#fff", fontFamily: "Inter_600SemiBold", fontSize: 13 },
+  headerBtnText: { fontFamily: "Inter_600SemiBold", fontSize: 13 },
   clearAllBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -930,10 +939,10 @@ const styles = StyleSheet.create({
   locationSummaryText: { flex: 1, minWidth: 0, fontSize: 12, fontFamily: "Inter_500Medium" },
   locationClearText: { fontSize: 12, fontFamily: "Inter_700Bold" },
   filterMeta: { fontSize: 12, fontFamily: "Inter_500Medium" },
-  filterMetaRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14, paddingVertical: 4 },
+  filterMetaRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", rowGap: 8, paddingVertical: 4 },
   sortRow: { flexDirection: "row", gap: 5 },
-  sortChip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 },
-  sortChipText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
+  sortChip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, minHeight: 44, justifyContent: "center" },
+  sortChipText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   resetBtn: { flexDirection: "row", alignItems: "center", gap: 3, borderWidth: 1, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 3 },
   resetBtnText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
   presetRow: { paddingHorizontal: 0, paddingTop: 2, paddingBottom: 2, gap: 8 },
@@ -948,6 +957,7 @@ const styles = StyleSheet.create({
   },
   presetChipText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   list: { padding: 16 },
+  listTop: { marginHorizontal: -16, marginTop: -16, marginBottom: 12 },
   emptyList: { flexGrow: 1 },
   emptyState: { alignItems: "center", justifyContent: "center", paddingTop: 80 },
   emptyTitle: { marginTop: 10, fontSize: 16, fontFamily: "Inter_700Bold" },
@@ -1057,7 +1067,7 @@ const styles = StyleSheet.create({
   statsStripContent: { paddingHorizontal: 14, paddingVertical: 10, gap: 8, flexDirection: "row" },
   statChip: { alignItems: "center", justifyContent: "center", paddingHorizontal: 16, paddingVertical: 8, borderRadius: 14, borderWidth: 1, minWidth: 64 },
   statChipNum: { fontSize: 18, fontFamily: "Inter_700Bold", lineHeight: 20 },
-  statChipLabel: { fontSize: 10, fontFamily: "Inter_500Medium", marginTop: 2 },
+  statChipLabel: { fontSize: 12, fontFamily: "Inter_500Medium", marginTop: 2 },
   submitAllBanner: {
     position: "absolute",
     left: 16,
@@ -1070,5 +1080,5 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     boxShadow: "0 4px 16px rgba(0,0,0,0.18)",
   },
-  submitAllText: { color: "#fff", fontSize: 15, fontFamily: "Inter_700Bold", flex: 1, textAlign: "center" },
+  submitAllText: { fontSize: 15, fontFamily: "Inter_700Bold", flex: 1, textAlign: "center" },
 });

@@ -131,14 +131,14 @@ export default function HomeScreen() {
   const openCount = incidents.filter((incident) => incident.status !== "closed").length;
   const fatalCount = incidents.filter((incident) => incident.severity === "fatal" && incident.status !== "closed").length;
   const severityFilters = [
-    { key: "fatal", label: "Fatal", value: incidents.filter((incident) => incident.severity === "fatal").length, color: "#8B0000" },
-    { key: "serious", label: "Serious", value: incidents.filter((incident) => incident.severity === "serious").length, color: "#E67E22" },
-    { key: "minor", label: "Minor", value: incidents.filter((incident) => incident.severity === "minor").length, color: "#27AE60" },
+    { key: "fatal", label: "Fatal", value: incidents.filter((incident) => incident.severity === "fatal").length, color: colors.fatal },
+    { key: "serious", label: "Serious", value: incidents.filter((incident) => incident.severity === "serious").length, color: colors.serious },
+    { key: "minor", label: "Minor", value: incidents.filter((incident) => incident.severity === "minor").length, color: colors.minor },
   ];
   const statusFilters = [
     { key: "submitted", label: "Submitted", value: incidents.filter((incident) => incident.status === "submitted").length, color: colors.primary },
     { key: "assigned", label: "Assigned", value: incidents.filter((incident) => incident.status === "assigned").length, color: colors.secondary },
-    { key: "under_review", label: "Review", value: incidents.filter((incident) => incident.status === "under_review").length, color: colors.warning },
+    { key: "under_review", label: "Under Review", value: incidents.filter((incident) => incident.status === "under_review").length, color: colors.warning },
   ];
 
   return (
@@ -151,8 +151,8 @@ export default function HomeScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={colors.primary}
-            colors={[colors.primary]}
+            tintColor={colors.tint}
+            colors={[colors.tint]}
           />
         }
       >
@@ -161,7 +161,6 @@ export default function HomeScreen() {
             <View>
               <Text style={styles.kicker}>FRSC Field Operations</Text>
               <Text style={styles.heroTitle}>{user ? greeting(user.name) : "Dashboard"}</Text>
-              <Text style={styles.heroSub}>Offline-first incident tracking and rapid reporting</Text>
             </View>
             <TouchableOpacity accessibilityRole="button" accessibilityLabel="Patrol log" style={styles.heroBadge} onPress={() => router.push("/patrol-log")}>
               <Feather name={isOnDuty ? "check-circle" : "shield"} size={18} color={colors.primary} />
@@ -240,7 +239,7 @@ export default function HomeScreen() {
         {pendingSyncCount > 0 && (
           <View style={[styles.syncBanner, { backgroundColor: colors.warningLight, borderColor: colors.warning + "40" }]}>
             <Feather name="cloud-off" size={15} color={colors.warning} />
-            <Text style={[styles.syncBannerText, { color: colors.warning }]}>
+            <Text style={[styles.syncBannerText, { color: colors.warningText }]}>
               {refusedCount > 0
                 ? `${refusedCount} incident${refusedCount !== 1 ? "s" : ""} could not be sent. Open ${refusedCount !== 1 ? "them" : "it"} to see why.`
                 : `${pendingSyncCount} incident${pendingSyncCount !== 1 ? "s" : ""} not sent yet. They upload when the server can be reached.`}
@@ -265,7 +264,7 @@ export default function HomeScreen() {
               </Text>
             </View>
             <TouchableOpacity
-              style={[styles.urgentBtn, { backgroundColor: colors.fatal }]}
+              style={[styles.urgentBtn, { backgroundColor: colors.destructive }]}
               onPress={() => router.push({ pathname: "/(tabs)/cases", params: { status: "submitted" } } as any)}
               activeOpacity={0.85}
             >
@@ -279,15 +278,15 @@ export default function HomeScreen() {
             <View style={styles.sectionHeaderRow}>
               <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>CITIZEN REPORTS</Text>
               <TouchableOpacity onPress={() => router.push("/(tabs)/cases" as any)}>
-                <Text style={[styles.seeAll, { color: colors.primary }]}>Open case list</Text>
+                <Text style={[styles.seeAll, { color: colors.tint }]}>Open case list</Text>
               </TouchableOpacity>
             </View>
             <View style={styles.citizenMetricGrid}>
-              <CitizenMetricCard label="New citizen reports" value={citizenMetrics.newReports} icon="inbox" color={colors.primary} />
-              <CitizenMetricCard label="High emergency" value={citizenMetrics.highEmergency} icon="alert-octagon" color={colors.fatal} />
-              <CitizenMetricCard label="Assigned / in progress" value={citizenMetrics.assignedOrProgress} icon="user-check" color={colors.secondary} />
-              <CitizenMetricCard label="Resolved" value={citizenMetrics.resolved} icon="check-circle" color={colors.success} />
-              <CitizenMetricCard label="Pending triage" value={citizenMetrics.pendingTriage} icon="clock" color={colors.warning} />
+              <CitizenMetricCard label="All Citizen Reports" value={citizenMetrics.newReports} icon="inbox" color={colors.tint} />
+              <CitizenMetricCard label="High Priority" value={citizenMetrics.highEmergency} icon="alert-octagon" color={colors.fatal} />
+              <CitizenMetricCard label="Assigned / in progress" value={citizenMetrics.assignedOrProgress} icon="user-check" color={colors.secondaryText} />
+              <CitizenMetricCard label="Resolved" value={citizenMetrics.resolved} icon="check-circle" color={colors.successText} />
+              <CitizenMetricCard label="Pending triage" value={citizenMetrics.pendingTriage} icon="clock" color={colors.warningText} />
             </View>
           </View>
         )}
@@ -302,13 +301,13 @@ export default function HomeScreen() {
               <Feather name="edit-3" size={18} color={colors.warning} />
             </View>
             <View style={styles.urgentBody}>
-              <Text style={[styles.urgentTitle, { color: colors.warning }]}>Unsent drafts</Text>
+              <Text style={[styles.urgentTitle, { color: colors.warningText }]}>Unsent drafts</Text>
               <Text style={[styles.urgentSub, { color: colors.mutedForeground }]}>
                 {myDrafts.length} report{myDrafts.length > 1 ? "s" : ""} saved but not submitted
               </Text>
             </View>
             <View style={[styles.urgentBtn, { backgroundColor: colors.warning }]}>
-              <Text style={styles.urgentBtnText}>View</Text>
+              <Text style={[styles.urgentBtnText, { color: "#1A1A2E" }]}>View</Text>
             </View>
           </TouchableOpacity>
         )}
@@ -323,7 +322,7 @@ export default function HomeScreen() {
               <Feather name="clock" size={18} color="#7C3AED" />
             </View>
             <View style={styles.urgentBody}>
-              <Text style={[styles.urgentTitle, { color: "#7C3AED" }]}>Stale case</Text>
+              <Text style={[styles.urgentTitle, { color: colors.text }]}>Stale case</Text>
               <Text style={[styles.urgentSub, { color: colors.mutedForeground }]}>
                 Oldest open case is {oldestOpenCase.days}d old — needs attention
               </Text>
@@ -344,7 +343,7 @@ export default function HomeScreen() {
                 </View>
               </View>
               <TouchableOpacity onPress={() => router.push("/(tabs)/cases" as any)}>
-                <Text style={[styles.seeAll, { color: colors.primary }]}>View all</Text>
+                <Text style={[styles.seeAll, { color: colors.tint }]}>View all</Text>
               </TouchableOpacity>
             </View>
             {assignedToMe.slice(0, 3).map((inc) => (
@@ -356,10 +355,10 @@ export default function HomeScreen() {
                 onPress={() => router.push("/(tabs)/cases" as any)}
                 activeOpacity={0.8}
               >
-                <Text style={[styles.showMoreText, { color: colors.primary }]}>
+                <Text style={[styles.showMoreText, { color: colors.tint }]}>
                   +{assignedToMe.length - 3} more assigned cases
                 </Text>
-                <Feather name="chevron-right" size={14} color={colors.primary} />
+                <Feather name="chevron-right" size={14} color={colors.tint} />
               </TouchableOpacity>
             )}
           </View>
@@ -371,7 +370,7 @@ export default function HomeScreen() {
               <Feather name="cloud-off" size={18} color={colors.warning} />
             </View>
             <View style={styles.urgentBody}>
-              <Text style={[styles.urgentTitle, { color: colors.warning }]}>
+              <Text style={[styles.urgentTitle, { color: colors.warningText }]}>
                 {myDrafts.length} unsent draft{myDrafts.length > 1 ? "s" : ""}
               </Text>
               <Text style={[styles.urgentSub, { color: colors.mutedForeground }]}>
@@ -383,7 +382,7 @@ export default function HomeScreen() {
               onPress={() => router.push("/(tabs)/cases?status=draft" as any)}
               activeOpacity={0.85}
             >
-              <Text style={styles.urgentBtnText}>View</Text>
+              <Text style={[styles.urgentBtnText, { color: "#1A1A2E" }]}>View</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -393,7 +392,7 @@ export default function HomeScreen() {
             <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>TODAY</Text>
             {todayIncs.length > 0 && (
               <TouchableOpacity onPress={() => router.push("/(tabs)/cases" as any)}>
-                <Text style={[styles.seeAll, { color: colors.primary }]}>View all</Text>
+                <Text style={[styles.seeAll, { color: colors.tint }]}>View all</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -412,7 +411,7 @@ export default function HomeScreen() {
                   <Text style={[styles.todayBigSub, { color: colors.mutedForeground }]}>Tap to file a new report</Text>
                 </View>
               </View>
-              <Feather name="plus-circle" size={22} color={colors.primary} />
+              <Feather name="plus-circle" size={22} color={colors.tint} />
             </TouchableOpacity>
           ) : (
             <TouchableOpacity
@@ -441,7 +440,7 @@ export default function HomeScreen() {
                 {todayOpen > 0 && (
                   <View style={[styles.todayPill, { backgroundColor: colors.warningLight }]}>
                     <Feather name="clock" size={10} color={colors.warning} />
-                    <Text style={[styles.todayPillText, { color: colors.warning }]}>{todayOpen} open</Text>
+                    <Text style={[styles.todayPillText, { color: colors.warningText }]}>{todayOpen} open</Text>
                   </View>
                 )}
                 <Feather name="chevron-right" size={16} color={colors.mutedForeground} />
@@ -464,7 +463,7 @@ export default function HomeScreen() {
                 {counts.map(([type, count]) => (
                   <View key={type} style={[styles.todayTypeChip, { backgroundColor: (typeMap[type]?.color ?? colors.mutedForeground) + "12", borderColor: (typeMap[type]?.color ?? colors.mutedForeground) + "30" }]}>
                     <Feather name={(typeMap[type]?.icon ?? "circle") as any} size={10} color={typeMap[type]?.color ?? colors.mutedForeground} />
-                    <Text style={[styles.todayTypeText, { color: typeMap[type]?.color ?? colors.mutedForeground }]}>{count} {type}</Text>
+                    <Text style={[styles.todayTypeText, { color: colors.text }]}>{count} {type.charAt(0).toUpperCase() + type.slice(1)}</Text>
                   </View>
                 ))}
               </View>
@@ -474,8 +473,8 @@ export default function HomeScreen() {
 
         <View style={styles.section}>
           <View style={styles.sectionHeaderRow}>
-            <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>THIS MONTH</Text>
-            <Text style={[styles.sectionLink, { color: colors.primary }]}>Tap to open cases</Text>
+            <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>ALL CASES</Text>
+            <Text style={[styles.sectionLink, { color: colors.tint }]}>Tap to open cases</Text>
           </View>
           <View style={styles.monthGrid}>
             <TouchableOpacity
@@ -486,16 +485,16 @@ export default function HomeScreen() {
                   borderColor: colors.secondary + "55",
                 },
               ]}
-              onPress={() => router.push("/report")}
+              onPress={() => router.push("/(tabs)/cases")}
               activeOpacity={0.85}
             >
               <View style={styles.monthCardHeader}>
                 <View style={[styles.monthIconLarge, { backgroundColor: colors.secondary + "20" }]}>
-                  <Feather name="plus" size={22} color={colors.secondary} />
+                  <Feather name="activity" size={22} color={colors.secondaryText} />
                 </View>
                 <Text style={[styles.monthValueLarge, { color: colors.text }]}>{incidents.length}</Text>
               </View>
-              <Text style={[styles.monthLabelLarge, { color: colors.secondary }]}>Add incident</Text>
+              <Text style={[styles.monthLabelLarge, { color: colors.secondaryText }]}>Total Incidents</Text>
             </TouchableOpacity>
 
             <View style={styles.monthSplitRow}>
@@ -538,9 +537,9 @@ export default function HomeScreen() {
               </View>
               <View style={styles.monthCopy}>
                 <Text style={[styles.monthValueSmall, { color: colors.text }]}>
-                  {incidents.filter((incident) => incident.status === "submitted" || incident.status === "under_review").length}
+                  {incidents.filter((incident) => incident.status === "under_review").length}
                 </Text>
-                <Text style={[styles.monthLabelSmall, { color: colors.mutedForeground }]}>Pending Review</Text>
+                <Text style={[styles.monthLabelSmall, { color: colors.mutedForeground }]}>Under Review</Text>
               </View>
             </TouchableOpacity>
 
@@ -559,7 +558,7 @@ export default function HomeScreen() {
                   </View>
                   <View style={styles.monthCopy}>
                     <Text style={[styles.monthValueSmall, { color: colors.fatal }]}>{totalVictims}</Text>
-                    <Text style={[styles.monthLabelSmall, { color: colors.fatal + "BB" }]}>Victims{fatalV > 0 ? ` · ${fatalV} fatal` : ""}</Text>
+                    <Text style={[styles.monthLabelSmall, { color: colors.fatal }]}>Victims{fatalV > 0 ? ` · ${fatalV} fatal` : ""}</Text>
                   </View>
                 </TouchableOpacity>
               );
@@ -570,7 +569,7 @@ export default function HomeScreen() {
         <View style={styles.section}>
           <View style={styles.sectionHeaderRow}>
             <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>QUICK FILTERS</Text>
-            <Text style={[styles.sectionLink, { color: colors.primary }]}>Tap to open cases</Text>
+            <Text style={[styles.sectionLink, { color: colors.tint }]}>Tap to open cases</Text>
           </View>
           <View style={styles.filterChipRow}>
             {severityFilters.map((item) => (
@@ -610,15 +609,15 @@ export default function HomeScreen() {
             <Text style={[styles.quickActionAltText, { color: colors.text }]}>View cases</Text>
           </TouchableOpacity>
           <TouchableOpacity style={[styles.quickAction, { backgroundColor: colors.secondary }]} onPress={() => router.push("/report")}>
-            <Feather name="plus" size={18} color="#fff" />
-            <Text style={styles.quickActionText}>Add incident</Text>
+            <Feather name="plus" size={18} color={colors.secondaryForeground} />
+            <Text style={[styles.quickActionText, { color: colors.secondaryForeground }]}>Add incident</Text>
           </TouchableOpacity>
         </View>
 
         <View style={styles.quickRow}>
           <TouchableOpacity style={[styles.quickActionAlt, { borderColor: colors.primary, backgroundColor: colors.primary + "14" }]} onPress={() => router.push("/analytics")}>
-            <Feather name="bar-chart-2" size={18} color={colors.primary} />
-            <Text style={[styles.quickActionAltText, { color: colors.primary }]}>Analytics</Text>
+            <Feather name="bar-chart-2" size={18} color={colors.tint} />
+            <Text style={[styles.quickActionAltText, { color: colors.tint }]}>Analytics</Text>
           </TouchableOpacity>
           <TouchableOpacity style={[styles.quickActionAlt, { borderColor: colors.border, backgroundColor: colors.card }]} onPress={() => router.push("/patrol-log")}>
             <Feather name="anchor" size={18} color={colors.text} />
@@ -665,21 +664,21 @@ export default function HomeScreen() {
         {/* Nearby Stolen Vehicle Alerts */}
         {theftReports.filter((r) => r.status === "active").length > 0 && (
           <TouchableOpacity
-            style={[styles.theftAlertBanner, { backgroundColor: "#FEE8E8", borderColor: "#C0392B30" }]}
+            style={[styles.theftAlertBanner, { backgroundColor: colors.fatalLight, borderColor: colors.fatal + "30" }]}
             onPress={() => router.push("/theft-alerts" as any)}
             activeOpacity={0.85}
           >
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-              <View style={[styles.theftAlertIcon, { backgroundColor: "#C0392B22" }]}>
-                <Feather name="radio" size={16} color="#C0392B" />
+              <View style={[styles.theftAlertIcon, { backgroundColor: colors.fatal + "22" }]}>
+                <Feather name="radio" size={16} color={colors.fatal} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.theftAlertTitle}>
+                <Text style={[styles.theftAlertTitle, { color: colors.fatal }]}>
                   {nearbyAlerts.length > 0
                     ? `${nearbyAlerts.length} stolen vehicle${nearbyAlerts.length > 1 ? "s" : ""} near you`
                     : `${theftReports.filter((r) => r.status === "active").length} active stolen vehicle report${theftReports.filter((r) => r.status === "active").length !== 1 ? "s" : ""}`}
                 </Text>
-                <Text style={styles.theftAlertSub}>
+                <Text style={[styles.theftAlertSub, { color: colors.text }]}>
                   {nearbyAlerts.length > 0
                     ? `Latest: ${nearbyAlerts[0].plate} · ${nearbyAlerts[0].color} ${nearbyAlerts[0].make} · ${formatMinutesAgo(nearbyAlerts[0].reportedAt)}`
                     : locationPermission !== "granted"
@@ -687,36 +686,17 @@ export default function HomeScreen() {
                     : "View all reports in your area"}
                 </Text>
               </View>
-              <Feather name="chevron-right" size={16} color="#C0392B" />
+              <Feather name="chevron-right" size={16} color={colors.fatal} />
             </View>
           </TouchableOpacity>
         )}
-
-        <View style={styles.section}>
-          <TouchableOpacity
-            style={[styles.analyticsCard, { backgroundColor: colors.card, borderColor: colors.border }]}
-            onPress={() => router.push("/analytics")}
-            activeOpacity={0.85}
-          >
-            <View style={[styles.analyticsIcon, { backgroundColor: colors.primary + "14" }]}>
-              <Feather name="bar-chart-2" size={18} color={colors.primary} />
-            </View>
-            <View style={styles.analyticsCopy}>
-              <Text style={[styles.analyticsTitle, { color: colors.text }]}>Analytics & Hotspots</Text>
-              <Text style={[styles.analyticsSub, { color: colors.mutedForeground }]}>
-                View trends, crash patterns, and operational insights
-              </Text>
-            </View>
-            <Feather name="chevron-right" size={18} color={colors.mutedForeground} />
-          </TouchableOpacity>
-        </View>
 
         {myReports.length > 0 && (
           <View style={styles.section}>
             <View style={styles.sectionHeaderRow}>
               <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>MY RECENT REPORTS</Text>
               <TouchableOpacity onPress={() => router.push("/(tabs)/cases")}>
-                <Text style={[styles.seeAll, { color: colors.primary }]}>All cases</Text>
+                <Text style={[styles.seeAll, { color: colors.tint }]}>All cases</Text>
               </TouchableOpacity>
             </View>
             {myReports.slice(0, 3).map((inc) => (
@@ -728,10 +708,10 @@ export default function HomeScreen() {
                 onPress={() => router.push("/(tabs)/cases" as any)}
                 activeOpacity={0.8}
               >
-                <Text style={[styles.showMoreText, { color: colors.primary }]}>
+                <Text style={[styles.showMoreText, { color: colors.tint }]}>
                   +{myReports.length - 3} more reports
                 </Text>
-                <Feather name="chevron-right" size={14} color={colors.primary} />
+                <Feather name="chevron-right" size={14} color={colors.tint} />
               </TouchableOpacity>
             )}
           </View>
@@ -741,7 +721,7 @@ export default function HomeScreen() {
           <View style={styles.sectionHeaderRow}>
             <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>RECENT INCIDENTS</Text>
             <TouchableOpacity onPress={() => router.push("/(tabs)/cases")}>
-              <Text style={[styles.seeAll, { color: colors.primary }]}>See all</Text>
+              <Text style={[styles.seeAll, { color: colors.tint }]}>See all</Text>
             </TouchableOpacity>
           </View>
           {recent.map((inc) => (
@@ -755,7 +735,7 @@ export default function HomeScreen() {
         onPress={() => router.push("/report")}
         activeOpacity={0.85}
       >
-        <Feather name="plus" size={26} color="#fff" />
+        <Feather name="plus" size={26} color={colors.secondaryForeground} />
       </TouchableOpacity>
     </View>
   );
@@ -772,14 +752,20 @@ function CitizenMetricCard({
   icon: keyof typeof Feather.glyphMap;
   color: string;
 }) {
+  const colors = useColors();
+  const router = useRouter();
   return (
-    <View style={[styles.citizenMetricCard, { borderColor: color + "35", backgroundColor: color + "10" }]}>
+    <TouchableOpacity
+      style={[styles.citizenMetricCard, { borderColor: color + "35", backgroundColor: color + "10" }]}
+      onPress={() => router.push("/(tabs)/cases" as any)}
+      activeOpacity={0.85}
+    >
       <View style={[styles.citizenMetricIcon, { backgroundColor: color + "18" }]}>
         <Feather name={icon} size={16} color={color} />
       </View>
       <Text style={[styles.citizenMetricValue, { color }]}>{value}</Text>
-      <Text style={styles.citizenMetricLabel}>{label}</Text>
-    </View>
+      <Text style={[styles.citizenMetricLabel, { color: colors.mutedForeground }]}>{label}</Text>
+    </TouchableOpacity>
   );
 }
 
@@ -799,7 +785,6 @@ const styles = StyleSheet.create({
   },
   kicker: { color: "rgba(255,255,255,0.85)", fontSize: 12, fontFamily: "Inter_600SemiBold", letterSpacing: 0.6, textTransform: "uppercase" },
   heroTitle: { color: "#fff", fontSize: 26, fontFamily: "Inter_700Bold", marginTop: 4 },
-  heroSub: { color: "rgba(255,255,255,0.9)", fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 6, lineHeight: 18 },
   heroBadge: { width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.92)", alignItems: "center", justifyContent: "center" },
   dutyPill: { marginTop: 12, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 12, backgroundColor: "rgba(255,255,255,0.14)", flexDirection: "row", alignItems: "center", gap: 10 },
   dutyDot: { width: 10, height: 10, borderRadius: 5 },
@@ -809,22 +794,17 @@ const styles = StyleSheet.create({
   statsRow: { flexDirection: "row", gap: 10, marginTop: 16 },
   statCard: { flex: 1, backgroundColor: "rgba(255,255,255,0.14)", borderRadius: 16, paddingVertical: 12, alignItems: "center" },
   statValue: { color: "#fff", fontSize: 22, fontFamily: "Inter_700Bold" },
-  statLabel: { color: "rgba(255,255,255,0.9)", fontSize: 11, fontFamily: "Inter_500Medium", marginTop: 2 },
+  statLabel: { color: "rgba(255,255,255,0.9)", fontSize: 12, fontFamily: "Inter_500Medium", marginTop: 2 },
   quickRow: { flexDirection: "row", gap: 10, marginBottom: 10 },
   quickAction: { flex: 1, height: 48, borderRadius: 14, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8 },
   quickActionText: { color: "#fff", fontFamily: "Inter_700Bold", fontSize: 14 },
   quickActionAlt: { flex: 1, height: 48, borderRadius: 14, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8, borderWidth: 1 },
   quickActionAltText: { fontFamily: "Inter_700Bold", fontSize: 14 },
-  analyticsCard: { borderWidth: 1, borderRadius: 18, padding: 14, flexDirection: "row", alignItems: "center", gap: 12 },
-  analyticsIcon: { width: 40, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center" },
-  analyticsCopy: { flex: 1 },
-  analyticsTitle: { fontSize: 14, fontFamily: "Inter_700Bold" },
-  analyticsSub: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2, lineHeight: 16 },
   section: { marginTop: 14 },
   sectionHeaderRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 },
   sectionTitle: { fontSize: 12, fontFamily: "Inter_700Bold" },
   seeAll: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
-  sectionLink: { fontSize: 11, fontFamily: "Inter_500Medium" },
+  sectionLink: { fontSize: 12, fontFamily: "Inter_500Medium" },
   monthGrid: { gap: 10 },
   monthCardLarge: { borderWidth: 1, borderRadius: 20, padding: 16 },
   monthCardHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
@@ -843,7 +823,7 @@ const styles = StyleSheet.create({
   filterDot: { width: 8, height: 8, borderRadius: 4 },
   filterChipText: { fontSize: 12, fontFamily: "Inter_700Bold" },
   filterChipCount: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
-  statusPillsCard: { borderRadius: 18, borderWidth: 1, paddingHorizontal: 14, overflow: "hidden" },
+  statusPillsCard: { borderRadius: 18, borderWidth: 1, paddingHorizontal: 14, overflow: "hidden", marginBottom: 14 },
   statusPillRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 12, borderTopWidth: 1, borderTopColor: "rgba(0,0,0,0.06)" },
   statusLeft: { flexDirection: "row", alignItems: "center", gap: 10 },
   statusDot: { width: 10, height: 10, borderRadius: 5 },
@@ -853,7 +833,7 @@ const styles = StyleSheet.create({
   citizenMetricCard: { width: "48%", borderWidth: 1, borderRadius: 16, padding: 12 },
   citizenMetricIcon: { width: 30, height: 30, borderRadius: 10, alignItems: "center", justifyContent: "center", marginBottom: 8 },
   citizenMetricValue: { fontSize: 22, fontFamily: "Inter_700Bold", lineHeight: 24 },
-  citizenMetricLabel: { color: "#4B5563", fontSize: 11, fontFamily: "Inter_600SemiBold", marginTop: 4, lineHeight: 15 },
+  citizenMetricLabel: { fontSize: 11, fontFamily: "Inter_600SemiBold", marginTop: 4, lineHeight: 15 },
   sparkRow: { flexDirection: "row", alignItems: "flex-end", gap: 3, marginTop: 14, height: 28 },
   sparkCol: { flex: 1, justifyContent: "flex-end", alignItems: "center" },
   sparkBar: { width: "100%", borderRadius: 2 },
@@ -884,8 +864,8 @@ const styles = StyleSheet.create({
   showMoreBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderWidth: 1, borderRadius: 14, paddingVertical: 12, marginTop: 6 },
   showMoreText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   fab: { position: "absolute", right: 20, width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", boxShadow: "0 3px 8px rgba(0,0,0,0.18)" },
-  theftAlertBanner: { marginHorizontal: 16, marginBottom: 10, borderRadius: 14, borderWidth: 1, padding: 14 },
+  theftAlertBanner: { marginHorizontal: 0, marginBottom: 10, borderRadius: 14, borderWidth: 1, padding: 14 },
   theftAlertIcon: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
-  theftAlertTitle: { fontSize: 14, fontFamily: "Inter_700Bold", color: "#C0392B" },
-  theftAlertSub: { fontSize: 12, fontFamily: "Inter_400Regular", color: "#8B0000", marginTop: 2 },
+  theftAlertTitle: { fontSize: 14, fontFamily: "Inter_700Bold" },
+  theftAlertSub: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
 });

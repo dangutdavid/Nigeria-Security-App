@@ -42,21 +42,33 @@ import { scopeToAgency, usePermissions } from "@/lib/permissions";
 
 const STATUS_ACTIONS: Record<
   IncidentStatus,
-  Array<{ label: string; next: IncidentStatus; color: string; icon: string }>
+  Array<{ label: string; next: IncidentStatus; color: string; fg: string; icon: string }>
 > = {
-  draft: [{ label: "Submit Report", next: "submitted", color: "#2C7BE5", icon: "send" }],
-  submitted: [{ label: "Assign for Review", next: "assigned", color: "#E67E22", icon: "user-check" }],
-  assigned: [{ label: "Begin Review", next: "under_review", color: "#C8960C", icon: "eye" }],
-  under_review: [{ label: "Close Case", next: "closed", color: "#27AE60", icon: "check-circle" }],
+  // fg: white or near-black, whichever reads on the fill.
+  draft: [{ label: "Submit Report", next: "submitted", color: "#1D5FBF", fg: "#fff", icon: "send" }],
+  submitted: [{ label: "Assign for Review", next: "assigned", color: "#E67E22", fg: "#1A1A2E", icon: "user-check" }],
+  assigned: [{ label: "Begin Review", next: "under_review", color: "#C8960C", fg: "#1A1A2E", icon: "eye" }],
+  under_review: [{ label: "Close Case", next: "closed", color: "#27AE60", fg: "#1A1A2E", icon: "check-circle" }],
   closed: [],
 };
 
-const CONDITION_COLORS: Record<string, string> = {
-  fatal: "#8B0000",
-  critical: "#C0392B",
-  injured: "#E67E22",
-  unhurt: "#27AE60",
-};
+/** Text colours for a person's condition, from the theme. */
+function conditionColors(colors: ReturnType<typeof useColors>): Record<string, string> {
+  return {
+    fatal: colors.fatal,
+    critical: colors.fatal,
+    injured: colors.warningText,
+    serious: colors.warningText,
+    unhurt: colors.successText,
+    minor: colors.successText,
+    stable: colors.tint,
+    unknown: colors.mutedForeground,
+  };
+}
+
+function capitalize(value: string): string {
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
 
 const SEV_LABELS: Record<string, string> = {
   fatal: "Fatal",
@@ -281,16 +293,16 @@ function RecordCard({
       <Pressable accessibilityRole="button" accessibilityLabel="Edit"
         onPress={onEdit}
         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        style={[st.iconCircle, { backgroundColor: colors.primary + "15", borderColor: colors.primary + "30" }]}
+        style={[st.iconCircle, { backgroundColor: colors.tint + "15", borderColor: colors.tint + "30" }]}
       >
-        <Feather name="edit-2" size={13} color={colors.primary} />
+        <Feather name="edit-2" size={13} color={colors.tint} />
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Delete"
         onPress={onDelete}
         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        style={[st.iconCircle, { backgroundColor: CONDITION_COLORS.fatal + "15", borderColor: CONDITION_COLORS.fatal + "30" }]}
+        style={[st.iconCircle, { backgroundColor: colors.fatal + "15", borderColor: colors.fatal + "30" }]}
       >
-        <Feather name="trash-2" size={13} color={CONDITION_COLORS.fatal} />
+        <Feather name="trash-2" size={13} color={colors.fatal} />
       </Pressable>
     </View>
   );
@@ -302,8 +314,8 @@ function AddButton({ label, onPress, colors }: { label: string; onPress: () => v
       onPress={onPress}
       style={[st.addBtn, { backgroundColor: colors.primary + "12", borderColor: colors.primary + "30" }]}
     >
-      <Feather name="plus-circle" size={16} color={colors.primary} />
-      <Text style={[st.addBtnText, { color: colors.primary }]}>{label}</Text>
+      <Feather name="plus-circle" size={16} color={colors.tint} />
+      <Text style={[st.addBtnText, { color: colors.tint }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -360,7 +372,7 @@ function InlineEditCard({
     <View style={[st.inlineEditCard, { backgroundColor: colors.card, borderColor: colors.primary + "50" }]}>
       <View style={st.inlineEditHeader}>
         <View style={[st.inlineEditDot, { backgroundColor: colors.primary }]} />
-        <Text style={[st.inlineEditTitle, { color: colors.primary }]}>{title}</Text>
+        <Text style={[st.inlineEditTitle, { color: colors.tint }]}>{title}</Text>
       </View>
       {children}
       <View style={st.inlineEditActions}>
@@ -596,7 +608,7 @@ function PersonsTab({
             <RecordCard
               key={v.id}
               title={v.name || "Unknown person"}
-              meta={[v.age ? `Age ${v.age}` : null, v.gender, v.condition, v.hospital ? `Hospital: ${v.hospital}` : null].filter(Boolean).join("  ·  ")}
+              meta={[v.age ? `Age ${v.age}` : null, v.gender && capitalize(v.gender), capitalize(v.condition), v.hospital ? `Hospital: ${v.hospital}` : null].filter(Boolean).join("  ·  ")}
               onEdit={() => startEdit(v)}
               onDelete={() => setVictims((prev: Victim[]) => prev.filter((x) => x.id !== v.id))}
               colors={colors}
@@ -687,12 +699,12 @@ function SingleEvidencePicker({
   return (
     <View style={st.pickerRow}>
       <Pressable onPress={pickFromCamera} style={[st.pickerBtn, { backgroundColor: colors.primary + "12", borderColor: colors.primary + "30" }]}>
-        <Feather name="camera" size={18} color={colors.primary} />
-        <Text style={[st.pickerBtnText, { color: colors.primary }]}>Take Photo</Text>
+        <Feather name="camera" size={18} color={colors.tint} />
+        <Text style={[st.pickerBtnText, { color: colors.tint }]}>Take Photo</Text>
       </Pressable>
       <Pressable onPress={pickFromLibrary} style={[st.pickerBtn, { backgroundColor: colors.primary + "12", borderColor: colors.primary + "30" }]}>
-        <Feather name="image" size={18} color={colors.primary} />
-        <Text style={[st.pickerBtnText, { color: colors.primary }]}>From Library</Text>
+        <Feather name="image" size={18} color={colors.tint} />
+        <Text style={[st.pickerBtnText, { color: colors.tint }]}>From Library</Text>
       </Pressable>
     </View>
   );
@@ -843,12 +855,12 @@ function EvidenceTab({
         {/* Picker buttons */}
         <View style={st.pickerRow}>
           <Pressable onPress={pickFromCamera} style={[st.pickerBtn, { backgroundColor: colors.primary + "12", borderColor: colors.primary + "30" }]}>
-            <Feather name="camera" size={18} color={colors.primary} />
-            <Text style={[st.pickerBtnText, { color: colors.primary }]}>Take Photo</Text>
+            <Feather name="camera" size={18} color={colors.tint} />
+            <Text style={[st.pickerBtnText, { color: colors.tint }]}>Take Photo</Text>
           </Pressable>
           <Pressable onPress={pickFromLibrary} style={[st.pickerBtn, { backgroundColor: colors.primary + "12", borderColor: colors.primary + "30" }]}>
-            <Feather name="image" size={18} color={colors.primary} />
-            <Text style={[st.pickerBtnText, { color: colors.primary }]}>From Library</Text>
+            <Feather name="image" size={18} color={colors.tint} />
+            <Text style={[st.pickerBtnText, { color: colors.tint }]}>From Library</Text>
           </Pressable>
         </View>
 
@@ -1019,7 +1031,7 @@ function EditIncidentModal({
               if (tab === "Evidence") badge = evidence.length;
               return (
                 <Pressable key={tab} onPress={() => setActiveTab(tab)} style={[st.tabItem, active && { borderBottomColor: colors.primary, borderBottomWidth: 2 }]}>
-                  <Text style={[st.tabText, { color: active ? colors.primary : colors.mutedForeground }]}>{tab}</Text>
+                  <Text style={[st.tabText, { color: active ? colors.tint : colors.mutedForeground }]}>{tab}</Text>
                   {badge > 0 && (
                     <View style={[st.tabBadge, { backgroundColor: colors.primary }]}>
                       <Text style={st.tabBadgeText}>{badge}</Text>
@@ -1132,6 +1144,7 @@ export default function CaseDetailScreen() {
     fatal: colors.fatal, serious: colors.serious, minor: colors.minor, property_only: colors.property,
   };
   const sevColor = sevColors[inc.severity] || colors.mutedForeground;
+  const CONDITION_COLORS = conditionColors(colors);
 
   async function advanceStatus(next: IncidentStatus) {
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -1263,7 +1276,7 @@ export default function CaseDetailScreen() {
             {inc.pendingSync && <Feather name="cloud-off" size={18} color={colors.warning} />}
             {canEdit && (
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Edit" onPress={() => setShowEditModal(true)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                <Feather name="edit-2" size={19} color={colors.primary} />
+                <Feather name="edit-2" size={19} color={colors.tint} />
               </TouchableOpacity>
             )}
             <TouchableOpacity accessibilityRole="button" accessibilityLabel="Share" onPress={shareCase} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
@@ -1339,7 +1352,7 @@ export default function CaseDetailScreen() {
             }}
           >
             <View style={[st.navigateIcon, { backgroundColor: colors.primary + "14" }]}>
-              <Feather name="navigation" size={18} color={colors.primary} />
+              <Feather name="navigation" size={18} color={colors.tint} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[st.navigateTitle, { color: colors.text }]}>Navigate to scene</Text>
@@ -1353,7 +1366,7 @@ export default function CaseDetailScreen() {
 
         {/* ── Status Actions ── */}
         {canTakeAction && actions.length > 0 && (
-          <View style={[st.card, { marginTop: 14, borderColor: colors.border, backgroundColor: colors.card }]}>
+          <View style={[st.card, { marginTop: 14, marginHorizontal: 14, borderColor: colors.border, backgroundColor: colors.card }]}>
             <Text style={[st.cardLabel, { color: colors.mutedForeground }]}>ACTIONS</Text>
             <View style={{ gap: 8 }}>
               {actions.map((a) => (
@@ -1363,13 +1376,13 @@ export default function CaseDetailScreen() {
                   onPress={() => advanceStatus(a.next)}
                   activeOpacity={0.82}
                 >
-                  <Feather name={a.icon as any} size={17} color="#fff" />
-                  <Text style={st.actionBtnText}>{a.label}</Text>
+                  <Feather name={a.icon as any} size={17} color={a.fg} />
+                  <Text style={[st.actionBtnText, { color: a.fg }]}>{a.label}</Text>
                 </TouchableOpacity>
               ))}
               {(user?.role === "supervisor" || user?.role === "commander") && inc.status !== "closed" && inc.status !== "draft" && actions[0]?.next !== "closed" && (
                 <TouchableOpacity
-                  style={[st.actionBtn, { backgroundColor: colors.muted, borderWidth: 1, borderColor: colors.border }]}
+                  style={[st.actionBtn, { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }]}
                   onPress={() => {
                     confirmAction({
                       title: "Quick Close",
@@ -1381,8 +1394,8 @@ export default function CaseDetailScreen() {
                   }}
                   activeOpacity={0.82}
                 >
-                  <Feather name="check-circle" size={17} color={colors.mutedForeground} />
-                  <Text style={[st.actionBtnText, { color: colors.mutedForeground }]}>Quick Close</Text>
+                  <Feather name="check-circle" size={17} color={colors.text} />
+                  <Text style={[st.actionBtnText, { color: colors.text }]}>Quick Close</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -1420,8 +1433,8 @@ export default function CaseDetailScreen() {
               style={[st.inlineAddBtn, { borderColor: colors.primary + "30", backgroundColor: colors.primary + "10" }]}
               onPress={() => { setShowEditModal(true); }}
             >
-              <Feather name="edit-3" size={13} color={colors.primary} />
-              <Text style={[st.inlineAddText, { color: colors.primary }]}>Manage vehicles</Text>
+              <Feather name="edit-3" size={13} color={colors.tint} />
+              <Text style={[st.inlineAddText, { color: colors.tint }]}>Manage vehicles</Text>
             </TouchableOpacity>
           )}
         </Section>
@@ -1434,7 +1447,7 @@ export default function CaseDetailScreen() {
             <>
               {(() => {
                 const CONDS = ["fatal", "critical", "serious", "stable", "minor", "unknown"] as const;
-                const COND_C: Record<string, string> = { fatal: "#8B0000", critical: "#C0392B", serious: "#E67E22", stable: "#1B5E3B", minor: "#27AE60", unknown: "#888" };
+                const COND_C = CONDITION_COLORS;
                 const present = CONDS.filter((c) => inc.victims.some((v) => v.condition === c));
                 if (present.length <= 1) return null;
                 return (
@@ -1444,7 +1457,7 @@ export default function CaseDetailScreen() {
                       return (
                         <View key={c} style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 99, backgroundColor: (COND_C[c] ?? "#888") + "18" }}>
                           <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: COND_C[c] ?? "#888" }} />
-                          <Text style={{ fontSize: 11, fontFamily: "Inter_600SemiBold", color: COND_C[c] ?? "#888" }}>{cnt} {c}</Text>
+                          <Text style={{ fontSize: 12, fontFamily: "Inter_600SemiBold", color: COND_C[c] ?? "#888" }}>{cnt} {capitalize(c)}</Text>
                         </View>
                       );
                     })}
@@ -1462,7 +1475,7 @@ export default function CaseDetailScreen() {
                     </View>
                   </View>
                   <Text style={[st.victimMeta, { color: colors.mutedForeground }]}>
-                    {[v.age ? `Age ${v.age}` : null, v.gender, v.hospital ? `Admitted: ${v.hospital}` : null].filter(Boolean).join("  ·  ")}
+                    {[v.age ? `Age ${v.age}` : null, v.gender && capitalize(v.gender), v.hospital ? `Admitted: ${v.hospital}` : null].filter(Boolean).join("  ·  ")}
                   </Text>
                 </View>
               ))}
@@ -1473,8 +1486,8 @@ export default function CaseDetailScreen() {
               style={[st.inlineAddBtn, { borderColor: colors.primary + "30", backgroundColor: colors.primary + "10" }]}
               onPress={() => setShowEditModal(true)}
             >
-              <Feather name="edit-3" size={13} color={colors.primary} />
-              <Text style={[st.inlineAddText, { color: colors.primary }]}>Manage persons</Text>
+              <Feather name="edit-3" size={13} color={colors.tint} />
+              <Text style={[st.inlineAddText, { color: colors.tint }]}>Manage persons</Text>
             </TouchableOpacity>
           )}
         </Section>
@@ -1498,8 +1511,8 @@ export default function CaseDetailScreen() {
               style={[st.inlineAddBtn, { borderColor: colors.primary + "30", backgroundColor: colors.primary + "10", marginTop: 10 }]}
               onPress={() => setShowEditModal(true)}
             >
-              <Feather name="edit-3" size={13} color={colors.primary} />
-              <Text style={[st.inlineAddText, { color: colors.primary }]}>Manage evidence</Text>
+              <Feather name="edit-3" size={13} color={colors.tint} />
+              <Text style={[st.inlineAddText, { color: colors.tint }]}>Manage evidence</Text>
             </TouchableOpacity>
           )}
         </Section>
@@ -1523,8 +1536,8 @@ export default function CaseDetailScreen() {
               style={[st.inlineAddBtn, { borderColor: colors.primary + "30", backgroundColor: colors.primary + "10", marginTop: 12 }]}
               onPress={() => setShowAssignModal(true)}
             >
-              <Feather name="user-check" size={13} color={colors.primary} />
-              <Text style={[st.inlineAddText, { color: colors.primary }]}>
+              <Feather name="user-check" size={13} color={colors.tint} />
+              <Text style={[st.inlineAddText, { color: colors.tint }]}>
                 {inc.assignedToName ? "Reassign case" : "Assign to officer"}
               </Text>
             </TouchableOpacity>
@@ -1534,8 +1547,8 @@ export default function CaseDetailScreen() {
               style={[st.inlineAddBtn, { borderColor: colors.primary + "30", backgroundColor: colors.primary + "10", marginTop: 12 }]}
               onPress={() => setShowRefer(true)}
             >
-              <Feather name="git-pull-request" size={13} color={colors.primary} />
-              <Text style={[st.inlineAddText, { color: colors.primary }]}>Refer to another agency</Text>
+              <Feather name="git-pull-request" size={13} color={colors.tint} />
+              <Text style={[st.inlineAddText, { color: colors.tint }]}>Refer to another agency</Text>
             </TouchableOpacity>
           )}
         </Section>
@@ -1544,12 +1557,12 @@ export default function CaseDetailScreen() {
         {canEdit && (
           <Section label="RECORD MANAGEMENT" colors={colors}>
             <TouchableOpacity
-              style={[st.dangerBtn, { borderColor: CONDITION_COLORS.fatal + "30", backgroundColor: CONDITION_COLORS.fatal + "0a" }]}
+              style={[st.dangerBtn, { borderColor: colors.fatal + "40", backgroundColor: colors.fatalLight }]}
               onPress={confirmDelete}
               activeOpacity={0.8}
             >
-              <Feather name="trash-2" size={15} color={CONDITION_COLORS.fatal} />
-              <Text style={[st.dangerBtnText, { color: CONDITION_COLORS.fatal }]}>Delete this incident record</Text>
+              <Feather name="trash-2" size={15} color={colors.fatal} />
+              <Text style={[st.dangerBtnText, { color: colors.fatal }]}>Delete this incident record</Text>
             </TouchableOpacity>
           </Section>
         )}
@@ -1589,8 +1602,8 @@ export default function CaseDetailScreen() {
               style={[st.addNoteBtn, { borderColor: colors.border }]}
               onPress={() => setAddingNote(true)}
             >
-              <Feather name="plus" size={15} color={colors.primary} />
-              <Text style={[st.addNoteText, { color: colors.primary }]}>Add note</Text>
+              <Feather name="plus" size={15} color={colors.tint} />
+              <Text style={[st.addNoteText, { color: colors.tint }]}>Add note</Text>
             </TouchableOpacity>
           ) : (
             <View style={[st.noteBox, { borderColor: colors.border, backgroundColor: colors.muted }]}>
@@ -1638,7 +1651,7 @@ export default function CaseDetailScreen() {
                   activeOpacity={0.75}
                   style={[{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, borderBottomWidth: 1 }, { borderBottomColor: colors.border }]}
                 >
-                  <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: s.severity === "fatal" ? "#8B0000" : s.severity === "serious" ? "#E67E22" : "#27AE60" }} />
+                  <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: sevColors[s.severity] ?? colors.mutedForeground }} />
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontSize: 13, fontFamily: "Inter_600SemiBold", color: colors.text }} numberOfLines={1}>{s.title}</Text>
                     <Text style={{ fontSize: 11, fontFamily: "Inter_400Regular", color: colors.mutedForeground, marginTop: 1 }}>
@@ -1679,7 +1692,7 @@ export default function CaseDetailScreen() {
                   }]}
                 >
                   <View style={[st.officerAvatar, { backgroundColor: colors.primary + "18" }]}>
-                    <Text style={[st.officerInitials, { color: colors.primary }]}>
+                    <Text style={[st.officerInitials, { color: colors.tint }]}>
                       {u.name.split(" ").map((n: string) => n[0]).join("").slice(0, 2)}
                     </Text>
                   </View>
@@ -1687,7 +1700,7 @@ export default function CaseDetailScreen() {
                     <Text style={[st.officerName, { color: colors.text }]}>{u.name}</Text>
                     <Text style={[st.officerMeta, { color: colors.mutedForeground }]}>{u.badgeNumber} · {u.station}</Text>
                   </View>
-                  {inc.assignedTo === u.id && <Feather name="check" size={18} color={colors.primary} />}
+                  {inc.assignedTo === u.id && <Feather name="check" size={18} color={colors.tint} />}
                 </TouchableOpacity>
               ))}
             </ScrollView>

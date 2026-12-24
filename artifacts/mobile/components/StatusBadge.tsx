@@ -60,6 +60,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   smallText: {
-    fontSize: 10,
+    fontSize: 12,
   },
 });

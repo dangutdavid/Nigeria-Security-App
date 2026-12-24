@@ -36,18 +36,19 @@ type Step = 1 | 2 | 3 | 4;
 const TOTAL_STEPS = 4;
 const STEP_LABELS = ["Type", "Location", "People", "Evidence"];
 
-const INCIDENT_TYPES: Array<{ value: IncidentType; label: string; icon: string; color: string }> = [
-  { value: "crash", label: "Road Crash", icon: "alert-triangle", color: "#C0392B" },
-  { value: "breakdown", label: "Vehicle Breakdown", icon: "tool", color: "#E67E22" },
-  { value: "hazard", label: "Road Hazard", icon: "alert-circle", color: "#C8960C" },
-  { value: "flooding", label: "Road Flooding", icon: "droplet", color: "#2C7BE5" },
+// fg: white or near-black, whichever reads on the colour when the card is picked.
+const INCIDENT_TYPES: Array<{ value: IncidentType; label: string; icon: string; color: string; fg: string }> = [
+  { value: "crash", label: "Road Crash", icon: "alert-triangle", color: "#C0392B", fg: "#fff" },
+  { value: "breakdown", label: "Vehicle Breakdown", icon: "tool", color: "#E67E22", fg: "#1A1A2E" },
+  { value: "hazard", label: "Road Hazard", icon: "alert-circle", color: "#C8960C", fg: "#1A1A2E" },
+  { value: "flooding", label: "Road Flooding", icon: "droplet", color: "#1D5FBF", fg: "#fff" },
 ];
 
-const SEVERITY_LEVELS: Array<{ value: SeverityLevel; label: string; desc: string; color: string }> = [
-  { value: "fatal", label: "Fatal", desc: "One or more fatalities", color: "#8B0000" },
-  { value: "serious", label: "Serious Injury", desc: "Hospitalisation required", color: "#E67E22" },
-  { value: "minor", label: "Minor Injury", desc: "Minor injuries only", color: "#27AE60" },
-  { value: "property_only", label: "Property Damage", desc: "No injuries", color: "#6B7A8A" },
+const SEVERITY_LEVELS: Array<{ value: SeverityLevel; label: string; desc: string; color: string; fg: string }> = [
+  { value: "fatal", label: "Fatal", desc: "One or more fatalities", color: "#8B0000", fg: "#fff" },
+  { value: "serious", label: "Serious Injury", desc: "Hospitalisation required", color: "#E67E22", fg: "#1A1A2E" },
+  { value: "minor", label: "Minor Injury", desc: "Minor injuries only", color: "#27AE60", fg: "#1A1A2E" },
+  { value: "property_only", label: "Property Damage", desc: "No injuries", color: "#5B6878", fg: "#fff" },
 ];
 
 const TYPE_SEVERITY_MAP: Record<IncidentType, SeverityLevel[]> = {
@@ -129,8 +130,8 @@ function StepPill({ label, active, done, colors }: { label: string; active: bool
         borderColor: active ? colors.primary : done ? colors.success : colors.border,
       },
     ]}>
-      {done && !active && <Feather name="check" size={11} color={colors.success} />}
-      <Text style={[s.stepPillText, { color: active ? "#fff" : done ? colors.success : colors.mutedForeground }]}>{label}</Text>
+      {done && !active && <Feather name="check" size={11} color={colors.successText} />}
+      <Text style={[s.stepPillText, { color: active ? "#fff" : done ? colors.successText : colors.mutedForeground }]}>{label}</Text>
     </View>
   );
 }
@@ -199,7 +200,7 @@ export default function ReportScreen() {
   const stepDone: Record<number, boolean> = {
     1: !!(form.type && form.severity),
     2: !!(form.state && form.location),
-    3: true,
+    3: step > 3,
     4: false,
   };
 
@@ -417,7 +418,7 @@ export default function ReportScreen() {
         </View>
         {form.type ? (
           <TouchableOpacity onPress={saveDraft} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <Text style={[s.draftLink, { color: colors.warning }]}>Save Draft</Text>
+            <Text style={[s.draftLink, { color: colors.warningText }]}>Save Draft</Text>
           </TouchableOpacity>
         ) : (
           <View style={{ width: 22 }} />
@@ -458,8 +459,8 @@ export default function ReportScreen() {
                 const active = form.type === item.value;
                 return (
                   <TouchableOpacity key={item.value} style={[s.typeCard, { backgroundColor: active ? item.color : colors.card, borderColor: active ? item.color : colors.border }]} onPress={() => pickType(item.value)}>
-                    <Feather name={item.icon as any} size={20} color={active ? "#fff" : item.color} />
-                    <Text style={[s.typeLabel, { color: active ? "#fff" : colors.text }]}>{item.label}</Text>
+                    <Feather name={item.icon as any} size={20} color={active ? item.fg : item.color} />
+                    <Text style={[s.typeLabel, { color: active ? item.fg : colors.text }]}>{item.label}</Text>
                   </TouchableOpacity>
                 );
               })}
@@ -473,10 +474,10 @@ export default function ReportScreen() {
                   const active = form.severity === sev.value;
                   return (
                     <TouchableOpacity key={sev.value} style={[s.severityRow, { backgroundColor: active ? sev.color : colors.card, borderColor: active ? sev.color : colors.border }]} onPress={() => pickSeverity(sev.value)}>
-                      <View style={[s.dot, { backgroundColor: active ? "#fff" : sev.color }]} />
+                      <View style={[s.dot, { backgroundColor: active ? sev.fg : sev.color }]} />
                       <View style={{ flex: 1 }}>
-                        <Text style={[s.rowTitle, { color: active ? "#fff" : colors.text }]}>{sev.label}</Text>
-                        <Text style={[s.rowSub, { color: active ? "rgba(255,255,255,0.85)" : colors.mutedForeground }]}>{sev.desc}</Text>
+                        <Text style={[s.rowTitle, { color: active ? sev.fg : colors.text }]}>{sev.label}</Text>
+                        <Text style={[s.rowSub, { color: active ? sev.fg : colors.mutedForeground }]}>{sev.desc}</Text>
                       </View>
                     </TouchableOpacity>
                   );
@@ -495,8 +496,8 @@ export default function ReportScreen() {
             </TouchableOpacity>
             {form.latitude !== undefined && form.latitude !== null && (
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: colors.successLight, borderWidth: 1, borderColor: colors.success + "40" }}>
-                <Feather name="check-circle" size={12} color={colors.success} />
-                <Text style={{ fontSize: 11, fontFamily: "Inter_500Medium", color: colors.success }}>
+                <Feather name="check-circle" size={12} color={colors.successText} />
+                <Text style={{ fontSize: 12, fontFamily: "Inter_500Medium", color: colors.successText }}>
                   GPS obtained{form.gpsAccuracy !== null && form.gpsAccuracy !== undefined ? ` · ±${Math.round(form.gpsAccuracy)}m accuracy` : ""}
                 </Text>
               </View>
@@ -522,9 +523,9 @@ export default function ReportScreen() {
               </View>
               {form.lga ? (
                 <TouchableOpacity style={[s.selected, { borderColor: colors.primary, backgroundColor: colors.primary + "15" }]} onPress={() => update({ lga: "" })}>
-                  <Feather name="map-pin" size={13} color={colors.primary} />
-                  <Text style={[s.selectedText, { color: colors.primary }]}>{form.lga}</Text>
-                  <Feather name="x" size={13} color={colors.primary} />
+                  <Feather name="map-pin" size={13} color={colors.tint} />
+                  <Text style={[s.selectedText, { color: colors.tint }]}>{form.lga}</Text>
+                  <Feather name="x" size={13} color={colors.tint} />
                 </TouchableOpacity>
               ) : null}
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 6 }}>
@@ -550,12 +551,12 @@ export default function ReportScreen() {
               <View style={s.sectionHeaderRow}>
                 <Text style={[s.blockTitle, { color: colors.text }]}>Vehicles ({form.vehicles.length})</Text>
                 <TouchableOpacity onPress={addVehicle}>
-                  <Text style={[s.linkText, { color: colors.primary }]}>Add vehicle</Text>
+                  <Text style={[s.linkText, { color: colors.tint }]}>Add vehicle</Text>
                 </TouchableOpacity>
               </View>
               {form.vehicles.length === 0 ? (
                 <TouchableOpacity style={[s.emptyAction, { borderColor: colors.border, backgroundColor: colors.muted }]} onPress={addVehicle}>
-                  <Feather name="plus" size={14} color={colors.primary} />
+                  <Feather name="plus" size={14} color={colors.tint} />
                   <Text style={[s.emptyActionText, { color: colors.text }]}>Add the first vehicle</Text>
                 </TouchableOpacity>
               ) : (
@@ -583,12 +584,12 @@ export default function ReportScreen() {
               <View style={s.sectionHeaderRow}>
                 <Text style={[s.blockTitle, { color: colors.text }]}>Victims / persons{form.victims.length > 0 ? ` (${form.victims.length})` : ""}</Text>
                 <TouchableOpacity onPress={addVictim}>
-                  <Text style={[s.linkText, { color: colors.primary }]}>Add person</Text>
+                  <Text style={[s.linkText, { color: colors.tint }]}>Add person</Text>
                 </TouchableOpacity>
               </View>
               {form.victims.length === 0 ? (
                 <TouchableOpacity style={[s.emptyAction, { borderColor: colors.border, backgroundColor: colors.muted }]} onPress={addVictim}>
-                  <Feather name="plus" size={14} color={colors.primary} />
+                  <Feather name="plus" size={14} color={colors.tint} />
                   <Text style={[s.emptyActionText, { color: colors.text }]}>Add the first person</Text>
                 </TouchableOpacity>
               ) : (
@@ -637,8 +638,8 @@ export default function ReportScreen() {
               <Text style={[s.sectionTitle, { color: colors.mutedForeground }]}>EVIDENCE</Text>
               {form.evidence.length > 0 && (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: colors.primary + "14", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 }}>
-                  <Feather name="image" size={11} color={colors.primary} />
-                  <Text style={{ fontSize: 11, fontFamily: "Inter_700Bold", color: colors.primary }}>{form.evidence.length} photo{form.evidence.length !== 1 ? "s" : ""}</Text>
+                  <Feather name="image" size={11} color={colors.tint} />
+                  <Text style={{ fontSize: 11, fontFamily: "Inter_700Bold", color: colors.tint }}>{form.evidence.length} photo{form.evidence.length !== 1 ? "s" : ""}</Text>
                 </View>
               )}
             </View>
@@ -648,8 +649,8 @@ export default function ReportScreen() {
                 <Text style={s.addBtnText}>Camera</Text>
               </TouchableOpacity>
               <TouchableOpacity style={[s.addBtn, { backgroundColor: colors.secondary }]} onPress={() => pickPhoto(false)}>
-                <Feather name="image" size={14} color="#fff" />
-                <Text style={s.addBtnText}>Gallery</Text>
+                <Feather name="image" size={14} color={colors.secondaryForeground} />
+                <Text style={[s.addBtnText, { color: colors.secondaryForeground }]}>Gallery</Text>
               </TouchableOpacity>
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
@@ -675,7 +676,7 @@ export default function ReportScreen() {
               <View style={s.summaryRow}>
                 <Feather name="zap" size={14} color={colors.mutedForeground} />
                 <Text style={[s.summaryLabel, { color: colors.mutedForeground }]}>Severity</Text>
-                <Text style={[s.summaryValue, { color: form.severity ? SEVERITY_LEVELS.find((sv) => sv.value === form.severity)?.color || colors.text : colors.mutedForeground }]}>
+                <Text style={[s.summaryValue, { color: form.severity ? colors.text : colors.mutedForeground }]}>
                   {form.severity ? SEVERITY_LEVELS.find((sv) => sv.value === form.severity)?.label : "—"}
                 </Text>
               </View>
@@ -714,14 +715,13 @@ export default function ReportScreen() {
           <TouchableOpacity
             style={[s.navBtn, s.navBtnPrimary, { backgroundColor: canContinue() ? colors.primary : colors.muted, borderColor: canContinue() ? colors.primary : colors.border }]}
             onPress={nextStep}
-            disabled={!canContinue()}
           >
             <Text style={[s.navBtnText, { color: canContinue() ? "#fff" : colors.mutedForeground }]}>Continue</Text>
             <Feather name="arrow-right" size={14} color={canContinue() ? "#fff" : colors.mutedForeground} />
           </TouchableOpacity>
         ) : (
           <TouchableOpacity
-            style={[s.navBtn, s.navBtnPrimary, { backgroundColor: colors.success, borderColor: colors.success }]}
+            style={[s.navBtn, s.navBtnPrimary, { backgroundColor: colors.primary, borderColor: colors.primary }]}
             onPress={submit}
           >
             <Feather name="send" size={14} color="#fff" />
@@ -750,7 +750,7 @@ const s = StyleSheet.create({
   rowSub: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
   fieldLabel: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
   input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 12, fontSize: 14, fontFamily: "Inter_400Regular" },
-  stepPill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 7 },
+  stepPill: { flexDirection: "row", alignItems: "center", gap: 4, borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 7 },
   stepPillText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
   choiceChip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
   choiceChipText: { fontSize: 12, fontFamily: "Inter_500Medium", textTransform: "capitalize" },
