@@ -702,6 +702,42 @@ paths:
               schema:
                 $ref: "#/components/schemas/Agency"
 
+  /agency/officers:
+    get:
+      operationId: listAgencyOfficers
+      tags: [admin-users]
+      summary: Active staff of one agency, for assigning a case (supervisors and above)
+      description: >-
+        Supervisors and commanders get their own agency only; administrators
+        name the agency. Returns name, badge number and role, nothing else.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AgencyQuery"
+      responses:
+        "200":
+          description: Officer list, sorted by name
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  officers:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
+                        badgeNumber: { type: string }
+                        role:
+                          $ref: "#/components/schemas/UserRole"
+                      required: [id, name, badgeNumber, role]
+                required: [officers]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /admin/users:
     get:
       operationId: listUsers

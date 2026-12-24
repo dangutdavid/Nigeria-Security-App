@@ -43,6 +43,8 @@ import type {
   HealthStatus,
   ListAgencies200,
   ListAgenciesParams,
+  ListAgencyOfficers200,
+  ListAgencyOfficersParams,
   ListAgencyReports200,
   ListAgencyReportsParams,
   ListAgencyUnitsParams,
@@ -2867,6 +2869,106 @@ export const useUpdateAgency = <
 > => {
   return useMutation(getUpdateAgencyMutationOptions(options));
 };
+
+export const getListAgencyOfficersUrl = (params?: ListAgencyOfficersParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/agency/officers?${stringifiedParams}`
+    : `/api/agency/officers`;
+};
+
+/**
+ * Supervisors and commanders get their own agency only; administrators name the agency. Returns name, badge number and role, nothing else.
+ * @summary Active staff of one agency, for assigning a case (supervisors and above)
+ */
+export const listAgencyOfficers = async (
+  params?: ListAgencyOfficersParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<ListAgencyOfficers200> => {
+  return customFetch<ListAgencyOfficers200>(getListAgencyOfficersUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListAgencyOfficersQueryKey = (
+  params?: ListAgencyOfficersParams,
+) => {
+  return [`/api/agency/officers`, ...(params ? [params] : [])] as const;
+};
+
+export const getListAgencyOfficersQueryOptions = <
+  TData = Awaited<ReturnType<typeof listAgencyOfficers>>,
+  TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>,
+>(
+  params?: ListAgencyOfficersParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listAgencyOfficers>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListAgencyOfficersQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listAgencyOfficers>>
+  > = ({ signal }) => listAgencyOfficers(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listAgencyOfficers>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListAgencyOfficersQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listAgencyOfficers>>
+>;
+export type ListAgencyOfficersQueryError = ErrorType<
+  UnauthorizedResponse | ForbiddenResponse
+>;
+
+/**
+ * Supervisors and commanders get their own agency only; administrators name the agency. Returns name, badge number and role, nothing else.
+ * @summary Active staff of one agency, for assigning a case (supervisors and above)
+ */
+export function useListAgencyOfficers<
+  TData = Awaited<ReturnType<typeof listAgencyOfficers>>,
+  TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>,
+>(
+  params?: ListAgencyOfficersParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listAgencyOfficers>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListAgencyOfficersQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
 
 export const getListUsersUrl = (params?: ListUsersParams) => {
   const normalizedParams = new URLSearchParams();

@@ -110,6 +110,29 @@ router.get("/admin/users", async (req, res) => {
   }
 });
 
+// GET /api/agency/officers — the active staff of one agency, for choosing who
+// a case is assigned to. Supervisors and commanders see their own agency only;
+// administrators name the agency with ?agency=. Only what a picker needs is
+// returned: no contact details, login times or account state.
+router.get("/agency/officers", async (req, res) => {
+  const requested = typeof req.query.agency === "string" ? req.query.agency.trim().toLowerCase() : "";
+  const auth = requireCapability(req, res, "report:assign", { agency: requested || undefined });
+  if (!auth) return;
+  const agency = requested || auth.agency.toLowerCase();
+  try {
+    // PRIVILEGE BOUNDARY: account rows are readable only by administrators and
+    // their owner; the caller was authorised for this agency just above.
+    const users = await runAsSystem(() => userRepository.listUsers({ agency, isActive: true }));
+    const officers = users
+      .filter((u) => u.agency.toLowerCase() === agency && u.role !== "citizen" && u.role !== "super_admin")
+      .map((u) => ({ id: u.id, name: u.displayName, badgeNumber: u.badgeNumber, role: u.role }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    res.json({ officers });
+  } catch (error) {
+    fail(res, error);
+  }
+});
+
 // POST /api/admin/users — create a user (admin only).
 router.post("/admin/users", async (req, res) => {
   const auth = requireCapability(req, res, "user:manage");

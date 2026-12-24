@@ -719,6 +719,21 @@ export type ListAgencies200 = {
   agencies: Agency[];
 };
 
+export type ListAgencyOfficersParams = {
+  agency?: AgencyQueryParameter;
+};
+
+export type ListAgencyOfficers200OfficersItem = {
+  id: string;
+  name: string;
+  badgeNumber: string;
+  role: UserRole;
+};
+
+export type ListAgencyOfficers200 = {
+  officers: ListAgencyOfficers200OfficersItem[];
+};
+
 export type ListUsersParams = {
   agency?: AgencyQueryParameter;
   role?: UserRole;

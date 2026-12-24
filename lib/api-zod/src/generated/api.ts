@@ -2350,6 +2350,44 @@ export const UpdateAgencyResponse = zod.object({
 });
 
 /**
+ * Supervisors and commanders get their own agency only; administrators name the agency. Returns name, badge number and role, nothing else.
+ * @summary Active staff of one agency, for assigning a case (supervisors and above)
+ */
+export const ListAgencyOfficersQueryParams = zod.object({
+  agency: zod
+    .enum([
+      "frsc",
+      "police",
+      "vio",
+      "civil_defence",
+      "admin",
+      "citizen",
+      "dss",
+      "fire_service",
+      "custom",
+    ])
+    .optional(),
+});
+
+export const ListAgencyOfficersResponse = zod.object({
+  officers: zod.array(
+    zod.object({
+      id: zod.string(),
+      name: zod.string(),
+      badgeNumber: zod.string(),
+      role: zod.enum([
+        "citizen",
+        "officer",
+        "supervisor",
+        "commander",
+        "admin",
+        "super_admin",
+      ]),
+    }),
+  ),
+});
+
+/**
  * @summary List users (admin only)
  */
 export const ListUsersQueryParams = zod.object({

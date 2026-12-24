@@ -75,6 +75,9 @@ Additional gates:
 - **Evidence** is written once, checked against its declared type, limited to
   20 items per report, and attached only by the submitter or the agency
   holding the case.
+- **Officer list** (`GET /api/agency/officers`, `report:assign`): the active
+  staff of the caller's own agency (administrators name one), as name, badge
+  number and role only, for choosing who a case is assigned to.
 
 ## Matrix
 
