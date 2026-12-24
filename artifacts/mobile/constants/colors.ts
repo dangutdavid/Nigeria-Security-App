@@ -14,7 +14,7 @@ const colors = {
     primaryForeground: "#FFFFFF",
 
     secondary: "#C8960C",
-    secondaryForeground: "#FFFFFF",
+    secondaryForeground: "#000000",
 
     muted: "#EDF0F3",
     mutedForeground: "#5B6878",
@@ -60,7 +60,8 @@ const colors = {
 
   dark: {
     text: "#E8EDF2",
-    tint: "#2D8A5A",
+    // tint is for text and icons, primary for fills under white text.
+    tint: "#4CC38A",
 
     background: "#0F1923",
     foreground: "#E8EDF2",
@@ -68,12 +69,12 @@ const colors = {
     card: "#1A2636",
     cardForeground: "#E8EDF2",
 
-    primary: "#2D8A5A",
+    primary: "#26804F",
     primaryDark: "#1B5E3B",
     primaryForeground: "#FFFFFF",
 
     secondary: "#D4A017",
-    secondaryForeground: "#FFFFFF",
+    secondaryForeground: "#000000",
 
     muted: "#1E2D3E",
     mutedForeground: "#8A9BB0",
@@ -81,7 +82,8 @@ const colors = {
     accent: "#2A2210",
     accentForeground: "#D4A017",
 
-    destructive: "#E05252",
+    // destructive is for fills under white text, fatal for text and icons.
+    destructive: "#CF3A3A",
     destructiveForeground: "#FFFFFF",
 
     warning: "#F0932B",
@@ -105,7 +107,7 @@ const colors = {
     border: "#253547",
     input: "#253547",
 
-    fatal: "#E05252",
+    fatal: "#F07575",
     fatalLight: "#2A0E0E",
     serious: "#F0932B",
     seriousLight: "#2A1A08",

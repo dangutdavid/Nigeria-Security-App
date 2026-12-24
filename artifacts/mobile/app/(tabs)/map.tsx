@@ -11,7 +11,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import { useAgencyBrand } from "@/context/AgencyContext";
-import { useIncidents, Incident } from "@/context/IncidentContext";
+import { useIncidents } from "@/context/IncidentContext";
 import { StatusBadge } from "@/components/StatusBadge";
 import {
   CitizenIncidentReceipt,
@@ -20,13 +20,6 @@ import {
   getCitizenReportLocationText,
 } from "@/services/citizenIncidentApi";
 import { listReportsByAgency } from "@/services/reportRepository";
-
-const SEVERITY_COLORS: Record<string, string> = {
-  fatal: "#8B0000",
-  serious: "#E67E22",
-  minor: "#27AE60",
-  property_only: "#6B7A8A",
-};
 
 const SEVERITY_ORDER = ["fatal", "serious", "minor", "property_only"];
 
@@ -59,16 +52,22 @@ interface StateStats {
 
 export default function MapScreen() {
   const colors = useColors();
+  const { primary: brandPrimary } = useAgencyBrand("frsc", { primary: colors.primary });
+  const SEVERITY_COLORS: Record<string, string> = {
+    fatal: colors.fatal,
+    serious: colors.serious,
+    minor: colors.minor,
+    property_only: colors.property,
+  };
   const insets = useSafeAreaInsets();
   const { incidents } = useIncidents();
   const router = useRouter();
   const [filter, setFilter] = useState<Filter>("all");
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
-  const [selected, setSelected] = useState<Incident | null>(null);
   const [showHeatmap, setShowHeatmap] = useState(true);
   const [citizenReports, setCitizenReports] = useState<CitizenIncidentReceipt[]>([]);
 
-  const topPad = insets.top + 67;
+  const topPad = insets.top + 16;
   const bottomPad = insets.bottom + 34 + 90;
 
   const filterCounts = useMemo(() => {
@@ -116,22 +115,14 @@ export default function MapScreen() {
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       {/* Header */}
-      <View style={[styles.header, { backgroundColor: colors.primary, paddingTop: topPad }]}>
+      <View style={[styles.header, { backgroundColor: brandPrimary, paddingTop: topPad }]}>
         <View style={styles.headerRow}>
           <View>
             <Text style={styles.headerTitle}>Live Map</Text>
-            <Text style={{ fontSize: 12, color: "rgba(255,255,255,0.75)", fontFamily: "Inter_400Regular", marginTop: 1 }}>
+            <Text style={{ fontSize: 12, color: "rgba(255,255,255,0.9)", fontFamily: "Inter_400Regular", marginTop: 1 }}>
               {filtered.length} incident{filtered.length !== 1 ? "s" : ""} · {stateStats.length} state{stateStats.length !== 1 ? "s" : ""}
             </Text>
           </View>
-          <TouchableOpacity
-            style={[styles.reportFabInline, { backgroundColor: "rgba(255,255,255,0.2)", borderColor: "rgba(255,255,255,0.35)" }]}
-            onPress={() => router.push("/report" as any)}
-            activeOpacity={0.8}
-          >
-            <Feather name="plus" size={14} color="#fff" />
-            <Text style={styles.reportFabInlineText}>Report</Text>
-          </TouchableOpacity>
         </View>
         <ScrollView
           horizontal
@@ -153,7 +144,7 @@ export default function MapScreen() {
               <Text
                 style={[
                   styles.chipText,
-                  { color: filter === f.value ? "#fff" : "rgba(255,255,255,0.7)" },
+                  { color: filter === f.value ? "#fff" : "rgba(255,255,255,0.9)" },
                 ]}
               >
                 {f.label}
@@ -185,8 +176,8 @@ export default function MapScreen() {
               ]}
               onPress={() => setTypeFilter(f.value)}
             >
-              <Feather name={f.icon as any} size={11} color={typeFilter === f.value ? "#fff" : "rgba(255,255,255,0.65)"} />
-              <Text style={[styles.chipText, { color: typeFilter === f.value ? "#fff" : "rgba(255,255,255,0.7)" }]}>
+              <Feather name={f.icon as any} size={12} color={typeFilter === f.value ? "#fff" : "rgba(255,255,255,0.9)"} />
+              <Text style={[styles.chipText, { color: typeFilter === f.value ? "#fff" : "rgba(255,255,255,0.9)" }]}>
                 {f.label}
               </Text>
               {(typeFilterCounts[f.value] ?? 0) > 0 && f.value !== "all" && (
@@ -203,8 +194,8 @@ export default function MapScreen() {
 
       {/* Web has no map view; say so plainly */}
       <View style={[styles.noticeBar, { backgroundColor: colors.accent, borderColor: colors.border }]}>
-        <Feather name="info" size={13} color={colors.accentForeground} />
-        <Text style={[styles.noticeText, { color: colors.accentForeground }]}>
+        <Feather name="info" size={13} color={colors.text} />
+        <Text style={[styles.noticeText, { color: colors.text }]}>
           The interactive map is in the phone app. This browser view lists the same incidents with their locations.
         </Text>
       </View>
@@ -222,7 +213,7 @@ export default function MapScreen() {
               activeOpacity={0.75}
             >
               <View style={styles.heatmapHeaderLeft}>
-                <Feather name="thermometer" size={15} color={colors.primary} />
+                <Feather name="thermometer" size={15} color={colors.tint} />
                 <Text style={[styles.heatmapTitle, { color: colors.text }]}>State Severity Breakdown</Text>
               </View>
               <Feather name={showHeatmap ? "chevron-up" : "chevron-down"} size={16} color={colors.mutedForeground} />
@@ -310,15 +301,8 @@ export default function MapScreen() {
           <TouchableOpacity
             key={inc.id}
             activeOpacity={0.75}
-            onPress={() => setSelected(selected?.id === inc.id ? null : inc)}
-            style={[
-              styles.incCard,
-              {
-                backgroundColor: colors.card,
-                borderColor: selected?.id === inc.id ? colors.primary : colors.border,
-                borderWidth: selected?.id === inc.id ? 2 : 1,
-              },
-            ]}
+            onPress={() => router.push(`/case/${inc.id}` as any)}
+            style={[styles.incCard, { backgroundColor: colors.card, borderColor: colors.border }]}
           >
             <View
               style={[
@@ -341,12 +325,7 @@ export default function MapScreen() {
                 <StatusBadge type="status" value={inc.status} small />
               </View>
             </View>
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Open case"
-              onPress={() => router.push(`/case/${inc.id}` as any)}
-              style={[styles.viewBtn, { backgroundColor: colors.primary }]}
-            >
-              <Feather name="arrow-right" size={14} color="#fff" />
-            </TouchableOpacity>
+            <Feather name="chevron-right" size={17} color={colors.mutedForeground} />
           </TouchableOpacity>
         ))}
 
@@ -367,11 +346,11 @@ export default function MapScreen() {
 
       {/* Report FAB */}
       <TouchableOpacity accessibilityRole="button" accessibilityLabel="Add"
-        style={[styles.fab, { backgroundColor: colors.primary }]}
+        style={[styles.fab, { backgroundColor: colors.secondary }]}
         onPress={() => router.push("/report" as any)}
         activeOpacity={0.85}
       >
-        <Feather name="plus" size={22} color="#fff" />
+        <Feather name="plus" size={22} color={colors.secondaryForeground} />
       </TouchableOpacity>
     </View>
   );
@@ -387,23 +366,23 @@ function CitizenReportLocationCard({
   onPress: () => void;
 }) {
   const coordinates = getCitizenReportCoordinatesText(report);
-  const { primary: brandPrimary } = useAgencyBrand("frsc", { primary: "#1B5E3B" });
+  const locationText = getCitizenReportLocationText(report);
   return (
     <TouchableOpacity activeOpacity={0.75} onPress={onPress} style={[styles.citizenCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <View style={styles.citizenIcon}>
-        <Feather name={coordinates ? "map-pin" : "navigation"} size={17} color={brandPrimary} />
+      <View style={[styles.citizenIcon, { backgroundColor: colors.tint + "16" }]}>
+        <Feather name={coordinates ? "map-pin" : "navigation"} size={17} color={colors.tint} />
       </View>
       <View style={{ flex: 1 }}>
         <View style={styles.citizenTop}>
           <Text style={[styles.citizenRef, { color: colors.text }]}>{report.reference}</Text>
-          <Text style={styles.citizenSource}>Citizen Report</Text>
+          <Text style={[styles.citizenSource, { color: colors.tint }]}>Citizen Report</Text>
         </View>
         <Text style={[styles.citizenMeta, { color: colors.mutedForeground }]} numberOfLines={2}>
-          {getCitizenReportLocationText(report)}
+          {locationText}
         </Text>
         <Text style={[styles.citizenMeta, { color: colors.mutedForeground }]}>
-          {report.emergencyLevel.toUpperCase()} · {formatCitizenIncidentStatus(report.status)}
-          {coordinates ? ` · ${coordinates}` : " · Manual location"}
+          {report.emergencyLevel.charAt(0).toUpperCase() + report.emergencyLevel.slice(1)} · {formatCitizenIncidentStatus(report.status)}
+          {coordinates ? (locationText.includes(coordinates) ? "" : ` · ${coordinates}`) : " · Typed address"}
         </Text>
       </View>
       <Feather name="chevron-right" size={17} color={colors.mutedForeground} />
@@ -428,27 +407,14 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_700Bold",
     color: "#fff",
   },
-  reportFabInline: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
-    borderWidth: 1,
-  },
-  reportFabInlineText: {
-    fontSize: 13,
-    fontFamily: "Inter_700Bold",
-    color: "#fff",
-  },
   filtersRow: {
     gap: 8,
     paddingBottom: 2,
   },
   chip: {
     paddingHorizontal: 12,
-    paddingVertical: 5,
+    minHeight: 44,
+    justifyContent: "center",
     borderRadius: 20,
     borderWidth: 1,
     flexDirection: "row",
@@ -467,7 +433,7 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_700Bold",
   },
   chipText: {
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: "Inter_600SemiBold",
   },
   noticeBar: {
@@ -595,6 +561,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     padding: 14,
     borderRadius: 14,
+    borderWidth: 1,
     gap: 12,
   },
   citizenCard: {
@@ -609,13 +576,12 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 13,
-    backgroundColor: "#1B5E3B16",
     alignItems: "center",
     justifyContent: "center",
   },
   citizenTop: { flexDirection: "row", justifyContent: "space-between", gap: 10 },
   citizenRef: { fontSize: 14, fontFamily: "Inter_700Bold" },
-  citizenSource: { color: "#1B5E3B", fontSize: 11, fontFamily: "Inter_700Bold" },
+  citizenSource: { fontSize: 12, fontFamily: "Inter_700Bold" },
   citizenMeta: { fontSize: 12, fontFamily: "Inter_500Medium", lineHeight: 17, marginTop: 3 },
   severityDot: {
     width: 12,
@@ -641,13 +607,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 6,
     marginTop: 2,
-  },
-  viewBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
   },
   empty: {
     alignItems: "center",

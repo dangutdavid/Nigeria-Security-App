@@ -2,7 +2,6 @@ import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useMemo, useState } from "react";
 import {
-  Dimensions,
   Platform,
   ScrollView,
   StyleSheet,
@@ -14,20 +13,16 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import { useIncidents } from "@/context/IncidentContext";
-
-// Matches the phone-width column the app keeps in a desktop browser (app/_layout.tsx).
-const width = Math.min(Dimensions.get("window").width, 520);
-const BAR_MAX_WIDTH = width - 80;
+import { useAgencyBrand } from "@/context/AgencyContext";
 
 function HorizontalBar({ value, max, color, label }: { value: number; max: number; color: string; label: string }) {
   const colors = useColors();
   const pct = max > 0 ? (value / max) * 100 : 0;
-  const barWidth = (BAR_MAX_WIDTH * pct) / 100;
   return (
     <View style={barStyles.row}>
       <Text style={[barStyles.label, { color: colors.text }]} numberOfLines={1}>{label}</Text>
-      <View style={barStyles.track}>
-        <View style={[barStyles.fill, { width: barWidth, backgroundColor: color }]} />
+      <View style={[barStyles.track, { backgroundColor: colors.muted }]}>
+        <View style={[barStyles.fill, { width: `${pct}%`, backgroundColor: color }]} />
       </View>
       <Text style={[barStyles.value, { color: colors.mutedForeground }]}>{value}</Text>
     </View>
@@ -35,9 +30,9 @@ function HorizontalBar({ value, max, color, label }: { value: number; max: numbe
 }
 
 const barStyles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", marginBottom: 10, gap: 8 },
-  label: { width: 70, fontSize: 12, fontFamily: "Inter_500Medium" },
-  track: { flex: 1, height: 10, borderRadius: 5, backgroundColor: "#EDF0F3", overflow: "hidden" },
+  row: { flex: 1, flexDirection: "row", alignItems: "center", marginBottom: 10, gap: 8 },
+  label: { width: 70, fontSize: 12, fontFamily: "Inter_500Medium", textTransform: "capitalize" },
+  track: { flex: 1, height: 10, borderRadius: 5, overflow: "hidden" },
   fill: { height: 10, borderRadius: 5 },
   value: { width: 28, fontSize: 12, fontFamily: "Inter_600SemiBold", textAlign: "right" },
 });
@@ -102,7 +97,7 @@ function WeeklyTrend({
           return (
             <View key={idx} style={trendStyles.col}>
               {day.count > 0 ? (
-                <Text style={[trendStyles.countLabel, { color: day.isToday ? colors.primary : colors.mutedForeground }]}>
+                <Text style={[trendStyles.countLabel, { color: day.isToday ? colors.tint : colors.mutedForeground }]}>
                   {day.count}
                 </Text>
               ) : (
@@ -138,7 +133,7 @@ function WeeklyTrend({
                 style={[
                   trendStyles.dayLabel,
                   {
-                    color: day.isToday ? colors.primary : colors.mutedForeground,
+                    color: day.isToday ? colors.tint : colors.mutedForeground,
                     fontFamily: day.isToday ? "Inter_700Bold" : "Inter_400Regular",
                   },
                 ]}
@@ -180,6 +175,7 @@ const trendStyles = StyleSheet.create({
 
 export default function AnalyticsScreen() {
   const colors = useColors();
+  const { primary: brandPrimary } = useAgencyBrand("frsc", { primary: colors.primary });
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { incidents } = useIncidents();
@@ -240,10 +236,10 @@ export default function AnalyticsScreen() {
     flooding: "#2C7BE5",
   };
   const severityColors: Record<string, string> = {
-    fatal: "#8B0000",
-    serious: "#E67E22",
-    minor: "#27AE60",
-    property_only: "#6B7A8A",
+    fatal: colors.fatal,
+    serious: colors.warningText,
+    minor: colors.successText,
+    property_only: colors.property,
   };
 
   // Peak hour of day
@@ -348,13 +344,13 @@ export default function AnalyticsScreen() {
         style={[
           styles.header,
           {
-            backgroundColor: colors.primary,
+            backgroundColor: brandPrimary,
             paddingTop: topPad + 12,
           },
         ]}
       >
         <View style={styles.headerRow}>
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" onPress={() => router.back()}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" onPress={() => router.back()} hitSlop={12}>
             <Feather name="arrow-left" size={22} color="#fff" />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Analytics & Hotspots</Text>
@@ -385,7 +381,7 @@ export default function AnalyticsScreen() {
                   }}
                   activeOpacity={0.8}
                 >
-                  <Text style={[styles.resetText, { color: colors.primary }]}>Reset</Text>
+                  <Text style={[styles.resetText, { color: colors.tint }]}>Reset</Text>
                 </TouchableOpacity>
               ) : null}
             </View>
@@ -429,7 +425,7 @@ export default function AnalyticsScreen() {
 
         {/* Casualty summary */}
         <View style={styles.row}>
-          <SummaryCard colors={colors} label="Total Incidents" value={filteredIncidents.length} icon="activity" color={colors.primary}
+          <SummaryCard colors={colors} label="Total Incidents" value={filteredIncidents.length} icon="activity" color={colors.tint}
             onPress={() => router.push("/(tabs)/cases" as any)} />
           <View style={{ width: 10 }} />
           <SummaryCard colors={colors} label="Fatal Crashes" value={stats.bySeverity["fatal"] || 0} icon="alert-triangle" color={colors.fatal}
@@ -800,7 +796,7 @@ function OfficerActivity({
             activeOpacity={0.75}
           >
             <View style={[officerStyles.rank, { backgroundColor: idx === 0 ? colors.primary + "18" : colors.muted }]}>
-              <Text style={[officerStyles.rankText, { color: idx === 0 ? colors.primary : colors.mutedForeground }]}>
+              <Text style={[officerStyles.rankText, { color: idx === 0 ? colors.tint : colors.mutedForeground }]}>
                 {idx + 1}
               </Text>
             </View>
@@ -814,7 +810,7 @@ function OfficerActivity({
               </Text>
             </View>
             <View style={officerStyles.badge}>
-              <Text style={[officerStyles.badgeNum, { color: colors.primary }]}>{officer.total}</Text>
+              <Text style={[officerStyles.badgeNum, { color: colors.tint }]}>{officer.total}</Text>
               <Text style={[officerStyles.badgeLabel, { color: colors.mutedForeground }]}>cases</Text>
             </View>
           </TouchableOpacity>

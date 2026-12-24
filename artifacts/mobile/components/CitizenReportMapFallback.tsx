@@ -28,12 +28,10 @@ import {
 type StatusFilter = "all" | CitizenIncidentStatus;
 type EmergencyFilter = "all" | CitizenEmergencyLevel;
 type AgencyFilter = "all" | string;
-type SourceFilter = "all" | "citizen" | "referral";
 
 const STATUS_FILTERS: StatusFilter[] = ["all", "submitted", "triaged", "assigned", "in_progress", "resolved", "closed"];
 const EMERGENCY_FILTERS: EmergencyFilter[] = ["all", "critical", "high", "medium", "low"];
 const AGENCY_FILTERS: AgencyFilter[] = ["all", "frsc", "police", "vio", "civil_defence"];
-const SOURCE_FILTERS: SourceFilter[] = ["all", "citizen", "referral"];
 
 const EMERGENCY_COLORS: Record<CitizenEmergencyLevel, string> = {
   low: "#2E7D52",
@@ -76,7 +74,6 @@ export function CitizenReportMapFallback({
   const [status, setStatus] = useState<StatusFilter>("all");
   const [emergency, setEmergency] = useState<EmergencyFilter>("all");
   const [agency, setAgency] = useState<AgencyFilter>("all");
-  const [source, setSource] = useState<SourceFilter>("all");
   const [selected, setSelected] = useState<CitizenIncidentReceipt | null>(null);
 
   const filtered = useMemo(
@@ -84,10 +81,9 @@ export function CitizenReportMapFallback({
       if (status !== "all" && report.status !== status) return false;
       if (emergency !== "all" && report.emergencyLevel !== emergency) return false;
       if (showAgencyFilter && agency !== "all" && report.suggestedAgency !== agency) return false;
-      if (source === "referral") return false;
       return true;
     }),
-    [agency, emergency, reports, showAgencyFilter, source, status],
+    [agency, emergency, reports, showAgencyFilter, status],
   );
 
   const metrics = useMemo(() => getMapMetrics(filtered), [filtered]);
@@ -118,25 +114,24 @@ export function CitizenReportMapFallback({
 
         <View style={styles.metricsGrid}>
           <Metric label="Reports" value={metrics.total} color={accentColor} />
-          <Metric label="With GPS" value={metrics.withCoordinates} color="#1B5E3B" />
-          <Metric label="Manual" value={metrics.withoutCoordinates} color="#C8960C" />
+          <Metric label="With GPS" value={metrics.withCoordinates} color={colors.successText} />
+          <Metric label="Typed Address" value={metrics.withoutCoordinates} color={colors.secondaryText} />
           <Metric label="Open" value={metrics.open} color="#D35400" />
         </View>
 
         <FilterRow values={STATUS_FILTERS} active={status} onChange={setStatus} label={statusLabel} />
         <FilterRow values={EMERGENCY_FILTERS} active={emergency} onChange={setEmergency} label={emergencyLabel} />
         {showAgencyFilter ? <FilterRow values={agencyFilters} active={agency} onChange={setAgency} label={agencyLabel} /> : null}
-        <FilterRow values={SOURCE_FILTERS} active={source} onChange={setSource} label={sourceLabel} />
 
-        <SectionHeader title="Map-ready reports" count={mapReady.length} />
+        <SectionHeader title="Reports With GPS Location" count={mapReady.length} />
         {mapReady.map((report) => (
           <ReportLocationCard key={report.reference} report={report} colors={colors} accentColor={accentColor} onPress={() => openDetail(report)} />
         ))}
         {mapReady.length === 0 ? <EmptyText text="No reports with GPS coordinates match this filter." /> : null}
 
-        <SectionHeader title="Manual location fallback" count={noCoordinates.length} />
+        <SectionHeader title="Reports With A Typed Address" count={noCoordinates.length} />
         {noCoordinates.map((report) => (
-          <ReportLocationCard key={report.reference} report={report} colors={colors} accentColor="#C8960C" onPress={() => openDetail(report)} />
+          <ReportLocationCard key={report.reference} report={report} colors={colors} accentColor={accentColor} onPress={() => openDetail(report)} />
         ))}
         {noCoordinates.length === 0 ? <EmptyText text="All matching reports have GPS coordinates." /> : null}
       </ScrollView>
@@ -214,6 +209,7 @@ export function ReportLocationCard({
 }) {
   const coordinates = getCitizenReportCoordinatesText(report);
   const area = [report.lga, report.state].filter(Boolean).join(", ");
+  const locationText = getCitizenReportLocationText(report);
   return (
     <TouchableOpacity activeOpacity={0.78} onPress={onPress} style={[styles.reportCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
       <View style={[styles.pin, { backgroundColor: accentColor + "16" }]}>
@@ -222,18 +218,18 @@ export function ReportLocationCard({
       <View style={{ flex: 1 }}>
         <View style={styles.reportTop}>
           <Text style={[styles.reference, { color: colors.text }]}>{report.reference}</Text>
-          <Text style={[styles.status, { color: accentColor }]}>{formatCitizenIncidentStatus(report.status)}</Text>
+          <Text style={[styles.status, { color: colors.text }]}>{formatCitizenIncidentStatus(report.status)}</Text>
         </View>
         <Text style={[styles.location, { color: colors.mutedForeground }]} numberOfLines={2}>
-          {getCitizenReportLocationText(report)}
+          {locationText}
         </Text>
         {area ? <Text style={[styles.meta, { color: colors.mutedForeground }]}>{area}</Text> : null}
         <View style={styles.badges}>
           <Text style={[styles.badge, { backgroundColor: EMERGENCY_COLORS[report.emergencyLevel] + "14", color: EMERGENCY_COLORS[report.emergencyLevel] }]}>
-            {report.emergencyLevel.toUpperCase()}
+            {report.emergencyLevel.charAt(0).toUpperCase() + report.emergencyLevel.slice(1)}
           </Text>
           <Text style={[styles.badge, { backgroundColor: accentColor + "14", color: accentColor }]}>Citizen Report</Text>
-          {coordinates ? <Text style={[styles.coordinates, { color: colors.mutedForeground }]}>{coordinates}</Text> : null}
+          {coordinates && !locationText.includes(coordinates) ? <Text style={[styles.coordinates, { color: colors.mutedForeground }]}>{coordinates}</Text> : null}
         </View>
       </View>
       <Feather name="chevron-right" size={18} color={colors.mutedForeground} />
@@ -276,7 +272,7 @@ export function ReportSummaryModal({
           <SummaryRow label="Incident type" value={report.incidentType.replace(/_/g, " ")} />
           <SummaryRow label="Agency" value={formatCitizenAgencyLabel(report.suggestedAgency)} />
           <SummaryRow label="Status" value={formatCitizenIncidentStatus(report.status)} />
-          <SummaryRow label="Emergency" value={report.emergencyLevel.toUpperCase()} />
+          <SummaryRow label="Emergency" value={report.emergencyLevel} />
           <SummaryRow label="Submitted" value={submittedAt} />
           <SummaryRow label="Location" value={getCitizenReportLocationText(report)} />
           {area ? <SummaryRow label="Area" value={area} /> : null}
@@ -321,17 +317,11 @@ function statusLabel(value: StatusFilter) {
 }
 
 function emergencyLabel(value: EmergencyFilter) {
-  return value === "all" ? "All Emergency" : value.charAt(0).toUpperCase() + value.slice(1);
+  return value === "all" ? "All Levels" : value.charAt(0).toUpperCase() + value.slice(1);
 }
 
 function agencyLabel(value: AgencyFilter) {
   return value === "all" ? "All Agencies" : formatCitizenAgencyLabel(value);
-}
-
-function sourceLabel(value: SourceFilter) {
-  if (value === "all") return "All Sources";
-  if (value === "citizen") return "Citizen Report";
-  return "Agency Referral";
 }
 
 const styles = StyleSheet.create({
@@ -339,12 +329,12 @@ const styles = StyleSheet.create({
   hero: { borderRadius: 18, padding: 18, marginBottom: 14 },
   title: { color: "#fff", fontSize: 22, fontFamily: "Inter_700Bold", marginTop: 10 },
   subtitle: { color: "rgba(255,255,255,0.82)", fontSize: 13, fontFamily: "Inter_500Medium", lineHeight: 19, marginTop: 6 },
-  metricsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 10 },
-  metric: { width: "48.5%", borderWidth: 1, borderRadius: 12, padding: 12 },
+  metricsGrid: { flexDirection: "row", gap: 8, marginBottom: 10 },
+  metric: { flex: 1, borderWidth: 1, borderRadius: 12, padding: 12 },
   metricValue: { fontSize: 21, fontFamily: "Inter_700Bold" },
   metricLabel: { fontSize: 11, fontFamily: "Inter_600SemiBold", marginTop: 2 },
   filters: { gap: 8, paddingVertical: 4 },
-  filterChip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
+  filterChip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, minHeight: 44, justifyContent: "center" },
   filterText: { fontSize: 12, fontFamily: "Inter_700Bold" },
   sectionHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 14, marginBottom: 8 },
   sectionTitle: { fontSize: 15, fontFamily: "Inter_700Bold" },
@@ -357,7 +347,7 @@ const styles = StyleSheet.create({
   location: { fontSize: 13, fontFamily: "Inter_500Medium", lineHeight: 18, marginTop: 3 },
   meta: { fontSize: 12, fontFamily: "Inter_600SemiBold", marginTop: 4 },
   badges: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, marginTop: 8 },
-  badge: { overflow: "hidden", borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4, fontSize: 10, fontFamily: "Inter_700Bold" },
+  badge: { overflow: "hidden", borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4, fontSize: 12, fontFamily: "Inter_700Bold" },
   coordinates: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
   emptyText: { textAlign: "center", fontSize: 13, fontFamily: "Inter_600SemiBold", marginVertical: 12 },
   modalOverlay: { flex: 1, backgroundColor: "rgba(15,23,42,0.45)", justifyContent: "center", padding: 18 },

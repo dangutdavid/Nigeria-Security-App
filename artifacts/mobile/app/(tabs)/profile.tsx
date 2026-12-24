@@ -70,8 +70,8 @@ function SettingRow({
         <Switch
           value={toggled}
           onValueChange={onToggle}
-          trackColor={{ false: colors.border, true: colors.primary + "88" }}
-          thumbColor={toggled ? colors.primary : colors.mutedForeground}
+          trackColor={{ false: colors.border, true: colors.tint + "88" }}
+          thumbColor={toggled ? colors.tint : colors.mutedForeground}
         />
       ) : (
         onPress && <Feather name="chevron-right" size={18} color={colors.mutedForeground} />
@@ -162,19 +162,19 @@ export default function ProfileScreen() {
           </View>
           <View style={[styles.statDivider, { backgroundColor: colors.border }]} />
           <View style={styles.statItem}>
-            <Text style={[styles.statValue, { color: myAssigned > 0 ? colors.primary : colors.text }]}>{myAssigned}</Text>
+            <Text style={[styles.statValue, { color: myAssigned > 0 ? colors.tint : colors.text }]}>{myAssigned}</Text>
             <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>Assigned</Text>
           </View>
           <View style={[styles.statDivider, { backgroundColor: colors.border }]} />
           <View style={styles.statItem}>
-            <Text style={[styles.statValue, { color: myClosed > 0 ? colors.success : colors.text }]}>{myClosed}</Text>
+            <Text style={[styles.statValue, { color: myClosed > 0 ? colors.successText : colors.text }]}>{myClosed}</Text>
             <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>Closed</Text>
           </View>
           {myDrafts > 0 && (
             <>
               <View style={[styles.statDivider, { backgroundColor: colors.border }]} />
               <View style={styles.statItem}>
-                <Text style={[styles.statValue, { color: colors.warning }]}>{myDrafts}</Text>
+                <Text style={[styles.statValue, { color: colors.warningText }]}>{myDrafts}</Text>
                 <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>Drafts</Text>
               </View>
             </>
@@ -192,7 +192,7 @@ export default function ProfileScreen() {
             <>
               <View style={[styles.statDivider, { backgroundColor: colors.border }]} />
               <View style={styles.statItem}>
-                <Text style={[styles.statValue, { color: colors.success }]}>{myPatrolSessions}</Text>
+                <Text style={[styles.statValue, { color: colors.successText }]}>{myPatrolSessions}</Text>
                 <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>Patrols</Text>
               </View>
             </>
@@ -222,8 +222,8 @@ export default function ProfileScreen() {
             onPress={() => router.push({ pathname: "/(tabs)/cases", params: { mine: "1" } } as any)}
             activeOpacity={0.85}
           >
-            <View style={[styles.myCasesIcon, { backgroundColor: colors.primary + "14" }]}>
-              <Feather name="folder" size={16} color={colors.primary} />
+            <View style={[styles.myCasesIcon, { backgroundColor: colors.tint + "14" }]}>
+              <Feather name="folder" size={16} color={colors.tint} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.myCasesLabel, { color: colors.text }]}>My Cases</Text>
@@ -239,20 +239,13 @@ export default function ProfileScreen() {
       <View style={styles.section}>
         <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>APPEARANCE</Text>
         <View style={[styles.sectionCard, { backgroundColor: colors.card, borderColor: colors.border }]}> 
-          <SettingRow
-            icon={isOnDuty ? "check-circle" : "power"}
-            label="Duty Status"
-            value={isOnDuty ? "On duty" : "Off duty"}
-            subtitle={activeSession ? activeSession.route : "Start a duty session"}
-            onPress={() => router.push("/patrol-log")}
-          />
-          <SettingRow icon={isDark ? "moon" : "sun"} label="Theme" subtitle={isDark ? "Dark mode on" : "Light mode on"} toggle toggled={isDark} onToggle={toggleTheme} />
+          <SettingRow icon={isDark ? "moon" : "sun"} label="Dark Mode" toggle toggled={isDark} onToggle={toggleTheme} />
         </View>
       </View>
 
       <View style={styles.section}>
         <TouchableOpacity
-          style={[styles.dutyCta, { backgroundColor: isOnDuty ? colors.success : colors.primary }]}
+          style={[styles.dutyCta, { backgroundColor: colors.primary }]}
           onPress={() => router.push("/patrol-log")}
           activeOpacity={0.85}
         >
@@ -313,7 +306,7 @@ export default function ProfileScreen() {
           <SettingRow
             icon="bell"
             label="Notifications"
-            subtitle="Alerts, read state, and local preferences"
+            subtitle="Your alerts and alert settings"
             onPress={() => router.push("/notifications" as any)}
           />
           {canAssignCases ? (
@@ -332,7 +325,7 @@ export default function ProfileScreen() {
           ) : null}
           <SettingRow icon="key" label="Change PIN" subtitle="Update your login PIN" onPress={() => router.push("/change-pin")} />
           <SettingRow icon="shield" label="Two-step verification" subtitle="Authenticator app or SMS codes" onPress={() => router.push("/security" as never)} />
-          <SettingRow icon="help-circle" label="Forgot PIN" subtitle="Recover access with OTP" onPress={() => router.push("/forgot-pin")} />
+          <SettingRow icon="help-circle" label="Forgot PIN" subtitle="Reset your PIN with a one-time code" onPress={() => router.push("/forgot-pin")} />
           {canUseCommandTools ? (
             <SettingRow
               icon="settings"
@@ -350,8 +343,8 @@ export default function ProfileScreen() {
           onPress={() => router.push("/analytics")}
           activeOpacity={0.85}
         >
-          <View style={[styles.analyticsIcon, { backgroundColor: colors.primary + "14" }]}>
-            <Feather name="bar-chart-2" size={18} color={colors.primary} />
+          <View style={[styles.analyticsIcon, { backgroundColor: colors.tint + "14" }]}>
+            <Feather name="bar-chart-2" size={18} color={colors.tint} />
           </View>
           <View style={styles.analyticsCopy}>
             <Text style={[styles.analyticsTitle, { color: colors.text }]}>Analytics & Hotspots</Text>
@@ -365,13 +358,13 @@ export default function ProfileScreen() {
 
       <View style={styles.section}>
         <TouchableOpacity
-          style={[styles.logoutBtn, { backgroundColor: colors.fatal }, loggingOut && styles.logoutBtnDisabled]}
+          style={[styles.logoutBtn, { backgroundColor: colors.destructive }, loggingOut && styles.logoutBtnDisabled]}
           onPress={handleLogout}
           activeOpacity={0.85}
           disabled={loggingOut}
         >
           <Feather name="log-out" size={16} color="#fff" />
-          <Text style={styles.logoutText}>{loggingOut ? "Logging out..." : "Logout"}</Text>
+          <Text style={styles.logoutText}>{loggingOut ? "Signing out…" : "Sign Out"}</Text>
         </TouchableOpacity>
       </View>
 
