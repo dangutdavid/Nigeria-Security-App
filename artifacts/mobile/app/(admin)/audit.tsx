@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LoadMoreFooter } from "@/components/LoadMoreFooter";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { useAgencyBrand } from "@/context/AgencyContext";
+import { useAgency, useAgencyBrand } from "@/context/AgencyContext";
 import { useBrandText } from "@/hooks/useBrandText";
 import { useColors } from "@/hooks/useColors";
 import { usePagedList } from "@/hooks/usePagedList";
@@ -18,10 +18,9 @@ import {
 import { listAuditEventsPage } from "@/services/auditRepository";
 
 type SeverityFilter = "all" | AuditSeverity;
-type AgencyFilter = "all" | "frsc" | "police" | "vio" | "civil_defence" | "admin";
+type AgencyFilter = string;
 
 const SEVERITIES: SeverityFilter[] = ["all", "critical", "warning", "info"];
-const AGENCIES: AgencyFilter[] = ["all", "frsc", "police", "vio", "civil_defence", "admin"];
 /** Severity colour for the icon and the word, readable in both themes. */
 function severityColor(severity: AuditSeverity, colors: ReturnType<typeof useColors>, infoColor: string) {
   if (severity === "critical") return colors.fatal;
@@ -37,6 +36,12 @@ export default function AdminAuditScreen() {
   const [localMetrics, setLocalMetrics] = useState({ total: 0, last24h: 0, warnings: 0, critical: 0 });
   const [severity, setSeverity] = useState<SeverityFilter>("all");
   const [agency, setAgency] = useState<AgencyFilter>("all");
+  // Switched-off agencies are not offered; "admin" covers the platform's own events.
+  const { agencies } = useAgency();
+  const agencyFilters = useMemo(
+    () => ["all", ...agencies.filter((a) => a.id !== "admin" && a.isActive !== false).map((a) => a.id), "admin"],
+    [agencies],
+  );
   const [query, setQuery] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const adminText = useBrandText(ADMIN);
@@ -107,7 +112,7 @@ export default function AdminAuditScreen() {
       </View>
 
       <FilterRow values={SEVERITIES} active={severity} setActive={setSeverity} label={severityLabel} />
-      <FilterRow values={AGENCIES} active={agency} setActive={setAgency} label={agencyLabel} />
+      <FilterRow values={agencyFilters} active={agency} setActive={setAgency} label={agencyLabel} />
 
       <View style={styles.listHeader}>
         <Text style={[styles.listTitle, { color: colors.text }]}>Events</Text>

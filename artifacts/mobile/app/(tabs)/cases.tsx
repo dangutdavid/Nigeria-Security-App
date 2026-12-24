@@ -858,7 +858,9 @@ function CitizenReportCard({
       ) : (
         <View style={[styles.resolvedBanner, { backgroundColor: colors.successLight }]}>
           <Feather name="check-circle" size={14} color={colors.successText} />
-          <Text style={[styles.resolvedText, { color: colors.successText }]}>Resolved citizen report</Text>
+          <Text style={[styles.resolvedText, { color: colors.successText }]}>
+            {report.status === "closed" ? "Closed citizen report" : "Resolved citizen report"}
+          </Text>
         </View>
       )}
     </TouchableOpacity>
