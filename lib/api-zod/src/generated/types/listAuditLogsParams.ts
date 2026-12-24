@@ -7,9 +7,20 @@
  */
 import type { AgencyQueryParameter } from "./agencyQueryParameter";
 import type { AuditSeverity } from "./auditSeverity";
+import type { CursorQueryParameter } from "./cursorQueryParameter";
+import type { LimitQueryParameter } from "./limitQueryParameter";
 
 export type ListAuditLogsParams = {
   agency?: AgencyQueryParameter;
   type?: string;
   severity?: AuditSeverity;
+  from?: Date;
+  to?: Date;
+  /**
+   * Most items in one answer (the server caps it).
+   * @minimum 1
+   */
+  limit?: LimitQueryParameter;
+  /** The nextCursor of the previous page, to read the next, older page. */
+  cursor?: CursorQueryParameter;
 };

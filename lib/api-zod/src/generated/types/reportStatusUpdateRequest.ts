@@ -11,4 +11,6 @@ export interface ReportStatusUpdateRequest {
   status: ReportStatus;
   note?: string;
   assignedToUserId?: string;
+  /** The status the caller's copy showed; a different current status answers 409. */
+  expectedStatus?: ReportStatus;
 }

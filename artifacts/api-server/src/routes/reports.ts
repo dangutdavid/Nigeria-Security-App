@@ -9,7 +9,11 @@ import {
   ANONYMIZED_TEXT,
   citizenReportStore,
   currentAgency,
+  parseReportCursor,
+  reportCursor,
   toReportPayload,
+  type CitizenReportRecord,
+  type ReportPage,
 } from "../lib/citizenReportStore";
 import { agencyStore } from "../lib/agencyStore";
 import { notifyReassigned, notifyStatusChanged } from "../lib/notificationStore";
@@ -32,12 +36,30 @@ function listLimit(query: unknown): number {
   return Number.isInteger(asked) && asked > 0 ? Math.min(asked, 1000) : 500;
 }
 
+const STATUSES = new Set<string>(["submitted", "triaged", "assigned", "in_progress", "resolved", "closed", "rejected"]);
+
+/**
+ * Optional list paging: ?status=a,b keeps those statuses, ?cursor= (the
+ * nextCursor of the previous answer) continues after it. Without them the
+ * answer is the newest reports, as before.
+ */
+function listPage(query: unknown): ReportPage {
+  const { status, cursor } = query as { status?: unknown; cursor?: unknown };
+  const statuses = typeof status === "string" ? status.split(",").filter((s) => STATUSES.has(s)) : [];
+  return { statuses: statuses as ReportStatus[], after: parseReportCursor(cursor) };
+}
+
+function listAnswer(reports: CitizenReportRecord[], limit: number) {
+  const last = reports[reports.length - 1];
+  return { reports: reports.map(toReportPayload), nextCursor: reports.length === limit && last ? reportCursor(last) : undefined };
+}
+
 // PART 1 — All reports: admin / super_admin only.
 router.get("/reports", async (req, res) => {
   if (!requireCapability(req, res, "report:view_all")) return;
   try {
-    const reports = await citizenReportStore.list(listLimit(req.query));
-    res.json({ reports: reports.map(toReportPayload) });
+    const limit = listLimit(req.query);
+    res.json(listAnswer(await citizenReportStore.list(limit, listPage(req.query)), limit));
   } catch (error) {
     fail(res, error);
   }
@@ -47,8 +69,8 @@ router.get("/reports", async (req, res) => {
 router.get("/agencies/:agency/reports", async (req, res) => {
   if (!requireCapability(req, res, "report:view_agency", { agency: req.params.agency })) return;
   try {
-    const reports = await citizenReportStore.listByAgency(req.params.agency, listLimit(req.query));
-    res.json({ reports: reports.map(toReportPayload) });
+    const limit = listLimit(req.query);
+    res.json(listAnswer(await citizenReportStore.listByAgency(req.params.agency, limit, listPage(req.query)), limit));
   } catch (error) {
     fail(res, error);
   }

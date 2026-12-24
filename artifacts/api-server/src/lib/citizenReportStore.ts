@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { and, desc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt, ne, sql, type SQL } from "drizzle-orm";
 import {
   citizenReports,
   getDb,
@@ -72,10 +72,10 @@ export interface CitizenReportStore {
   findByReference(reference: string): Promise<CitizenReportRecord | undefined>;
   findByIdOrReference(idOrReference: string): Promise<CitizenReportRecord | undefined>;
   /** Newest first in the database; `limit` keeps only the most recent. */
-  list(limit?: number): Promise<CitizenReportRecord[]>;
+  list(limit?: number, page?: ReportPage): Promise<CitizenReportRecord[]>;
   /** Road reports (crashes, hazards, obstructions, dangerous driving) submitted since `since`. */
   listRoadReportsSince(since: Date): Promise<CitizenReportRecord[]>;
-  listByAgency(agency: string, limit?: number): Promise<CitizenReportRecord[]>;
+  listByAgency(agency: string, limit?: number, page?: ReportPage): Promise<CitizenReportRecord[]>;
   /** Finished reports (closed, resolved or rejected) submitted before `cutoff`. */
   listFinishedBefore(cutoff: Date): Promise<CitizenReportRecord[]>;
   /** Counts for an agency's dashboard, over all of its reports. */
@@ -108,6 +108,32 @@ export interface CitizenReportStore {
 }
 
 const FINISHED_STATUSES: ReportStatus[] = ["closed", "resolved", "rejected"];
+
+/** Optional narrowing of a report list: some statuses only, and/or the page after a cursor. */
+export interface ReportPage {
+  statuses?: ReportStatus[];
+  after?: { submittedAt: string; id: string };
+}
+
+/** The cursor that continues a list after this report. */
+export function reportCursor(report: Pick<CitizenReportRecord, "submittedAt" | "id">): string {
+  return `${new Date(report.submittedAt).toISOString()}_${report.id}`;
+}
+
+export function parseReportCursor(value: unknown): ReportPage["after"] {
+  if (typeof value !== "string") return undefined;
+  const match = value.match(/^(\d{4}-\d{2}-\d{2}T[\d:.]+Z)_([0-9a-f-]{36})$/i);
+  return match ? { submittedAt: match[1]!, id: match[2]!.toLowerCase() } : undefined;
+}
+
+function pageInMemory(reports: CitizenReportRecord[], page: ReportPage = {}): CitizenReportRecord[] {
+  const at = (r: CitizenReportRecord) => new Date(r.submittedAt).toISOString();
+  const after = page.after;
+  return reports
+    .filter((r) => !page.statuses?.length || page.statuses.includes(r.status))
+    .sort((a, b) => at(b).localeCompare(at(a)) || b.id.localeCompare(a.id))
+    .filter((r) => !after || at(r) < after.submittedAt || (at(r) === after.submittedAt && r.id < after.id));
+}
 
 export const ANONYMIZED_TEXT = "[Removed under data-protection request or retention policy]";
 
@@ -385,8 +411,9 @@ class InMemoryCitizenReportStore implements CitizenReportStore {
     );
   }
 
-  async list(limit?: number): Promise<CitizenReportRecord[]> {
-    return limit ? this.reports.slice(0, limit) : [...this.reports];
+  async list(limit?: number, page?: ReportPage): Promise<CitizenReportRecord[]> {
+    const rows = pageInMemory(this.reports, page);
+    return limit ? rows.slice(0, limit) : rows;
   }
 
   async listRoadReportsSince(since: Date): Promise<CitizenReportRecord[]> {
@@ -395,9 +422,12 @@ class InMemoryCitizenReportStore implements CitizenReportStore {
     );
   }
 
-  async listByAgency(agency: string, limit?: number): Promise<CitizenReportRecord[]> {
+  async listByAgency(agency: string, limit?: number, page?: ReportPage): Promise<CitizenReportRecord[]> {
     const target = agency.trim().toLowerCase();
-    const matching = this.reports.filter((report) => currentAgency(report).toLowerCase() === target);
+    const matching = pageInMemory(
+      this.reports.filter((report) => currentAgency(report).toLowerCase() === target),
+      page,
+    );
     return limit ? matching.slice(0, limit) : matching;
   }
 
@@ -481,6 +511,20 @@ function mapRow(row: typeof citizenReports.$inferSelect): CitizenReportRecord {
     submittedAt: new Date(row.submittedAt).toISOString(),
     timeline: row.timeline ?? [],
   };
+}
+
+// Newest first, at the millisecond precision a cursor carries, id breaking ties.
+const SUBMITTED_MS = sql`date_trunc('milliseconds', ${citizenReports.submittedAt})`;
+const PAGE_ORDER = [desc(SUBMITTED_MS), desc(citizenReports.id)];
+
+function pageConditions(page: ReportPage = {}): SQL[] {
+  const conditions: SQL[] = [];
+  if (page.statuses?.length) conditions.push(inArray(citizenReports.status, page.statuses));
+  if (page.after) {
+    const at = sql`${page.after.submittedAt}::timestamptz`;
+    conditions.push(sql`(${SUBMITTED_MS} < ${at} or (${SUBMITTED_MS} = ${at} and ${citizenReports.id} < ${page.after.id}::uuid))`);
+  }
+  return conditions;
 }
 
 class DrizzleCitizenReportStore implements CitizenReportStore {
@@ -578,8 +622,12 @@ class DrizzleCitizenReportStore implements CitizenReportStore {
     return undefined;
   }
 
-  async list(limit?: number): Promise<CitizenReportRecord[]> {
-    const query = this.db.select().from(citizenReports).orderBy(desc(citizenReports.submittedAt));
+  async list(limit?: number, page?: ReportPage): Promise<CitizenReportRecord[]> {
+    const query = this.db
+      .select()
+      .from(citizenReports)
+      .where(and(...pageConditions(page)))
+      .orderBy(...PAGE_ORDER);
     const rows = await (limit ? query.limit(limit) : query);
     return rows.map(mapRow);
   }
@@ -592,14 +640,17 @@ class DrizzleCitizenReportStore implements CitizenReportStore {
     return rows.map(mapRow);
   }
 
-  async listByAgency(agency: string, limit?: number): Promise<CitizenReportRecord[]> {
+  async listByAgency(agency: string, limit?: number, page?: ReportPage): Promise<CitizenReportRecord[]> {
     const query = this.db
       .select()
       .from(citizenReports)
       .where(
-        sql`lower(coalesce(${citizenReports.assignedAgency}, ${citizenReports.suggestedAgency})) = lower(${agency})`,
+        and(
+          sql`lower(coalesce(${citizenReports.assignedAgency}, ${citizenReports.suggestedAgency})) = lower(${agency})`,
+          ...pageConditions(page),
+        ),
       )
-      .orderBy(desc(citizenReports.submittedAt));
+      .orderBy(...PAGE_ORDER);
     const rows = await (limit ? query.limit(limit) : query);
     return rows.map(mapRow);
   }

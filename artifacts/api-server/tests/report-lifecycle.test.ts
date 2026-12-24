@@ -36,6 +36,28 @@ describe("citizen report lifecycle", () => {
     for (const n of [1, 2, 3, 4, 5, 6]) expect(actions).toContain(`concurrent note ${n}`);
   });
 
+  it("pages an agency's reports with a cursor and filters them by status", async () => {
+    const officer = await loginAs("FO-001");
+    const { reference } = await submitReport();
+    for (let n = 0; n < 3; n += 1) await submitReport();
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < 500; page += 1) {
+      const res = await request(app)
+        .get(`/api/agencies/frsc/reports?limit=2&status=submitted${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`)
+        .set("Authorization", `Bearer ${officer}`);
+      expect(res.status).toBe(200);
+      for (const r of res.body.reports as Array<{ reference: string; status: string }>) {
+        expect(r.status).toBe("submitted");
+        seen.push(r.reference);
+      }
+      cursor = res.body.nextCursor;
+      if (!cursor || seen.includes(reference)) break;
+    }
+    expect(seen).toContain(reference);
+    expect(new Set(seen).size).toBe(seen.length);
+  });
+
   it("answers a repeated submission with the same report and notifies once", async () => {
     const clientId = `dup-${Math.random().toString(36).slice(2, 12)}`;
     const body = {

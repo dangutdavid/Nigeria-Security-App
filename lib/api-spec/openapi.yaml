@@ -240,6 +240,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ReportSubmissionResponse"
+        "200":
+          description: The same clientId was already received; the original report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportSubmissionResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
 
@@ -298,6 +304,8 @@ paths:
         - $ref: "#/components/parameters/EmergencyQuery"
         - $ref: "#/components/parameters/SourceQuery"
         - $ref: "#/components/parameters/SearchQuery"
+        - $ref: "#/components/parameters/LimitQuery"
+        - $ref: "#/components/parameters/CursorQuery"
       responses:
         "200":
           description: Report list
@@ -310,6 +318,9 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/ReportSummary"
+                  nextCursor:
+                    type: string
+                    description: Present when there may be more; pass it as cursor.
                 required: [reports]
         "401":
           $ref: "#/components/responses/Unauthorized"
@@ -324,6 +335,8 @@ paths:
         - $ref: "#/components/parameters/StatusQuery"
         - $ref: "#/components/parameters/EmergencyQuery"
         - $ref: "#/components/parameters/SourceQuery"
+        - $ref: "#/components/parameters/LimitQuery"
+        - $ref: "#/components/parameters/CursorQuery"
       responses:
         "200":
           description: Agency report list
@@ -336,6 +349,9 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/ReportSummary"
+                  nextCursor:
+                    type: string
+                    description: Present when there may be more; pass it as cursor.
                 required: [reports]
         "403":
           $ref: "#/components/responses/Forbidden"
@@ -396,6 +412,8 @@ paths:
                 $ref: "#/components/schemas/ReportDetail"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "409":
+          description: Not an allowed change from the current status, or the report changed meanwhile
 
   /reports/{reportId}/reassign:
     post:
@@ -560,9 +578,16 @@ paths:
           schema:
             type: boolean
         - $ref: "#/components/parameters/AgencyQuery"
+        - $ref: "#/components/parameters/LimitQuery"
+        - name: before
+          in: query
+          description: The nextBefore of the previous page, to read older notifications.
+          schema:
+            type: string
+            format: date-time
       responses:
         "200":
-          description: Notification list
+          description: Notification list (newest first, 200 at most unless limit says otherwise)
           content:
             application/json:
               schema:
@@ -572,6 +597,9 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/Notification"
+                  nextBefore:
+                    type: string
+                    format: date-time
                 required: [notifications]
 
   /notifications/{notificationId}/read:
@@ -858,6 +886,18 @@ paths:
           in: query
           schema:
             $ref: "#/components/schemas/AuditSeverity"
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - $ref: "#/components/parameters/LimitQuery"
+        - $ref: "#/components/parameters/CursorQuery"
       responses:
         "200":
           description: Audit log list
@@ -870,6 +910,8 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/AuditLog"
+                  nextCursor:
+                    type: string
                 required: [auditLogs]
 
   /audit-logs/export:
@@ -1002,9 +1044,9 @@ paths:
                   additionalProperties: true
       responses:
         "201":
-          description: Duty session started
+          description: Duty session started (a session left open before is closed)
         "409":
-          description: An open duty session already exists
+          description: Another start for the same officer happened at the same moment
 
   /duty-sessions/{dutySessionId}/end:
     patch:
@@ -1121,6 +1163,19 @@ components:
       in: query
       schema:
         $ref: "#/components/schemas/ReportStatus"
+    LimitQuery:
+      name: limit
+      in: query
+      description: Most items in one answer (the server caps it).
+      schema:
+        type: integer
+        minimum: 1
+    CursorQuery:
+      name: cursor
+      in: query
+      description: The nextCursor of the previous page, to read the next, older page.
+      schema:
+        type: string
     EmergencyQuery:
       name: emergencyLevel
       in: query
@@ -1499,6 +1554,9 @@ components:
           type: string
         assignedToUserId:
           type: string
+        expectedStatus:
+          $ref: "#/components/schemas/ReportStatus"
+          description: The status the caller's copy showed; a different current status answers 409.
       required: [status]
     ReportReassignmentRequest:
       type: object

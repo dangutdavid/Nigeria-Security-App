@@ -805,6 +805,8 @@ export const GetCitizenReportTimelineResponse = zod.object({
 /**
  * @summary List reports visible to the current user
  */
+export const listReportsQueryLimitMin = 1;
+
 export const ListReportsQueryParams = zod.object({
   agency: zod
     .enum([
@@ -840,6 +842,18 @@ export const ListReportsQueryParams = zod.object({
     ])
     .optional(),
   q: zod.coerce.string().optional(),
+  limit: zod.coerce
+    .number()
+    .int()
+    .min(listReportsQueryLimitMin)
+    .optional()
+    .describe("Most items in one answer (the server caps it)."),
+  cursor: zod.coerce
+    .string()
+    .optional()
+    .describe(
+      "The nextCursor of the previous page, to read the next, older page.",
+    ),
 });
 
 export const listReportsResponseReportsItemLocationLatitudeMin = -90;
@@ -945,6 +959,10 @@ export const ListReportsResponse = zod.object({
       updatedAt: zod.coerce.date(),
     }),
   ),
+  nextCursor: zod
+    .string()
+    .optional()
+    .describe("Present when there may be more; pass it as cursor."),
 });
 
 /**
@@ -963,6 +981,8 @@ export const ListAgencyReportsParams = zod.object({
     "custom",
   ]),
 });
+
+export const listAgencyReportsQueryLimitMin = 1;
 
 export const ListAgencyReportsQueryParams = zod.object({
   status: zod
@@ -985,6 +1005,18 @@ export const ListAgencyReportsQueryParams = zod.object({
       "admin_created",
     ])
     .optional(),
+  limit: zod.coerce
+    .number()
+    .int()
+    .min(listAgencyReportsQueryLimitMin)
+    .optional()
+    .describe("Most items in one answer (the server caps it)."),
+  cursor: zod.coerce
+    .string()
+    .optional()
+    .describe(
+      "The nextCursor of the previous page, to read the next, older page.",
+    ),
 });
 
 export const listAgencyReportsResponseReportsItemLocationLatitudeMin = -90;
@@ -1090,6 +1122,10 @@ export const ListAgencyReportsResponse = zod.object({
       updatedAt: zod.coerce.date(),
     }),
   ),
+  nextCursor: zod
+    .string()
+    .optional()
+    .describe("Present when there may be more; pass it as cursor."),
 });
 
 /**
@@ -1353,6 +1389,20 @@ export const UpdateReportStatusBody = zod.object({
   ]),
   note: zod.string().optional(),
   assignedToUserId: zod.string().optional(),
+  expectedStatus: zod
+    .enum([
+      "submitted",
+      "triaged",
+      "assigned",
+      "in_progress",
+      "resolved",
+      "closed",
+      "rejected",
+    ])
+    .optional()
+    .describe(
+      "The status the caller's copy showed; a different current status answers 409.",
+    ),
 });
 
 export const updateReportStatusResponseOneLocationLatitudeMin = -90;
@@ -2020,6 +2070,8 @@ export const CreateEvidenceDownloadUrlResponse = zod.object({
 /**
  * @summary List notifications for the current user or agency
  */
+export const listNotificationsQueryLimitMin = 1;
+
 export const ListNotificationsQueryParams = zod.object({
   unreadOnly: zod.coerce.boolean().optional(),
   agency: zod
@@ -2035,6 +2087,18 @@ export const ListNotificationsQueryParams = zod.object({
       "custom",
     ])
     .optional(),
+  limit: zod.coerce
+    .number()
+    .int()
+    .min(listNotificationsQueryLimitMin)
+    .optional()
+    .describe("Most items in one answer (the server caps it)."),
+  before: zod
+    .date()
+    .optional()
+    .describe(
+      "The nextBefore of the previous page, to read older notifications.",
+    ),
 });
 
 export const ListNotificationsResponse = zod.object({
@@ -2073,6 +2137,7 @@ export const ListNotificationsResponse = zod.object({
       metadata: zod.record(zod.string(), zod.unknown()).optional(),
     }),
   ),
+  nextBefore: zod.coerce.date().optional(),
 });
 
 /**
@@ -2514,6 +2579,8 @@ export const ResetUserPinResponse = zod.object({
 /**
  * @summary List audit logs
  */
+export const listAuditLogsQueryLimitMin = 1;
+
 export const ListAuditLogsQueryParams = zod.object({
   agency: zod
     .enum([
@@ -2530,6 +2597,20 @@ export const ListAuditLogsQueryParams = zod.object({
     .optional(),
   type: zod.coerce.string().optional(),
   severity: zod.enum(["info", "warning", "critical"]).optional(),
+  from: zod.date().optional(),
+  to: zod.date().optional(),
+  limit: zod.coerce
+    .number()
+    .int()
+    .min(listAuditLogsQueryLimitMin)
+    .optional()
+    .describe("Most items in one answer (the server caps it)."),
+  cursor: zod.coerce
+    .string()
+    .optional()
+    .describe(
+      "The nextCursor of the previous page, to read the next, older page.",
+    ),
 });
 
 export const ListAuditLogsResponse = zod.object({
@@ -2560,6 +2641,7 @@ export const ListAuditLogsResponse = zod.object({
       createdAt: zod.coerce.date(),
     }),
   ),
+  nextCursor: zod.string().optional(),
 });
 
 /**

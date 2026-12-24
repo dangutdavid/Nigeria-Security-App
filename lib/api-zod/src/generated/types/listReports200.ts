@@ -9,4 +9,6 @@ import type { ReportSummary } from "./reportSummary";
 
 export type ListReports200 = {
   reports: ReportSummary[];
+  /** Present when there may be more; pass it as cursor. */
+  nextCursor?: string;
 };

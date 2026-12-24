@@ -329,6 +329,8 @@ export interface ReportStatusUpdateRequest {
   status: ReportStatus;
   note?: string;
   assignedToUserId?: string;
+  /** The status the caller's copy showed; a different current status answers 409. */
+  expectedStatus?: ReportStatus;
 }
 
 export interface ReportReassignmentRequest {
@@ -559,6 +561,16 @@ export type AgencyQueryParameter = AgencyType;
 
 export type StatusQueryParameter = ReportStatus;
 
+/**
+ * Most items in one answer (the server caps it).
+ */
+export type LimitQueryParameter = number;
+
+/**
+ * The nextCursor of the previous page, to read the next, older page.
+ */
+export type CursorQueryParameter = string;
+
 export type EmergencyQueryParameter = EmergencyLevel;
 
 export type SourceQueryParameter = ReportSource;
@@ -628,20 +640,38 @@ export type ListReportsParams = {
   emergencyLevel?: EmergencyQueryParameter;
   source?: SourceQueryParameter;
   q?: SearchQueryParameter;
+  /**
+   * Most items in one answer (the server caps it).
+   * @minimum 1
+   */
+  limit?: LimitQueryParameter;
+  /** The nextCursor of the previous page, to read the next, older page. */
+  cursor?: CursorQueryParameter;
 };
 
 export type ListReports200 = {
   reports: ReportSummary[];
+  /** Present when there may be more; pass it as cursor. */
+  nextCursor?: string;
 };
 
 export type ListAgencyReportsParams = {
   status?: StatusQueryParameter;
   emergencyLevel?: EmergencyQueryParameter;
   source?: SourceQueryParameter;
+  /**
+   * Most items in one answer (the server caps it).
+   * @minimum 1
+   */
+  limit?: LimitQueryParameter;
+  /** The nextCursor of the previous page, to read the next, older page. */
+  cursor?: CursorQueryParameter;
 };
 
 export type ListAgencyReports200 = {
   reports: ReportSummary[];
+  /** Present when there may be more; pass it as cursor. */
+  nextCursor?: string;
 };
 
 export type ListReportTimeline200 = {
@@ -661,10 +691,18 @@ export type CreateEvidenceDownloadUrl200 = {
 export type ListNotificationsParams = {
   unreadOnly?: boolean;
   agency?: AgencyQueryParameter;
+  /**
+   * Most items in one answer (the server caps it).
+   * @minimum 1
+   */
+  limit?: LimitQueryParameter;
+  /** The nextBefore of the previous page, to read older notifications. */
+  before?: string;
 };
 
 export type ListNotifications200 = {
   notifications: Notification[];
+  nextBefore?: string;
 };
 
 export type MarkAllNotificationsRead200 = {
@@ -710,10 +748,20 @@ export type ListAuditLogsParams = {
   agency?: AgencyQueryParameter;
   type?: string;
   severity?: AuditSeverity;
+  from?: string;
+  to?: string;
+  /**
+   * Most items in one answer (the server caps it).
+   * @minimum 1
+   */
+  limit?: LimitQueryParameter;
+  /** The nextCursor of the previous page, to read the next, older page. */
+  cursor?: CursorQueryParameter;
 };
 
 export type ListAuditLogs200 = {
   auditLogs: AuditLog[];
+  nextCursor?: string;
 };
 
 export type ExportAuditLogsParams = {

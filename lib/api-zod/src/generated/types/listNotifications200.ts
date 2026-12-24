@@ -9,4 +9,5 @@ import type { Notification } from "./notification";
 
 export type ListNotifications200 = {
   notifications: Notification[];
+  nextBefore?: Date;
 };
