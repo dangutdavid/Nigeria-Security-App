@@ -747,9 +747,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    * records in device storage go too, unless `keepRecords` (some could not be
    * uploaded and nobody chose to lose them).
    */
+  async function forgetThisPhone() {
+    const [{ getSavedPushToken }, { forgetPushToken }] = await Promise.all([
+      import("@/services/pushNotificationService"),
+      import("@/services/notificationRepository"),
+    ]);
+    const token = await getSavedPushToken();
+    if (token) await forgetPushToken(token);
+  }
+
   async function endSession(keepRecords: boolean, title = "User signed out", detail?: string, previousUser = user) {
     await AsyncStorage.multiRemove(SESSION_KEYS);
-    void clearApiSession();
+    // The phone stops receiving this account's notifications before the
+    // session that proves who may remove them is ended.
+    void (Platform.OS === "web" ? Promise.resolve() : forgetThisPhone())
+      .catch(() => undefined)
+      .finally(() => void clearApiSession());
     // Memory first, so nothing still running writes a record back into the
     // storage that is cleared next.
     closeStaffStores();

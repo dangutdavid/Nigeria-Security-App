@@ -126,3 +126,18 @@ export async function savePushToken(token: string): Promise<boolean> {
   if (!api.ok) await saveLocalPushToken(token);
   return api.ok;
 }
+
+/**
+ * Ask the server to stop sending this phone's notifications to the account
+ * that is signing out. Must run while the session is still valid. Best effort:
+ * the server also forgets the phone when another account registers it.
+ */
+export async function forgetPushToken(token: string): Promise<void> {
+  await mobileApiFetch<{ ok?: boolean }, { token: string }>({
+    method: "DELETE",
+    path: "/push-tokens",
+    body: { token },
+    requireAuth: true,
+    timeoutMs: 4000,
+  });
+}
