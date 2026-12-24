@@ -11,9 +11,10 @@
 # step, so a visitor gets all of one build or all of another, never a mixture.
 #
 # The build runs in Docker (web.Dockerfile), with production settings that
-# cannot be changed from here. The two values for the privacy notice,
-# EXPO_PUBLIC_DATA_CONTROLLER and EXPO_PUBLIC_DPO_CONTACT, are read from .env
-# beside this script.
+# cannot be changed from here. The values for the privacy notice,
+# EXPO_PUBLIC_DATA_CONTROLLER, EXPO_PUBLIC_DPO_CONTACT,
+# EXPO_PUBLIC_RETENTION_YEARS and EXPO_PUBLIC_HOSTING_STATEMENT, are read from
+# .env beside this script.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SRC="${SRC:-/srv/nsa/src}"
@@ -50,12 +51,12 @@ release() {
   [ -z "$commit" ] || id="$id-$commit"
 
   local args=()
-  for name in EXPO_PUBLIC_DATA_CONTROLLER EXPO_PUBLIC_DPO_CONTACT; do
+  for name in EXPO_PUBLIC_DATA_CONTROLLER EXPO_PUBLIC_DPO_CONTACT EXPO_PUBLIC_RETENTION_YEARS EXPO_PUBLIC_HOSTING_STATEMENT; do
     value="$(setting "$name")"
     if [ -n "$value" ]; then
       args+=(--build-arg "$name=$value")
     else
-      echo "Warning: $name is not set in $HERE/.env; the privacy notice will show a placeholder." >&2
+      echo "Warning: $name is not set in $HERE/.env; its section of the privacy notice will be left out." >&2
     fi
   done
 

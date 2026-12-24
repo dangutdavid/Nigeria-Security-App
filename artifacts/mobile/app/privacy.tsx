@@ -15,7 +15,8 @@ import { useColors } from "@/hooks/useColors";
  */
 const CONTROLLER = process.env.EXPO_PUBLIC_DATA_CONTROLLER ?? "[Data controller — name of the operating agency/ministry]";
 const DPO_CONTACT = process.env.EXPO_PUBLIC_DPO_CONTACT ?? "[Data protection officer — e-mail and phone]";
-const RETENTION_YEARS = process.env.EXPO_PUBLIC_RETENTION_YEARS ?? "[7]";
+// Matches the server default CITIZEN_REPORT_RETENTION_DAYS=2555 (7 years).
+const RETENTION_YEARS = process.env.EXPO_PUBLIC_RETENTION_YEARS ?? "7";
 const HOSTING = process.env.EXPO_PUBLIC_HOSTING_STATEMENT ?? "[Hosting location and the safeguards for any transfer outside Nigeria — complete before launch.]";
 
 const SECTIONS: Array<{ title: string; body: string[] }> = [

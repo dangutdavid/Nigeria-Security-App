@@ -26,7 +26,9 @@ These steps need **you** (the operator). No code can do them:
       storage. Record them in the processor register.
 - [ ] **Data protection officer** appointed, and the controller name filled
       in on the mobile privacy notice (`EXPO_PUBLIC_DATA_CONTROLLER`,
-      `EXPO_PUBLIC_DPO_CONTACT`).
+      `EXPO_PUBLIC_DPO_CONTACT`, `EXPO_PUBLIC_HOSTING_STATEMENT`, and
+      `EXPO_PUBLIC_RETENTION_YEARS` if citizen reports are not kept 7 years).
+      A section whose value is missing is left out of a production build.
 - [ ] **Retention periods** confirmed with each agency's records schedule.
       The `*_RETENTION_DAYS` values in `secrets/api.env` are defaults, not
       legal advice.

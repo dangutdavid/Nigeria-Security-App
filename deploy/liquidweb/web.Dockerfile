@@ -17,10 +17,12 @@ COPY artifacts/mobile ./artifacts/mobile
 RUN pnpm install --frozen-lockfile --filter @workspace/mobile... --filter .
 
 # Everything named EXPO_PUBLIC_* is copied into the published script, where
-# anyone can read it, so only the values listed here can be passed in. Both
-# appear on the privacy notice; without them it shows a placeholder.
+# anyone can read it, so only the values listed here can be passed in. All
+# appear on the privacy notice; a section whose value is missing is left out.
 ARG EXPO_PUBLIC_DATA_CONTROLLER
 ARG EXPO_PUBLIC_DPO_CONTACT
+ARG EXPO_PUBLIC_RETENTION_YEARS
+ARG EXPO_PUBLIC_HOSTING_STATEMENT
 
 # Production settings are fixed here, not taken from the caller: the page calls
 # the API on its own address (/api), which is what lets it keep the session in
