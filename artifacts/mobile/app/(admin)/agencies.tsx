@@ -12,6 +12,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import { seedCitizenReportsForAgencyMock } from "@/services/citizenIncidentApi";
 import { listReports } from "@/services/reportRepository";
+import { confirmAction } from "@/utils/confirm";
 
 const COLOR_OPTIONS = ["#1B5E3B", "#1A3A6C", "#7B3F00", "#234E2A", "#344054", "#5C6BC0", "#8B1E3F", "#0F766E"];
 const BUILT_IN_AGENCIES = new Set(["frsc", "police", "vio", "civil_defence", "admin"]);
@@ -158,7 +159,18 @@ export default function AdminAgenciesScreen() {
     }
   }
 
-  async function toggleAgency(agency: AgencyConfig) {
+  function toggleAgency(agency: AgencyConfig) {
+    if (agency.isActive === false) return void applyToggle(agency);
+    confirmAction({
+      title: `Deactivate ${agency.shortName}?`,
+      message: "Its staff can no longer sign in, and those signed in lose their session.",
+      confirmText: "Deactivate",
+      destructive: true,
+      onConfirm: () => void applyToggle(agency),
+    });
+  }
+
+  async function applyToggle(agency: AgencyConfig) {
     try {
       await setAgencyActive(agency.id, agency.isActive === false);
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
