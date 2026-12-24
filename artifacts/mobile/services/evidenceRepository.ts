@@ -8,6 +8,10 @@ import { getMobileApiConfig, shouldUseApi } from "@/services/apiConfig";
  * local photoUri remains on the report as the offline fallback.
  */
 
+// The server's limit for one file, and how long one upload may take.
+const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
+const UPLOAD_TIMEOUT_MS = 60000;
+
 interface EvidenceMetadataResponse {
   id?: string;
 }
@@ -55,6 +59,19 @@ export async function uploadReportPhoto(
   const fileName = photoUri.split("?")[0].split("/").pop() ?? "photo.jpg";
   const mimeType = guessMimeType(photoUri);
 
+  // Read the local file (photo library / camera uri) as raw bytes first, so a
+  // file the server would refuse for its size leaves no empty evidence entry.
+  let bytes: ArrayBuffer;
+  try {
+    bytes = await (await fetch(photoUri)).arrayBuffer();
+  } catch {
+    return false;
+  }
+  if (bytes.byteLength > MAX_UPLOAD_BYTES) {
+    console.warn(`[evidenceRepository] photo is too large to upload (${bytes.byteLength} bytes)`);
+    return false;
+  }
+
   const meta = await mobileApiFetch<EvidenceMetadataResponse>({
     method: "POST",
     path: `/reports/${encodeURIComponent(reportReference)}/evidence`,
@@ -67,11 +84,9 @@ export async function uploadReportPhoto(
     return false;
   }
 
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), UPLOAD_TIMEOUT_MS);
   try {
-    // Read the local file (photo library / camera uri) as raw bytes.
-    const fileResponse = await fetch(photoUri);
-    const bytes = await fileResponse.arrayBuffer();
-
     const config = getMobileApiConfig();
     const upload = await fetch(
       `${config.baseUrl}/reports/${encodeURIComponent(reportReference)}/evidence/${encodeURIComponent(meta.data.id)}/content`,
@@ -82,6 +97,7 @@ export async function uploadReportPhoto(
           ...(clientId ? { "x-report-client-id": clientId } : {}),
         },
         body: bytes,
+        signal: controller.signal,
       },
     );
     if (!upload.ok) {
@@ -94,5 +110,7 @@ export async function uploadReportPhoto(
       `[evidenceRepository] binary upload failed: ${error instanceof Error ? error.message : "unknown error"}`,
     );
     return false;
+  } finally {
+    clearTimeout(timer);
   }
 }

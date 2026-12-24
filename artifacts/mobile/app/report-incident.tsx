@@ -163,6 +163,8 @@ export default function CitizenIncidentReportScreen() {
   // The person chose to leave the report on this phone to be sent later.
   const [kept, setKept] = useState(false);
   const [triedAgain, setTriedAgain] = useState(false);
+  // The photo of a report sent at once: on its way, gone, or not sent.
+  const [photoState, setPhotoState] = useState<"sending" | "sent" | "failed" | null>(null);
   const [waiting, setWaiting] = useState<WaitingReport[]>([]);
   useEffect(() => watchWaitingReports(setWaiting), []);
   const keptReport = kept ? waiting.find((item) => item.submission.clientId === clientIdRef.current) : undefined;
@@ -289,10 +291,9 @@ export default function CitizenIncidentReportScreen() {
         return;
       }
       setNotSent(null);
-      // Best-effort: push the photo through the evidence pipeline; the local
-      // photoUri on the report remains the offline fallback. The clientId
-      // proves to the backend that this device submitted the report.
-      if (photoUri) void uploadReportPhoto(result.report.reference, photoUri, clientIdRef.current);
+      // The photo goes after the report; the receipt says whether it went.
+      // The clientId proves to the backend that this device filed the report.
+      if (photoUri) void sendPhoto(result.report.reference);
       // Keep this device's proof of ownership so the citizen can later export
       // or request erasure of their own report (privacy screen / tracking).
       void rememberReportKey(result.report.reference, clientIdRef.current);
@@ -303,6 +304,13 @@ export default function CitizenIncidentReportScreen() {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  async function sendPhoto(reference: string) {
+    if (!photoUri) return;
+    setPhotoState("sending");
+    const uploaded = await uploadReportPhoto(reference, photoUri, clientIdRef.current).catch(() => false);
+    setPhotoState(uploaded ? "sent" : "failed");
   }
 
   // For a person who cannot wait for the connection: the report stays on this
@@ -406,6 +414,22 @@ export default function CitizenIncidentReportScreen() {
           <Text style={[styles.successText, { color: colors.mutedForeground }]}>
             Your report has been routed to {formatCitizenAgencyLabel(shownReceipt.suggestedAgency)} for review.
           </Text>
+          {receipt && photoState === "sending" ? (
+            <Text style={[styles.successText, { color: colors.mutedForeground }]}>Sending your photo...</Text>
+          ) : null}
+          {receipt && photoState === "sent" ? (
+            <Text style={[styles.successText, { color: colors.mutedForeground }]}>Photo attached.</Text>
+          ) : null}
+          {receipt && photoState === "failed" ? (
+            <>
+              <Text style={[styles.successText, { color: colors.text }]}>
+                Your photo was not sent with the report. The report itself has gone.
+              </Text>
+              <TouchableOpacity style={styles.plainButton} onPress={() => void sendPhoto(receipt.reference)}>
+                <Text style={styles.plainButtonText}>Send Photo Again</Text>
+              </TouchableOpacity>
+            </>
+          ) : null}
           {keptReport?.photoNotSent ? (
             <Text style={[styles.successText, { color: colors.text }]}>
               Your photo was not sent with it. Open Track Report to add it again.
