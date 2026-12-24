@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   ScrollView,
@@ -18,12 +18,13 @@ import {
   AppNotification,
   DEFAULT_NOTIFICATION_PREFERENCES,
   getNotificationPreferences,
+  listCitizenNotifications,
   notificationPreferenceKeyForUser,
   NotificationPreferences,
   updateNotificationPreferences,
 } from "@/services/notificationService";
 import {
-  listNotifications,
+  listCitizenNotificationsForReference,
   listStaffNotifications,
   markAllRead as markAllReadApi,
   markRead,
@@ -43,6 +44,12 @@ export function NotificationCenter({ bottomPadding = 28 }: { bottomPadding?: num
   const router = useRouter();
   const { user } = useAuth();
   const [reference, setReference] = useState("");
+  // The reference last searched for. Typing alone sends nothing: a lookup
+  // goes only on Search, so each keystroke does not use up the lookup limit.
+  const [searched, setSearched] = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
+  // Only the answer to the latest request is shown.
+  const requestRef = useRef(0);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [preferences, setPreferences] = useState<NotificationPreferences>(DEFAULT_NOTIFICATION_PREFERENCES);
   const [loading, setLoading] = useState(false);
@@ -53,25 +60,44 @@ export function NotificationCenter({ bottomPadding = 28 }: { bottomPadding?: num
     : notificationPreferenceKeyForUser();
 
   const load = useCallback(async () => {
+    const request = ++requestRef.current;
     setLoading(true);
     try {
       const prefs = await getNotificationPreferences(prefKey);
+      const list = user
+        ? await listStaffNotifications(user)
+        : searched
+          ? await listCitizenNotificationsForReference(searched)
+          : await listCitizenNotifications();
+      if (request !== requestRef.current) return;
       setPreferences(prefs);
-      if (!user) {
-        setNotifications(await listNotifications({ audience: "citizen", reportReference: reference.trim() || undefined }));
-      } else {
-        setNotifications(await listStaffNotifications(user));
-      }
+      setLoadFailed(list === null);
+      setNotifications(list ?? []);
     } finally {
-      setLoading(false);
+      if (request === requestRef.current) setLoading(false);
     }
-  }, [prefKey, reference, user]);
+  }, [prefKey, searched, user]);
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
+
+  function search() {
+    const next = reference.trim();
+    // The same reference again: load it again; a new one loads through the effect.
+    if (next === searched) void load();
+    else setSearched(next);
+  }
 
   const unread = useMemo(() => notifications.filter((notification) => !notification.readAt).length, [notifications]);
 
   async function markOneRead(notification: AppNotification) {
+    if (!user) {
+      // The server marks a single notification read only for staff, so a
+      // citizen's tap marks it read on this screen.
+      const readAt = new Date().toISOString();
+      setNotifications((list) => list.map((item) => (item.id === notification.id ? { ...item, readAt: item.readAt ?? readAt } : item)));
+      if (notification.route) router.push(notification.route as any);
+      return;
+    }
     await markRead(notification.id);
     if (notification.route) router.push(notification.route as any);
     await load();
@@ -83,7 +109,7 @@ export function NotificationCenter({ bottomPadding = 28 }: { bottomPadding?: num
         ? user.agency === "admin" || user.role === "admin" || user.role === "super_admin"
           ? { agency: "admin" }
           : { agency: user.agency }
-        : { audience: "citizen", reportReference: reference.trim() || undefined },
+        : { audience: "citizen", reportReference: searched || undefined },
     );
     await load();
   }
@@ -123,9 +149,9 @@ export function NotificationCenter({ bottomPadding = 28 }: { bottomPadding?: num
               placeholderTextColor={colors.mutedForeground}
               autoCapitalize="characters"
               autoCorrect={false}
-              onSubmitEditing={load}
+              onSubmitEditing={search}
             />
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Search" style={styles.searchButton} onPress={load}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Search" style={styles.searchButton} onPress={search}>
               <Feather name="search" size={16} color="#fff" />
             </TouchableOpacity>
           </View>
@@ -162,7 +188,18 @@ export function NotificationCenter({ bottomPadding = 28 }: { bottomPadding?: num
       </View>
 
       {loading ? <ActivityIndicator color="#0F4C81" style={{ marginTop: 24 }} /> : null}
-      {!loading && notifications.length === 0 ? (
+      {!loading && loadFailed ? (
+        <View style={[styles.empty, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Feather name="wifi-off" size={30} color={colors.mutedForeground} />
+          <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
+            Notifications could not be loaded. Check your connection and try again.
+          </Text>
+          <TouchableOpacity style={[styles.markReadBtn, { borderColor: colors.border }]} onPress={() => void load()}>
+            <Text style={[styles.markReadText, { color: colors.text }]}>Try Again</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+      {!loading && !loadFailed && notifications.length === 0 ? (
         <View style={[styles.empty, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Feather name="inbox" size={30} color={colors.mutedForeground} />
           <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>No notifications found.</Text>

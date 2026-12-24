@@ -1,9 +1,9 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { randomId } from "@/utils/randomId";
 import * as Location from "expo-location";
-import { submitCitizenReport } from "@/services/reportRepository";
+import { fileReportOrKeep } from "@/services/reportRepository";
 import { uploadReportPhoto } from "@/services/evidenceRepository";
-import { demoAccountsEnabled } from "@/services/apiConfig";
+import { demoAccountsEnabled, shouldUseApi } from "@/services/apiConfig";
 import {
   fetchStolenVehicles,
   mergeRegistry,
@@ -47,6 +47,16 @@ export interface TheftReport {
   mine?: boolean;
   /** Filed on this device and not yet accepted by the shared registry. */
   pendingUpload?: boolean;
+  /** Filed on this device and refused by the shared registry: it is not an alert. */
+  refused?: boolean;
+  /** The key of the form it was filed from: sending the form again files no second police case. */
+  clientId?: string;
+  /** The police case filed with it: opened, kept on the phone to send later, or refused. */
+  caseStatus?: "sent" | "waiting" | "refused";
+  /** Why the police case was refused. */
+  caseReason?: string;
+  /** The photo of a report whose police case is open. */
+  photoUpload?: "sending" | "sent" | "failed";
 }
 
 const REFRESH_INTERVAL_MS = 60000;
@@ -240,8 +250,10 @@ interface TheftReportContextType {
   nearbyAlerts: NearbyTheftAlert[];
   userLocation: { latitude: number; longitude: number } | null;
   locationPermission: "granted" | "denied" | "undetermined";
+  /** formKey: one per form, so sending the same form again files no second police case. */
   addReport: (
     report: Omit<TheftReport, "id" | "reportedAt" | "status">,
+    formKey?: string,
   ) => Promise<TheftReport>;
   /** Resolves false when the shared registry refused or could not be reached. */
   updateReportStatus: (
@@ -253,6 +265,12 @@ interface TheftReportContextType {
   /** Whether the signed-in user may confirm or close reports (police and admins). */
   canManageReports: boolean;
   requestLocationPermission: () => Promise<boolean>;
+  /** The last attempt to load the shared registry failed: the list may be missing or out of date. */
+  loadFailed: boolean;
+  /** When the shared registry was last loaded (ISO time), or null if never in this visit. */
+  lastUpdatedAt: string | null;
+  /** Load the shared registry now. */
+  refresh: () => Promise<void>;
 }
 
 const TheftReportContext = createContext<TheftReportContextType>({
@@ -265,6 +283,9 @@ const TheftReportContext = createContext<TheftReportContextType>({
   confirmReport: async () => false,
   canManageReports: false,
   requestLocationPermission: async () => false,
+  loadFailed: false,
+  lastUpdatedAt: null,
+  refresh: async () => {},
 });
 
 export function useTheftReports() {
@@ -292,6 +313,8 @@ export function TheftReportProvider({
   const reportsRef = useRef(reports);
   reportsRef.current = reports;
   const [loaded, setLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
 
   /** Replace the list and save it. */
   const store = useCallback((update: (prev: TheftReport[]) => TheftReport[]) => {
@@ -303,10 +326,13 @@ export function TheftReportProvider({
   }, []);
 
   const upload = useCallback(async (report: TheftReport) => {
-    const { status: _s, verified: _v, reportedAt: _r, mine: _m, pendingUpload: _p, photoUri: _u, ...body } = report;
+    const {
+      status: _s, verified: _v, reportedAt: _r, mine: _m, pendingUpload: _p, photoUri: _u,
+      refused: _f, clientId: _c, caseStatus: _cs, caseReason: _cr, photoUpload: _pu, ...body
+    } = report;
     const saved = await reportStolenVehicle(body);
     if (!saved) return;
-    const result = saved === "refused" ? {} : { verified: saved.verified, status: saved.status };
+    const result = saved === "refused" ? { refused: true } : { verified: saved.verified, status: saved.status };
     store((prev) => prev.map((r) => (r.id === report.id ? { ...r, pendingUpload: false, ...result } : r)));
   }, [store]);
 
@@ -315,7 +341,13 @@ export function TheftReportProvider({
     const own = reportsRef.current.filter((r) => r.mine);
     for (const report of own.filter((r) => r.pendingUpload)) await upload(report);
     const remote = await fetchStolenVehicles(own.map((r) => r.id));
-    if (!remote) return;
+    // The demonstration build has no server, so there is nothing to fail.
+    if (!remote) {
+      setLoadFailed(shouldUseApi());
+      return;
+    }
+    setLoadFailed(false);
+    setLastUpdatedAt(new Date().toISOString());
     const isSeed = (r: TheftReport) => demoAccountsEnabled() && r.id.startsWith("theft-seed-");
     store((prev) => mergeRegistry(prev, remote, isSeed));
   }, [store, upload]);
@@ -450,47 +482,53 @@ export function TheftReportProvider({
   const addReport = useCallback(
     async (
       data: Omit<TheftReport, "id" | "reportedAt" | "status">,
+      formKey?: string,
     ): Promise<TheftReport> => {
-      // API-first: file the theft with the police via the citizen-report
-      // pipeline so it lands in the backend. The local record below stays as
-      // the cache that powers offline viewing and nearby-alert radius maths.
-      let citizenReportReference: string | undefined;
-      try {
-        const vehicle = [data.year, data.color, data.make, data.model]
-          .filter(Boolean)
-          .join(" ");
-        // Idempotency key + proof-of-submitter for the evidence upload below.
-        const clientId = randomId("theft");
-        const receipt = await submitCitizenReport({
-          clientId,
-          incidentType: "vehicle_theft",
-          description: `Stolen vehicle: ${vehicle} (${data.plate}). ${data.description}`.trim(),
-          location: data.location,
-          latitude: data.latitude,
-          longitude: data.longitude,
-          address: data.location,
-          locationSource: data.latitude != null ? "gps" : "manual",
-          photoUri: data.photoUri,
-          vehicleRegistration: data.plate,
-          emergencyLevel: "high",
-          suggestedAgency: "police",
-        });
-        citizenReportReference = receipt.reference;
-        if (data.photoUri) void uploadReportPhoto(receipt.reference, data.photoUri, clientId);
-      } catch {
-        // Submission falls back to local-only; the record is still saved.
-      }
+      // File the theft with the police as a citizen report, so a case exists
+      // on the server. If it cannot go now it is kept and sent later under the
+      // same clientId; the form's key makes a resend the same case, not a second.
+      const clientId = formKey ?? randomId("theft");
+      const vehicle = [data.year, data.color, data.make, data.model].filter(Boolean).join(" ");
+      const filed = await fileReportOrKeep({
+        clientId,
+        incidentType: "vehicle_theft",
+        description: `Stolen vehicle: ${vehicle} (${data.plate}). ${data.description}`.trim(),
+        location: data.location,
+        latitude: data.latitude,
+        longitude: data.longitude,
+        address: data.location,
+        locationSource: data.latitude != null ? "gps" : "manual",
+        photoUri: data.photoUri,
+        vehicleRegistration: data.plate,
+        emergencyLevel: "high",
+        suggestedAgency: "police",
+      });
 
+      const id = `theft-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      const sentCase = filed.status === "sent" ? filed.report : undefined;
       const report: TheftReport = {
         ...data,
-        id: `theft-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+        id,
         reportedAt: new Date().toISOString(),
         status: "active",
-        citizenReportReference,
+        citizenReportReference: sentCase?.reference,
         mine: true,
         pendingUpload: true,
+        clientId,
+        caseStatus: filed.status,
+        caseReason: filed.status === "refused" ? filed.reason : undefined,
+        photoUpload: sentCase && data.photoUri ? "sending" : undefined,
       };
-      store((prev) => [report, ...prev]);
+      // A resend of the same form replaces the copy the registry refused.
+      store((prev) => [report, ...prev.filter((r) => !(r.mine && r.clientId === clientId && r.refused))]);
+      if (sentCase && data.photoUri) {
+        void uploadReportPhoto(sentCase.reference, data.photoUri, clientId)
+          .catch(() => false)
+          .then((ok) => {
+            const photoUpload = ok ? "sent" : "failed";
+            store((prev) => prev.map((r) => (r.id === id ? { ...r, photoUpload } : r)));
+          });
+      }
       // Share it with every agency; retried on the next refresh if this fails.
       void upload(report);
       return report;
@@ -530,6 +568,9 @@ export function TheftReportProvider({
         confirmReport,
         canManageReports,
         requestLocationPermission,
+        loadFailed,
+        lastUpdatedAt,
+        refresh,
       }}
     >
       {children}

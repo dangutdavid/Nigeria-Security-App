@@ -85,6 +85,10 @@ interface LocalVehicle {
   contactPhone?: string;
   citizenReportReference?: string;
   photoUri?: string;
+  clientId?: string;
+  caseStatus?: "sent" | "waiting" | "refused";
+  caseReason?: string;
+  photoUpload?: "sending" | "sent" | "failed";
 }
 
 /**
@@ -111,6 +115,10 @@ export function mergeRegistry<T extends LocalVehicle>(
       contactPhone: vehicle.contactPhone ?? own.contactPhone,
       citizenReportReference: vehicle.citizenReportReference ?? own.citizenReportReference,
       photoUri: own.photoUri,
+      clientId: own.clientId,
+      caseStatus: own.caseStatus,
+      caseReason: own.caseReason,
+      photoUpload: own.photoUpload,
     };
   });
   const localOnly = local.filter((item) => !remoteIds.has(item.id) && (item.mine || keep(item)));

@@ -199,6 +199,81 @@ describe("reports waiting to be sent", () => {
     await repo.removeWaitingReport(SUBMISSION.clientId);
     expect(await repo.listWaitingReports()).toEqual([]);
   });
+
+  it("does not send a report deleted before its turn", async () => {
+    const other = { ...SUBMISSION, clientId: "citizen-other-0000000000" };
+    await repo.keepReportForLater(SUBMISSION);
+    await repo.keepReportForLater(other);
+    // The first send is slow; the person deletes the second report meanwhile.
+    apiFetch.mockImplementationOnce(async () => {
+      await repo.removeWaitingReport(SUBMISSION.clientId);
+      return accepted("CIR-FIRST");
+    });
+    await repo.sendWaitingReports();
+    expect(sentClientIds()).toEqual([other.clientId]);
+  });
+
+  it("brings back, as sent, a report deleted while it was on its way", async () => {
+    await repo.keepReportForLater(SUBMISSION);
+    apiFetch.mockImplementationOnce(async () => {
+      await repo.removeWaitingReport(SUBMISSION.clientId);
+      return accepted("CIR-WENT");
+    });
+    await repo.sendWaitingReports();
+    const list = await repo.listWaitingReports();
+    expect(list).toHaveLength(1);
+    expect(list[0].sent?.reference).toBe("CIR-WENT");
+  });
+});
+
+describe("reports that must reach the server (alert, complaint)", () => {
+  it("returns the server's report", async () => {
+    apiFetch.mockResolvedValueOnce(accepted("CIR-SOS-1"));
+    expect(await repo.submitReportOnline(SUBMISSION)).toMatchObject({ ok: true, report: { reference: "CIR-SOS-1" } });
+  });
+
+  it("tells a refusal and a rate limit apart from no connection", async () => {
+    apiFetch.mockResolvedValueOnce(failed(400, "Invalid option"));
+    expect(await repo.submitReportOnline(SUBMISSION)).toEqual({ ok: false, refused: true, reason: "Invalid option" });
+    apiFetch.mockResolvedValueOnce(failed(429, "Too many reports"));
+    expect(await repo.submitReportOnline(SUBMISSION)).toEqual({ ok: false, refused: false, reason: "Too many reports" });
+    apiFetch.mockResolvedValueOnce(offline);
+    expect(await repo.submitReportOnline(SUBMISSION)).toMatchObject({ ok: false, refused: false });
+  });
+
+  it("is never kept on the device, even without a server", async () => {
+    mocks.useApi.mockReturnValue(false);
+    apiFetch.mockResolvedValueOnce(offline);
+    expect((await repo.submitReportOnline(SUBMISSION)).ok).toBe(false);
+    expect(device.submitCitizenIncidentMock).not.toHaveBeenCalled();
+    expect(await repo.listWaitingReports()).toEqual([]);
+  });
+});
+
+describe("filing a report or keeping it to send later", () => {
+  it("returns the server's report when it goes", async () => {
+    apiFetch.mockResolvedValueOnce(accepted("CIR-THEFT-1"));
+    expect(await repo.fileReportOrKeep(SUBMISSION)).toMatchObject({ status: "sent", report: { reference: "CIR-THEFT-1" } });
+    expect(await repo.listWaitingReports()).toEqual([]);
+  });
+
+  it("keeps it to send later under the same clientId when it cannot go now", async () => {
+    apiFetch.mockResolvedValueOnce(offline);
+    expect(await repo.fileReportOrKeep(SUBMISSION)).toEqual({ status: "waiting" });
+    const [kept] = await repo.listWaitingReports();
+    expect(kept.submission.clientId).toBe(SUBMISSION.clientId);
+
+    apiFetch.mockResolvedValueOnce(accepted("CIR-THEFT-2"));
+    await vi.advanceTimersByTimeAsync(60000);
+    expect((await repo.listWaitingReports())[0].sent?.reference).toBe("CIR-THEFT-2");
+    expect(sentClientIds()).toEqual([SUBMISSION.clientId, SUBMISSION.clientId]);
+  });
+
+  it("does not keep a report the server refuses", async () => {
+    apiFetch.mockResolvedValueOnce(failed(400, "description: Too big"));
+    expect(await repo.fileReportOrKeep(SUBMISSION)).toEqual({ status: "refused", reason: "description: Too big" });
+    expect(await repo.listWaitingReports()).toEqual([]);
+  });
 });
 
 describe("tracking and staff calls with a server", () => {

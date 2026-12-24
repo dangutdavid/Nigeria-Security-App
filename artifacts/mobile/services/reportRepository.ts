@@ -103,7 +103,10 @@ export type SendResult =
  */
 export async function sendCitizenReport(input: CitizenIncidentSubmission): Promise<SendResult> {
   if (!shouldUseApi()) return { ok: true, report: await submitCitizenIncidentMock(input) };
+  return postCitizenReport(input, "sendCitizenReport");
+}
 
+async function postCitizenReport(input: CitizenIncidentSubmission, method: string): Promise<SendResult> {
   const api = await mobileApiFetch<{ report?: CitizenIncidentReceipt; case?: CitizenIncidentReceipt; reference?: string }, CitizenIncidentSubmission>({
     method: "POST",
     path: "/citizen-reports",
@@ -113,10 +116,10 @@ export async function sendCitizenReport(input: CitizenIncidentSubmission): Promi
   if (api.ok) {
     const report = api.data.report ?? api.data.case;
     if (report?.reference) return { ok: true, report };
-    logFailure("sendCitizenReport", "the answer carried no report");
+    logFailure(method, "the answer carried no report");
     return { ok: false, refused: false, reason: SERVER_NOT_REACHED };
   }
-  logFailure("sendCitizenReport", api.error);
+  logFailure(method, api.error);
   // Same rule as the stolen-vehicle registry: an expired session, a timeout or
   // a rate limit pass with time; any other 4xx is the server saying no.
   const status = api.status ?? 0;
@@ -135,6 +138,26 @@ export async function submitCitizenReport(
   const result = await sendCitizenReport(input);
   if (result.ok) return result.report;
   throw new Error(result.reason);
+}
+
+export type FiledCase =
+  | { status: "sent"; report: CitizenIncidentReceipt }
+  | { status: "waiting" }
+  | { status: "refused"; reason: string };
+
+/**
+ * Send a report the person has already been told is on its way (the police
+ * case behind a stolen-vehicle report). When it cannot go now it is kept and
+ * sent later under the same clientId, like a report the person chose to keep.
+ */
+export async function fileReportOrKeep(submission: KeptSubmission): Promise<FiledCase> {
+  const result = await sendCitizenReport(submission).catch(
+    (): SendResult => ({ ok: false, refused: false, reason: SERVER_NOT_REACHED }),
+  );
+  if (result.ok) return { status: "sent", report: result.report };
+  if (result.refused) return { status: "refused", reason: result.reason };
+  await keepReportForLater(submission).catch(() => undefined);
+  return { status: "waiting" };
 }
 
 // ── Reports waiting to be sent ──────────────────────────────────────────────
@@ -239,14 +262,23 @@ export function sendWaitingReports(): Promise<void> {
 
 async function sendEachWaiting(): Promise<void> {
   const list = await listWaitingReports();
-  for (const { submission } of list.filter(isWaiting)) {
+  for (const item of list.filter(isWaiting)) {
+    const { submission } = item;
     const { clientId, photoUri } = submission;
+    const isThis = (entry: WaitingReport) => entry.submission.clientId === clientId;
+    // Deleted since the pass began: it is not sent.
+    if (!(await listWaitingReports()).some(isThis)) continue;
     const result = await sendCitizenReport(submission);
     if (result.ok) {
       const { report } = result;
       // The photo counts as not sent until its upload has gone through, so a
       // crash in between leaves the person asked to add it again, not misled.
-      await changeOne(clientId, (item) => ({ ...item, sent: report, photoNotSent: Boolean(photoUri) }));
+      // If it was deleted while on its way it comes back as sent: it did go,
+      // and the person must not believe no agency has it.
+      await changeWaiting((current) => {
+        const sentItem = { ...(current.find(isThis) ?? item), sent: report, photoNotSent: Boolean(photoUri) };
+        return current.some(isThis) ? current.map((entry) => (isThis(entry) ? sentItem : entry)) : [sentItem, ...current];
+      });
       // Proof that this device filed the report (export, erasure, adding a photo).
       await rememberReportKey(report.reference, clientId).catch(() => undefined);
       if (photoUri) await sendWaitingPhoto(clientId, photoUri);
@@ -272,17 +304,8 @@ export async function sendWaitingPhoto(clientId: string, photoUri: string): Prom
  * complaint about an officer. It is never kept on the device, in any mode, so
  * the caller can tell the person plainly when it was not sent.
  */
-export async function submitReportOnline(
-  input: CitizenIncidentSubmission,
-): Promise<CitizenIncidentReceipt | null> {
-  const api = await mobileApiFetch<{ report?: CitizenIncidentReceipt }, CitizenIncidentSubmission>({
-    method: "POST",
-    path: "/citizen-reports",
-    body: input,
-  });
-  if (api.ok && api.data.report) return api.data.report;
-  if (!api.ok) logFailure("submitReportOnline", api.error);
-  return null;
+export async function submitReportOnline(input: CitizenIncidentSubmission): Promise<SendResult> {
+  return postCitizenReport(input, "submitReportOnline");
 }
 
 /**

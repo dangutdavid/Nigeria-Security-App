@@ -8,11 +8,11 @@ export interface AssistantMessage {
   content: string;
 }
 
-export interface AssistantResult {
-  reply: string;
-  /** "api" when answered by the backend (Claude/Gemini), "local" for the offline fallback. */
-  source: "api" | "local";
-}
+export type AssistantResult =
+  /** "api" when answered by the backend (Claude/Gemini), "local" in the build without a server. */
+  | { reply: string; source: "api" | "local" }
+  /** The server did not answer. reason is in words for the person; startOver when only a new conversation helps. */
+  | { source: "failed"; reason: string; startOver: boolean };
 
 interface AssistantChatResponse {
   reply?: string;
@@ -20,30 +20,62 @@ interface AssistantChatResponse {
   model?: string;
 }
 
+// The server's limits for one request (see the assistant route).
+const MAX_MESSAGES = 40;
+const MAX_MESSAGE_CHARS = 4000;
+const MAX_CONVERSATION_CHARS = 12000;
+
+/**
+ * The most recent turns that fit the server's limits, starting with a
+ * question from the person, so a long conversation keeps working.
+ */
+export function recentTurns(messages: AssistantMessage[]): AssistantMessage[] {
+  const kept: AssistantMessage[] = [];
+  let total = 0;
+  for (let i = messages.length - 1; i >= 0 && kept.length < MAX_MESSAGES; i -= 1) {
+    const content = messages[i].content.slice(0, MAX_MESSAGE_CHARS);
+    if (total + content.length > MAX_CONVERSATION_CHARS) break;
+    total += content.length;
+    kept.unshift({ role: messages[i].role, content });
+  }
+  while (kept.length > 0 && kept[0].role !== "user") kept.shift();
+  return kept;
+}
+
 /**
  * Send the conversation to the backend assistant (Anthropic Claude or Google
- * Gemini, depending on the server's AI_PROVIDER). Falls back to a local
- * rule-based responder when API mode is disabled or the request fails, so the
- * assistant keeps working offline in the Expo Go demo.
+ * Gemini, depending on the server's AI_PROVIDER). The build without a server
+ * answers with a local rule-based responder. With a server, a failed request
+ * comes back as a failure, never as a canned answer posing as the assistant's.
  */
 export async function sendAssistantMessage(
   messages: AssistantMessage[],
 ): Promise<AssistantResult> {
+  if (!shouldUseApi()) return { reply: localAssistantReply(messages), source: "local" };
+
   const api = await mobileApiFetch<AssistantChatResponse, { messages: AssistantMessage[] }>({
     method: "POST",
     path: "/assistant/chat",
-    body: { messages },
+    body: { messages: recentTurns(messages) },
   });
 
   if (api.ok && api.data.reply) {
     return { reply: api.data.reply, source: "api" };
   }
+  if (api.ok) return { source: "failed", reason: "The assistant gave no answer. Try again.", startOver: false };
 
-  if (shouldUseApi() && !api.ok) {
-    console.warn(`[assistantRepository] chat fell back to local responder: ${api.error}`);
+  console.warn(`[assistantRepository] chat failed: ${api.error}`);
+  const status = api.status ?? 0;
+  if (status === 400) {
+    return { source: "failed", reason: "This conversation is too long for the assistant. Start a new one.", startOver: true };
   }
-
-  return { reply: localAssistantReply(messages), source: "local" };
+  if (status === 429) {
+    return { source: "failed", reason: "Too many messages for now. Wait a few minutes and try again.", startOver: false };
+  }
+  if (!status) {
+    return { source: "failed", reason: "The assistant could not be reached. Check your connection and try again.", startOver: false };
+  }
+  return { source: "failed", reason: "The assistant is not available right now. Try again later.", startOver: false };
 }
 
 const AGENCY_GUIDE =

@@ -19,7 +19,10 @@ import { AssistantMessage, sendAssistantMessage } from "@/services/assistantRepo
 
 const ACCENT = "#0F4C81";
 
-const GREETING: AssistantMessage = {
+// A notice is shown to the person but never sent to the assistant.
+type ChatMessage = AssistantMessage & { notice?: boolean };
+
+const GREETING: ChatMessage = {
   role: "assistant",
   content:
     "Hi! I'm the safety assistant. I can help you report an incident, track a report by reference, or explain which agency handles what. For a life-threatening emergency, call 112.",
@@ -30,7 +33,8 @@ export default function AssistantScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const scrollRef = useRef<ScrollView>(null);
-  const [messages, setMessages] = useState<AssistantMessage[]>([GREETING]);
+  const [messages, setMessages] = useState<ChatMessage[]>([GREETING]);
+  const [startOver, setStartOver] = useState(false);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
 
@@ -39,20 +43,28 @@ export default function AssistantScreen() {
   async function handleSend() {
     const text = input.trim();
     if (!text || sending) return;
-    const next: AssistantMessage[] = [...messages, { role: "user", content: text }];
+    const next: ChatMessage[] = [...messages, { role: "user", content: text }];
     setMessages(next);
     setInput("");
     setSending(true);
     requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
     try {
-      // Only forward the real conversation turns (skip the local greeting).
-      const conversation = next.filter((m, i) => !(i === 0 && m === GREETING));
+      // Only forward the real conversation turns (skip the greeting and notices).
+      const conversation = next
+        .filter((m) => m !== GREETING && !m.notice)
+        .map(({ role, content }) => ({ role, content }));
       const result = await sendAssistantMessage(conversation);
-      setMessages((prev) => [...prev, { role: "assistant", content: result.reply }]);
+      if (result.source === "failed") {
+        setStartOver(result.startOver);
+        setMessages((prev) => [...prev, { role: "assistant", content: `${result.reason} For a life-threatening emergency, call 112.`, notice: true }]);
+      } else {
+        setStartOver(false);
+        setMessages((prev) => [...prev, { role: "assistant", content: result.reply }]);
+      }
     } catch {
       setMessages((prev) => [
         ...prev,
-        { role: "assistant", content: "Sorry, something went wrong. Please try again." },
+        { role: "assistant", content: "Sorry, something went wrong. Please try again.", notice: true },
       ]);
     } finally {
       setSending(false);
@@ -89,14 +101,27 @@ export default function AssistantScreen() {
               styles.bubble,
               message.role === "user"
                 ? [styles.userBubble, { backgroundColor: ACCENT }]
-                : [styles.assistantBubble, { backgroundColor: colors.card, borderColor: colors.border }],
+                : [styles.assistantBubble, message.notice
+                  ? { backgroundColor: "#FDECEA", borderColor: "#E6A39B" }
+                  : { backgroundColor: colors.card, borderColor: colors.border }],
             ]}
           >
-            <Text style={[styles.bubbleText, { color: message.role === "user" ? "#fff" : colors.text }]}>
+            <Text style={[styles.bubbleText, { color: message.role === "user" ? "#fff" : message.notice ? "#8E1B10" : colors.text }]}>
               {message.content}
             </Text>
           </View>
         ))}
+        {startOver && !sending ? (
+          <TouchableOpacity
+            style={[styles.bubble, styles.assistantBubble, { backgroundColor: ACCENT, borderColor: ACCENT }]}
+            onPress={() => {
+              setMessages([GREETING]);
+              setStartOver(false);
+            }}
+          >
+            <Text style={[styles.bubbleText, { color: "#fff" }]}>Start New Conversation</Text>
+          </TouchableOpacity>
+        ) : null}
         {sending ? (
           <View style={[styles.bubble, styles.assistantBubble, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <ActivityIndicator size="small" color={colors.mutedForeground} />
@@ -109,6 +134,7 @@ export default function AssistantScreen() {
           style={[styles.input, { backgroundColor: colors.muted, borderColor: colors.border, color: colors.text }]}
           value={input}
           onChangeText={setInput}
+          maxLength={4000}
           placeholder="Ask about reporting or tracking…"
           placeholderTextColor={colors.mutedForeground}
           multiline

@@ -1,5 +1,6 @@
 import type { AgencyType } from "@/context/AuthContext";
 import { mobileApiFetch } from "@/services/apiClient";
+import { shouldUseApi } from "@/services/apiConfig";
 import {
   AppNotification,
   getUnreadNotificationCount,
@@ -53,6 +54,21 @@ export async function listNotifications(options: {
   if (options.agency) return listNotificationsForAgency(options.agency);
   if (options.userId) return listNotificationsForUser(options.userId);
   return [];
+}
+
+/**
+ * A citizen's notifications for one report reference. Null when the server
+ * could not be asked, so the screen can say "could not load" rather than
+ * "no notifications". Without a server the device's own copy answers.
+ */
+export async function listCitizenNotificationsForReference(reference: string): Promise<AppNotification[] | null> {
+  if (!shouldUseApi()) return listCitizenNotifications(reference);
+  const query = new URLSearchParams({ audience: "citizen", reportReference: reference });
+  const api = await mobileApiFetch<{ notifications?: AppNotification[] }>({
+    method: "GET",
+    path: `/notifications?${query.toString()}`,
+  });
+  return api.ok ? (api.data.notifications ?? []) : null;
 }
 
 export async function markRead(id: string): Promise<void> {
