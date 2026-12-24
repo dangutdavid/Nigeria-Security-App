@@ -5,6 +5,7 @@ import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useState } from "react";
 import {
+  ActivityIndicator,
   Image,
   KeyboardAvoidingView,
   Linking,
@@ -37,6 +38,8 @@ import {
 import { useColors } from "@/hooks/useColors";
 import { ReferModal } from "@/components/ReferModal";
 import { scopeToAgency, usePermissions } from "@/lib/permissions";
+import { shouldUseApi } from "@/services/apiConfig";
+import { listAgencyOfficers } from "@/services/userRepository";
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
@@ -1093,6 +1096,9 @@ function EditIncidentModal({
 
 // ─── Main screen ─────────────────────────────────────────────────────────────
 
+
+const ROLE_WORDS: Record<string, string> = { officer: "Officer", supervisor: "Supervisor", commander: "Commander", admin: "Administrator" };
+
 export default function CaseDetailScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -1111,10 +1117,26 @@ export default function CaseDetailScreen() {
 
   const incident = getIncident(id as string);
 
-  // Only officers of the signed-in user's own agency can take a case.
-  const assignableUsers = scopeToAgency(user, allUsers).filter(
-    (u) => u.status === "active" && u.id !== incident?.reportedBy
-  );
+  // Only officers of the signed-in user's own agency can take a case. With a
+  // server, its list is the one that counts (loaded when the sheet opens); the
+  // device's roster serves the offline demo.
+  const [serverOfficers, setServerOfficers] = useState<
+    { id: string; name: string; badgeNumber: string; role: string }[] | null | "loading"
+  >(null);
+  const [officersFailed, setOfficersFailed] = useState(false);
+  async function loadOfficers() {
+    setOfficersFailed(false);
+    setServerOfficers("loading");
+    const list = await listAgencyOfficers();
+    setOfficersFailed(list === null);
+    setServerOfficers(list);
+  }
+  const deviceOfficers = scopeToAgency(user, allUsers)
+    .filter((u) => u.status === "active")
+    .map((u) => ({ id: u.id, name: u.name, badgeNumber: u.badgeNumber, role: u.role as string, station: u.station }));
+  const assignableUsers = (
+    shouldUseApi() ? (Array.isArray(serverOfficers) ? serverOfficers.map((o) => ({ ...o, station: "" })) : []) : deviceOfficers
+  ).filter((u) => u.id !== incident?.reportedBy);
 
   if (!incident) {
     return (
@@ -1534,7 +1556,10 @@ export default function CaseDetailScreen() {
           {canAssign && (
             <TouchableOpacity
               style={[st.inlineAddBtn, { borderColor: colors.primary + "30", backgroundColor: colors.primary + "10", marginTop: 12 }]}
-              onPress={() => setShowAssignModal(true)}
+              onPress={() => {
+                setShowAssignModal(true);
+                if (shouldUseApi()) void loadOfficers();
+              }}
             >
               <Feather name="user-check" size={13} color={colors.tint} />
               <Text style={[st.inlineAddText, { color: colors.tint }]}>
@@ -1680,7 +1705,20 @@ export default function CaseDetailScreen() {
             </View>
             <Text style={[st.sheetSub, { color: colors.mutedForeground }]}>Select an active officer</Text>
             <ScrollView style={{ maxHeight: 340 }} showsVerticalScrollIndicator={false}>
-              {assignableUsers.length === 0 ? (
+              {serverOfficers === "loading" ? (
+                <ActivityIndicator color={colors.tint} style={{ paddingVertical: 20 }} />
+              ) : officersFailed ? (
+                <View style={{ alignItems: "center", paddingVertical: 16, gap: 10 }}>
+                  <Text style={[st.sheetSub, { color: colors.text, textAlign: "center" }]}>The officer list could not be loaded.</Text>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    onPress={() => void loadOfficers()}
+                    style={{ minHeight: 44, paddingHorizontal: 18, borderRadius: 10, borderWidth: 1, borderColor: colors.border, justifyContent: "center" }}
+                  >
+                    <Text style={{ color: colors.tint, fontFamily: "Inter_600SemiBold" }}>Try Again</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : assignableUsers.length === 0 ? (
                 <Text style={[st.sheetSub, { color: colors.mutedForeground, textAlign: "center", paddingVertical: 20 }]}>No active officers available</Text>
               ) : assignableUsers.map((u) => (
                 <TouchableOpacity
@@ -1698,7 +1736,7 @@ export default function CaseDetailScreen() {
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={[st.officerName, { color: colors.text }]}>{u.name}</Text>
-                    <Text style={[st.officerMeta, { color: colors.mutedForeground }]}>{u.badgeNumber} · {u.station}</Text>
+                    <Text style={[st.officerMeta, { color: colors.mutedForeground }]}>{[u.badgeNumber, u.station || ROLE_WORDS[u.role] || u.role].filter(Boolean).join(" · ")}</Text>
                   </View>
                   {inc.assignedTo === u.id && <Feather name="check" size={18} color={colors.tint} />}
                 </TouchableOpacity>

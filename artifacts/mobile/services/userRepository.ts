@@ -86,6 +86,27 @@ export async function listUsers(local: UserRepositoryLocalAdapter): Promise<User
   return local.list();
 }
 
+export interface AgencyOfficer {
+  id: string;
+  name: string;
+  badgeNumber: string;
+  role: UserRole;
+}
+
+/**
+ * The active staff a supervisor can assign a case to, from the server. Null
+ * when the list could not be loaded: the device's own roster is no stand-in,
+ * because its ids are not the server's.
+ */
+export async function listAgencyOfficers(): Promise<AgencyOfficer[] | null> {
+  const api = await mobileApiFetch<{ officers?: AgencyOfficer[] }>({
+    method: "GET",
+    path: "/agency/officers",
+    requireAuth: true,
+  });
+  return api.ok ? (api.data.officers ?? []) : null;
+}
+
 export async function createUser(
   newUser: Omit<User, "id" | "createdAt">,
   pin: string,
