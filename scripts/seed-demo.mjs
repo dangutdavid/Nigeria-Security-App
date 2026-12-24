@@ -158,7 +158,7 @@ async function signIn(who) {
     throw new Error(`${who.badgeNumber} needs its second factor here; sign in once in the app, or reset it, and run again.`);
   }
   if (status !== 200 || !data.token) {
-    throw new Error(`Could not sign in as ${who.badgeNumber} (${status}): ${data.error ?? "no session"}. Demo accounts must be on.`);
+    throw new Error(`Could not sign in as ${who.badgeNumber} (${status}): ${String(data.error ?? "no session").replace(/\.$/, "")}. Demo accounts must be on.`);
   }
   return data.token;
 }

@@ -30,7 +30,7 @@ export interface EvidenceBinaryStorage {
 
 class LocalDiskEvidenceStorage implements EvidenceBinaryStorage {
   readonly kind = "local-disk";
-  constructor(private readonly root: string) {}
+  constructor(readonly root: string) {}
 
   private resolve(key: string): string {
     // Keys are server-generated UUID-based names; the join stays inside root.
@@ -139,6 +139,28 @@ function createEvidenceStorage(): EvidenceBinaryStorage {
 }
 
 export const evidenceStorage: EvidenceBinaryStorage = createEvidenceStorage();
+
+/**
+ * Photos kept on local disk need a folder the API can write. The production
+ * container has a read-only filesystem and expects EVIDENCE_S3_BUCKET; without
+ * it, the first citizen photo would fail after its record was made. So check
+ * at startup: refuse to start in production, warn elsewhere.
+ */
+export async function assertEvidenceStorageWritable(): Promise<void> {
+  if (!(evidenceStorage instanceof LocalDiskEvidenceStorage)) return;
+  const probe = path.join(evidenceStorage.root, `.write-check-${process.pid}`);
+  try {
+    await mkdir(evidenceStorage.root, { recursive: true });
+    await writeFile(probe, "");
+    await rm(probe, { force: true });
+  } catch (err) {
+    const message =
+      `Evidence photos cannot be saved: ${evidenceStorage.root} is not writable (${(err as NodeJS.ErrnoException).code ?? String(err)}). ` +
+      "Set EVIDENCE_S3_BUCKET (production) or EVIDENCE_STORAGE_DIR to a writable folder.";
+    if (process.env.NODE_ENV === "production") throw new Error(message, { cause: err });
+    logger.warn(message);
+  }
+}
 
 export function sha256Hex(data: Buffer): string {
   return createHash("sha256").update(data).digest("hex");

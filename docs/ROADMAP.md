@@ -196,6 +196,19 @@ badge suggested for the first administrator, a sign-in PIN box shorter than the
 PINs allowed elsewhere, and an unread count read from the device instead of the
 server). Physical devices still need their own pass.
 
+**Rehearsed again on 24 December 2026,** with the production container built from
+`main` and an empty database. The bootstrap administrator had to set up two-step
+verification; the demo seed was refused and added nothing; the administrator
+created an FRSC supervisor, who also set up two-step verification. Then a citizen
+sent a report with a photo, staff opened the photo through a signed link, triaged
+the report and added a staff note (the citizen saw "Triaged" but not the note or
+the officer's name), rejecting twice was refused the second time, and the
+citizen's erasure request reached the administrator, whose erasure removed the
+name, phone number, description and photo. It found one fault: without
+object storage the read-only container could not save a citizen's photo, and it
+failed only at upload time. The API now refuses to start in production when
+photos cannot be saved.
+
 **Exit criteria:** the ten flows in the README's test list pass on physical devices
 against production infrastructure.
 

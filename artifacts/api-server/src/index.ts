@@ -3,6 +3,7 @@ import { initAuth } from "./lib/auth";
 import { initAgencies } from "./lib/agencyStore";
 import { logger } from "./lib/logger";
 import { assertDatabaseRoleEnforcesRls } from "./lib/dbSafety";
+import { assertEvidenceStorageWritable } from "./lib/evidenceStorage";
 import { startHeartbeat } from "./lib/betterStack";
 import { getRedis } from "./lib/redis";
 
@@ -18,6 +19,8 @@ if (Number.isNaN(port) || port <= 0) {
 async function start(): Promise<void> {
   // Refuse to run with tenant isolation silently disabled (production).
   await assertDatabaseRoleEnforcesRls();
+  // Refuse to run where citizen photos could not be saved (production).
+  await assertEvidenceStorageWritable();
   // Connect Redis before traffic so the first requests use shared state.
   getRedis();
   // Seed demo auth users (DB mode) before accepting traffic; never blocks on a

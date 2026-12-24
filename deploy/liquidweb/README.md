@@ -88,6 +88,11 @@ mkdir -m 700 secrets && cp secrets.example/* secrets/ && chmod 600 secrets/*
 Secrets never go in git (`deploy/liquidweb/secrets/` is gitignored). Keep a
 copy in your password vault.
 
+Citizen photos go to the object-storage bucket in `EVIDENCE_S3_BUCKET`
+(with its endpoint, region and keys). The container's filesystem is
+read-only, so without a bucket the API stops at startup with "Evidence photos
+cannot be saved" rather than failing on a citizen's first photo.
+
 ## 5. Build and start
 
 ```sh
