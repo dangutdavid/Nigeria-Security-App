@@ -5,6 +5,7 @@ import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "rea
 import MapView, { Marker } from "react-native-maps";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useBrandText } from "@/hooks/useBrandText";
 import { useColors } from "@/hooks/useColors";
 import { nativeMapAvailable } from "@/utils/mapsAvailable";
 import {
@@ -60,6 +61,7 @@ function NativeCitizenReportMap({
   onReportPress,
 }: CitizenReportMapProps) {
   const colors = useColors();
+  const brandText = useBrandText(accentColor);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [selected, setSelected] = useState<CitizenIncidentReceipt | null>(null);
@@ -107,7 +109,7 @@ function NativeCitizenReportMap({
       <View style={[styles.header, { top: insets.top + 8, backgroundColor: colors.card, borderColor: colors.border }]}>
         <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{title}</Text>
         <Text style={[styles.subtitle, { color: colors.mutedForeground }]} numberOfLines={2}>{subtitle}</Text>
-        <Text style={[styles.count, { color: accentColor }]}>
+        <Text style={[styles.count, { color: brandText }]}>
           {mapReady.length} on map · {reports.length} total
         </Text>
       </View>
@@ -147,7 +149,7 @@ function NativeCitizenReportMap({
 
             <SectionLabel text={`Manual location · ${reports.length - mapReady.length}`} color={colors.mutedForeground} />
             {reports.filter((r) => !hasCitizenReportCoordinates(r)).map((report) => (
-              <ReportLocationCard key={report.reference} report={report} colors={colors} accentColor="#C8960C" onPress={() => openSummary(report)} />
+              <ReportLocationCard key={report.reference} report={report} colors={colors} accentColor={colors.secondaryText} onPress={() => openSummary(report)} />
             ))}
             {reports.length - mapReady.length === 0 ? <EmptyRow text="All reports have GPS coordinates." color={colors.mutedForeground} /> : null}
           </ScrollView>

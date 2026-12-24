@@ -12,6 +12,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAgency } from "@/context/AgencyContext";
+import { useBrandText } from "@/hooks/useBrandText";
 import { useColors } from "@/hooks/useColors";
 import {
   CitizenEmergencyLevel,
@@ -64,6 +65,7 @@ export function CitizenReportMapFallback({
   onReportPress,
 }: CitizenReportMapProps) {
   const colors = useColors();
+  const brandText = useBrandText(accentColor);
   const { agencies } = useAgency();
   // Offer only agencies that are switched on.
   const agencyFilters = AGENCY_FILTERS.filter(
@@ -113,7 +115,7 @@ export function CitizenReportMapFallback({
         </View>
 
         <View style={styles.metricsGrid}>
-          <Metric label="Reports" value={metrics.total} color={accentColor} />
+          <Metric label="Reports" value={metrics.total} color={brandText} />
           <Metric label="With GPS" value={metrics.withCoordinates} color={colors.successText} />
           <Metric label="Typed Address" value={metrics.withoutCoordinates} color={colors.secondaryText} />
           <Metric label="Open" value={metrics.open} color="#D35400" />
@@ -207,13 +209,14 @@ export function ReportLocationCard({
   accentColor: string;
   onPress: () => void;
 }) {
+  const tint = useBrandText(accentColor);
   const coordinates = getCitizenReportCoordinatesText(report);
   const area = [report.lga, report.state].filter(Boolean).join(", ");
   const locationText = getCitizenReportLocationText(report);
   return (
     <TouchableOpacity activeOpacity={0.78} onPress={onPress} style={[styles.reportCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
       <View style={[styles.pin, { backgroundColor: accentColor + "16" }]}>
-        <Feather name={coordinates ? "map-pin" : "navigation"} size={17} color={accentColor} />
+        <Feather name={coordinates ? "map-pin" : "navigation"} size={17} color={tint} />
       </View>
       <View style={{ flex: 1 }}>
         <View style={styles.reportTop}>
@@ -228,7 +231,7 @@ export function ReportLocationCard({
           <Text style={[styles.badge, { backgroundColor: EMERGENCY_COLORS[report.emergencyLevel] + "14", color: EMERGENCY_COLORS[report.emergencyLevel] }]}>
             {report.emergencyLevel.charAt(0).toUpperCase() + report.emergencyLevel.slice(1)}
           </Text>
-          <Text style={[styles.badge, { backgroundColor: accentColor + "14", color: accentColor }]}>Citizen Report</Text>
+          <Text style={[styles.badge, { backgroundColor: accentColor + "14", color: tint }]}>Citizen Report</Text>
           {coordinates && !locationText.includes(coordinates) ? <Text style={[styles.coordinates, { color: colors.mutedForeground }]}>{coordinates}</Text> : null}
         </View>
       </View>
