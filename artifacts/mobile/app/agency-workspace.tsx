@@ -43,7 +43,7 @@ export default function AgencyWorkspaceScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { user, logout, isLoading } = useAuth();
+  const { user, isLoading } = useAuth();
   const { getAgencyById } = useAgency();
   const [reports, setReports] = useState<CitizenIncidentReceipt[]>([]);
   const [refreshing, setRefreshing] = useState(false);
@@ -85,9 +85,10 @@ export default function AgencyWorkspaceScreen() {
     setRefreshing(false);
   }
 
-  async function signOut() {
-    await logout();
-    router.replace("/");
+  // The sign-out screen does the signing out: it also asks what to do with
+  // records that have not been uploaded yet.
+  function signOut() {
+    router.replace("/logout");
   }
 
   async function advanceStatus(report: CitizenIncidentReceipt) {

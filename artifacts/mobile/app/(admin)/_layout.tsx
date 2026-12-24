@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
-import { Redirect, Tabs } from "expo-router";
+import { Redirect, Tabs, useSegments } from "expo-router";
 import React from "react";
 import { Platform, StyleSheet, View, useColorScheme } from "react-native";
 
@@ -13,6 +13,9 @@ const FALLBACK_PRIMARY = "#344054";
 
 export default function AdminLayout() {
   const { user, isLoading } = useAuth();
+  // The screen being opened ("map", "profile", ...): a user who belongs
+  // elsewhere is sent to the screen of that name in their own workspace.
+  const screen = (useSegments() as string[])[1];
   const colors = useColors();
   const { primary: PRIMARY } = useAgencyBrand("admin", { primary: FALLBACK_PRIMARY });
   const scheme = useColorScheme();
@@ -23,7 +26,7 @@ export default function AdminLayout() {
   // Not "/": from inside this group that address means this group's own home,
   // which sends a signed-out visitor straight back here, round and round.
   if (!user) return <Redirect href="/logout" />;
-  if (!isAdminRole(user.role)) return <Redirect href={routeAwayFrom("/(admin)", user) as any} />;
+  if (!isAdminRole(user.role)) return <Redirect href={routeAwayFrom("/(admin)", user, screen) as any} />;
 
   return (
     <Tabs

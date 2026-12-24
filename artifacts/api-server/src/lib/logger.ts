@@ -11,7 +11,7 @@ const isProduction = process.env.NODE_ENV === "production";
  */
 const SENSITIVE_KEYS = [
   "pin", "newPin", "currentPin", "pinHash", "code", "devCode", "otp",
-  "token", "challengeToken", "refreshToken", "secret", "totpSecretEnc", "otpauthUri",
+  "token", "challengeToken", "refreshToken", "deviceToken", "secret", "totpSecretEnc", "otpauthUri",
   "phone", "smsPhoneEnc", "email", "password", "authorization", "cookie",
 ];
 
@@ -19,6 +19,7 @@ const redactPaths = [
   "req.headers.authorization",
   "req.headers.cookie",
   "req.headers['x-report-client-id']",
+  "req.headers['x-device-token']",
   "res.headers['set-cookie']",
   ...SENSITIVE_KEYS.flatMap((k) => [k, `*.${k}`, `*.*.${k}`]),
 ];

@@ -1,7 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { demoAccountsEnabled } from "@/services/apiConfig";
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useState } from "react";
 import { useAgencyRecordSync } from "@/hooks/useAgencyRecordSync";
+import { useStaffData } from "@/hooks/useStaffData";
 
 export type CrimeType =
   | "vehicle_theft"
@@ -280,23 +281,28 @@ export function CrimeReportProvider({ children }: { children: React.ReactNode })
     }),
   );
 
-  useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY).then((val) => {
-      if (val) {
-        try {
-          const stored: CrimeReport[] = JSON.parse(val);
-          const ids = new Set(stored.map((r) => r.id));
-          const merged = [...stored, ...SEED_REPORTS.filter((s) => !ids.has(s.id))];
-          setReports(merged);
-        } catch {
+  // Held only while someone is signed in: read at sign-in, emptied at sign-out.
+  useStaffData(
+    (isCurrent) => {
+      void AsyncStorage.getItem(STORAGE_KEY).then((val) => {
+        if (!isCurrent()) return;
+        if (val) {
+          try {
+            const stored: CrimeReport[] = JSON.parse(val);
+            const ids = new Set(stored.map((r) => r.id));
+            const merged = [...stored, ...SEED_REPORTS.filter((s) => !ids.has(s.id))];
+            setReports(merged);
+          } catch {
+            setReports(SEED_REPORTS);
+          }
+        } else {
           setReports(SEED_REPORTS);
+          void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(SEED_REPORTS));
         }
-      } else {
-        setReports(SEED_REPORTS);
-        void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(SEED_REPORTS));
-      }
-    });
-  }, []);
+      });
+    },
+    () => setReports([]),
+  );
 
   const addReport = useCallback(async (data: Omit<CrimeReport, "id" | "caseNumber" | "reportedAt">): Promise<CrimeReport> => {
     const report: CrimeReport = {

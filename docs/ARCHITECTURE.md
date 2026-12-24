@@ -382,20 +382,18 @@ size validation with server-side checksums on uploads, path-traversal guards, si
 expiring download URLs, audit events on sensitive actions, OTP delivery only to the
 account's own devices, supply-chain cooldown on npm installs.
 
-**Gaps that must close before production** (each is a roadmap item):
+**Gaps that were open when this document was first written, and how each was
+closed** (the regression test is named where there is one):
 
 1. **Legacy `mvp.ts` router** ([src/routes/mvp.ts](../artifacts/api-server/src/routes/mvp.ts))
-   is still mounted under `/api` and authenticates with client-supplied
-   `x-agency`/`x-user-id`/`x-user-role` headers — any caller can claim any role. It
-   bypasses the entire HMAC token model. **Remove it or gate it behind
-   `NODE_ENV !== "production"`.** This is the single highest-priority fix.
-2. **CORS is wide open** (`cors()` with no origin allowlist). Fine for a native app,
-   but combined with token-less public routes it invites cross-origin abuse of the
-   API from any website.
-3. **Assistant endpoint is public and unlimited** (`POST /api/assistant/chat`, no auth,
-   no rate limit) — it proxies to paid AI providers, so it is a direct
-   cost-amplification target.
-4. ~~**Mobile auth is locally authoritative**~~ — fixed. The server's verdict is the
+   trusted client-supplied `x-agency`/`x-user-id`/`x-user-role` headers. It is now
+   mounted only when `NODE_ENV` is not `production` (`tests/mvp-gating.test.ts`).
+2. **CORS** was open to every origin. It is now an explicit allowlist
+   (`src/lib/cors.ts`, `tests/cors.test.ts`); native apps send no `Origin`.
+3. **The assistant endpoint** was public and unlimited. It now has a per-address
+   rate limit and a daily budget shared by all instances
+   (`tests/assistant.test.ts`, `tests/daily-budget.test.ts`).
+4. **Mobile sign-in was decided on the device.** The server's verdict is now the
    login verdict, and the app's seeded demo accounts (PIN `1234`) are usable only
    in development or when a build sets `EXPO_PUBLIC_ALLOW_DEMO_USERS=true`
    (`demoAccountsEnabled()` in `services/apiConfig.ts`). In a release build,
@@ -403,15 +401,17 @@ account's own devices, supply-chain cooldown on npm installs.
    offline. PIN recovery (`/auth/otp/*`, `/auth/pin/reset`) and changing your
    own PIN (`/auth/pin/change`) happen on the server; the on-device versions only
    serve demo accounts.
-5. **Rate limits and token revocation are per-process** — a second API instance would
-   not see the first one's counters or revocations. Redis is required before
-   horizontal scaling (see §9).
-6. **Single `AUTH_SECRET`** signs both tokens and evidence URLs with no rotation
-   story. Move to a secret manager with dual-secret (old+new) verification windows.
-7. **Anonymous evidence attach**: evidence create/upload on a report is public
-   (rate-limited, validated) so citizens can attach photos — acceptable, but the
-   upload should also be bound to knowledge of the report's `clientId` or a
-   submission token so third parties can't attach files to someone else's report.
+5. **Rate limits and token revocation were per process.** With `REDIS_URL` set
+   they are shared by every instance, and fall back to per-process counting if
+   Redis is unreachable (`scripts/two-instance-check.sh`).
+6. **One `AUTH_SECRET` with no rotation.** `AUTH_SECRET_PREVIOUS` is accepted for
+   verification, so the secret can change without ending every session
+   (`tests/secret-rotation.test.ts`).
+7. **Anyone could attach evidence to any report.** Attaching now needs the
+   report's own `clientId` (`tests/evidence-binding.test.ts`).
+
+What is still open is tracked in [ROADMAP.md](ROADMAP.md); the rules a request must
+pass are listed in [security/PERMISSIONS.md](security/PERMISSIONS.md).
 
 ## 9. Production topology — the target
 

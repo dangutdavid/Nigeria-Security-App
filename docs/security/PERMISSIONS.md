@@ -36,6 +36,29 @@ Additional gates:
   IPv6 addresses are counted by /64 network, here and in every rate limit.
   Wrong second-step codes are also counted per account: 15 in 15 minutes
   pauses second-step sign-in for that account.
+- **Known devices are not locked out with the badge.** Badge numbers are easy
+  to guess, so the lockout alone would let anyone with enough addresses keep
+  an officer out. After a correct PIN the server hands the device a signed
+  token bound to that badge, good for 90 days and renewed at every sign-in. A
+  sign-in that presents it is held by neither lock above, and its wrong PINs
+  count against the token instead of the badge or the address. After 10
+  (`LOCKOUT_THRESHOLD`) the token is used up for good, so a stolen token buys
+  ten guesses and no more. A token that is forged, expired, used up or issued
+  for another badge is ignored: the request is treated exactly as if it
+  carried none, and no answer says which it was. A browser session holds the
+  token in an HttpOnly, SameSite=Strict cookie sent only to the sign-in
+  address; the phone app keeps it in the device keystore, one per badge for
+  the five badges that signed in last, and keeps it across sign-outs. Limits:
+  - Which tokens are used up is remembered in Redis. Without Redis it is held
+    in the API process, and a restart forgets it: a used-up token is then
+    trusted again with a fresh ten guesses until it expires.
+  - A device the badge has never seen still waits for the lock to end, and the
+    per-address limit on sign-in attempts (20 in 15 minutes) applies to every
+    device.
+  - After `AUTH_SECRET` is rotated, older tokens count only while
+    `AUTH_SECRET_PREVIOUS` is set. A device that does not sign in during that
+    time is treated as new at its next sign-in.
+  - Changing a PIN does not cancel tokens already issued for the badge.
 - **PIN rule.** Outside sample-account mode a PIN is 6 to 12 digits and not a
   repeated digit or a plain run.
 - **Changing two-step verification** needs a current authenticator or recovery

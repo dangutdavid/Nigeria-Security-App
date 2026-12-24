@@ -1,3 +1,5 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
 import {
   appendCitizenIncidentTimelineMock,
   CitizenAgencyRoute,
@@ -13,14 +15,23 @@ import {
 } from "@/services/citizenIncidentApi";
 import { mobileApiFetch } from "@/services/apiClient";
 import { shouldUseApi } from "@/services/apiConfig";
+import { uploadReportPhoto } from "@/services/evidenceRepository";
+import { rememberReportKey } from "@/services/myReportKeys";
 
-// Dev aid: surface why a backend call fell back to local storage, but stay quiet
-// in local/offline demo mode (where every call "falls back" by design).
-function logFallback(method: string, error: string) {
+// The device store (the *Mock functions) stands in for the server only in the
+// offline demonstration build, where there is no server at all. A build that
+// talks to a server never shows device data in the server's place: a request
+// that fails is reported as a failure.
+
+// Dev aid: surface why a backend call failed, but stay quiet in the offline
+// demonstration build (where there is no backend to call).
+function logFailure(method: string, error: string) {
   if (shouldUseApi()) {
-    console.warn(`[reportRepository] ${method} fell back to local storage: ${error}`);
+    console.warn(`[reportRepository] ${method} failed: ${error}`);
   }
 }
+
+const SERVER_NOT_REACHED = "The app could not reach the server. Check your connection.";
 
 interface StatusUpdateInput {
   reference: string;
@@ -70,13 +81,29 @@ export async function getAgencyMetrics(
   });
 
   if (api.ok && api.data.metrics) return api.data.metrics;
-  if (!api.ok) logFallback("getAgencyMetrics", api.error);
+  if (!api.ok) logFailure("getAgencyMetrics", api.error);
   return null;
 }
 
-export async function submitCitizenReport(
-  input: CitizenIncidentSubmission,
-): Promise<CitizenIncidentReceipt> {
+export type SendResult =
+  | { ok: true; report: CitizenIncidentReceipt }
+  | {
+      ok: false;
+      /** The server answered and will not take the report as written: sending it again unchanged cannot work. */
+      refused: boolean;
+      /** Why it did not go, in words for the person. */
+      reason: string;
+    };
+
+/**
+ * Send a citizen report. With a server, success means the server accepted the
+ * report and the receipt (with its reference) is the server's. A failure comes
+ * back as a failure: no receipt is made up on the device, because the person
+ * would walk away believing help had been told.
+ */
+export async function sendCitizenReport(input: CitizenIncidentSubmission): Promise<SendResult> {
+  if (!shouldUseApi()) return { ok: true, report: await submitCitizenIncidentMock(input) };
+
   const api = await mobileApiFetch<{ report?: CitizenIncidentReceipt; case?: CitizenIncidentReceipt; reference?: string }, CitizenIncidentSubmission>({
     method: "POST",
     path: "/citizen-reports",
@@ -85,18 +112,165 @@ export async function submitCitizenReport(
 
   if (api.ok) {
     const report = api.data.report ?? api.data.case;
-    if (report) return report;
-  } else {
-    logFallback("submitCitizenReport", api.error);
+    if (report?.reference) return { ok: true, report };
+    logFailure("sendCitizenReport", "the answer carried no report");
+    return { ok: false, refused: false, reason: SERVER_NOT_REACHED };
   }
+  logFailure("sendCitizenReport", api.error);
+  // Same rule as the stolen-vehicle registry: an expired session, a timeout or
+  // a rate limit pass with time; any other 4xx is the server saying no.
+  const status = api.status ?? 0;
+  const refused = status >= 400 && status < 500 && ![401, 408, 429].includes(status);
+  return { ok: false, refused, reason: status ? api.error : SERVER_NOT_REACHED };
+}
 
-  return submitCitizenIncidentMock(input);
+/**
+ * sendCitizenReport for callers that keep their own queue (the officer record
+ * sync, the stolen-vehicle filing): resolves with the accepted report and
+ * throws when it was not sent, so the caller keeps it queued.
+ */
+export async function submitCitizenReport(
+  input: CitizenIncidentSubmission,
+): Promise<CitizenIncidentReceipt> {
+  const result = await sendCitizenReport(input);
+  if (result.ok) return result.report;
+  throw new Error(result.reason);
+}
+
+// ── Reports waiting to be sent ──────────────────────────────────────────────
+// A citizen who cannot wait for the connection leaves the report on the
+// device. It is sent when the app next starts and once a minute while any is
+// waiting, under the clientId it was first tried with, so the server never
+// holds it twice.
+
+export type KeptSubmission = CitizenIncidentSubmission & { clientId: string };
+
+export interface WaitingReport {
+  submission: KeptSubmission;
+  savedAt: string;
+  /** The server's receipt, once the server has accepted the report. */
+  sent?: CitizenIncidentReceipt;
+  /** The server will not take the report as written; it is not tried again. */
+  refusedReason?: string;
+  /** The report went but its photo did not: the person has to add it again. */
+  photoNotSent?: boolean;
+}
+
+const WAITING_KEY = "@citizen_reports_waiting_v1";
+const RETRY_INTERVAL_MS = 60000;
+
+const isWaiting = (item: WaitingReport) => !item.sent && !item.refusedReason;
+
+const waitingListeners = new Set<(list: WaitingReport[]) => void>();
+let retryTimer: ReturnType<typeof setInterval> | null = null;
+let sending: Promise<void> | null = null;
+// Changes run one after another, so two of them cannot overwrite each other.
+let lastChange: Promise<unknown> = Promise.resolve();
+
+async function readWaiting(): Promise<WaitingReport[]> {
+  const raw = await AsyncStorage.getItem(WAITING_KEY);
+  const list: unknown = raw ? JSON.parse(raw) : [];
+  return Array.isArray(list) ? (list as WaitingReport[]) : [];
+}
+
+export async function listWaitingReports(): Promise<WaitingReport[]> {
+  return readWaiting().catch(() => []);
+}
+
+function keepTrying(list: WaitingReport[]) {
+  const waiting = shouldUseApi() && list.some(isWaiting);
+  if (waiting && !retryTimer) {
+    retryTimer = setInterval(() => void sendWaitingReports(), RETRY_INTERVAL_MS);
+  } else if (!waiting && retryTimer) {
+    clearInterval(retryTimer);
+    retryTimer = null;
+  }
+}
+
+function changeWaiting(change: (list: WaitingReport[]) => WaitingReport[]): Promise<void> {
+  const done = lastChange.then(async () => {
+    const next = change(await readWaiting());
+    await AsyncStorage.setItem(WAITING_KEY, JSON.stringify(next));
+    keepTrying(next);
+    waitingListeners.forEach((listener) => listener(next));
+  });
+  lastChange = done.catch(() => undefined);
+  return done;
+}
+
+const changeOne = (clientId: string, change: (item: WaitingReport) => WaitingReport) =>
+  changeWaiting((list) => list.map((item) => (item.submission.clientId === clientId ? change(item) : item)));
+
+/** Calls back with the list now and after every change. Returns the function that stops it. */
+export function watchWaitingReports(listener: (list: WaitingReport[]) => void): () => void {
+  waitingListeners.add(listener);
+  void listWaitingReports().then((list) => {
+    if (waitingListeners.has(listener)) listener(list);
+  });
+  return () => {
+    waitingListeners.delete(listener);
+  };
+}
+
+/** Keep a report that could not be sent. Rejects if the device could not store it. */
+export function keepReportForLater(submission: KeptSubmission): Promise<void> {
+  const kept: WaitingReport = { submission, savedAt: new Date().toISOString() };
+  return changeWaiting((list) => [kept, ...list.filter((item) => item.submission.clientId !== submission.clientId)]);
+}
+
+export function removeWaitingReport(clientId: string): Promise<void> {
+  return changeWaiting((list) => list.filter((item) => item.submission.clientId !== clientId));
+}
+
+/**
+ * Try every report still waiting. Safe to call at any time: one pass runs at a
+ * time, and it never rejects (what could not be sent or recorded stays for the
+ * next pass, where the clientId keeps a repeat from becoming a second report).
+ */
+export function sendWaitingReports(): Promise<void> {
+  if (!shouldUseApi()) return Promise.resolve();
+  sending ??= sendEachWaiting()
+    .catch(() => undefined)
+    .finally(() => {
+      sending = null;
+    });
+  return sending;
+}
+
+async function sendEachWaiting(): Promise<void> {
+  const list = await listWaitingReports();
+  for (const { submission } of list.filter(isWaiting)) {
+    const { clientId, photoUri } = submission;
+    const result = await sendCitizenReport(submission);
+    if (result.ok) {
+      const { report } = result;
+      // The photo counts as not sent until its upload has gone through, so a
+      // crash in between leaves the person asked to add it again, not misled.
+      await changeOne(clientId, (item) => ({ ...item, sent: report, photoNotSent: Boolean(photoUri) }));
+      // Proof that this device filed the report (export, erasure, adding a photo).
+      await rememberReportKey(report.reference, clientId).catch(() => undefined);
+      if (photoUri) await sendWaitingPhoto(clientId, photoUri);
+    } else if (result.refused) {
+      await changeOne(clientId, (item) => ({ ...item, refusedReason: result.reason }));
+    }
+    // Anything else stays waiting for the next pass.
+  }
+  keepTrying(await listWaitingReports());
+}
+
+/** Upload the photo of a report that has been sent. False when it did not go. */
+export async function sendWaitingPhoto(clientId: string, photoUri: string): Promise<boolean> {
+  const item = (await listWaitingReports()).find((entry) => entry.submission.clientId === clientId);
+  if (!item?.sent) return false;
+  const uploaded = await uploadReportPhoto(item.sent.reference, photoUri, clientId).catch(() => false);
+  if (uploaded) await changeOne(clientId, (entry) => ({ ...entry, photoNotSent: false }));
+  return uploaded;
 }
 
 /**
  * Submit a report that must reach the server to count: an emergency alert or a
- * complaint about an officer. Unlike submitCitizenReport there is no on-device
- * fallback, so the caller can tell the person plainly when it was not sent.
+ * complaint about an officer. It is never kept on the device, in any mode, so
+ * the caller can tell the person plainly when it was not sent.
  */
 export async function submitReportOnline(
   input: CitizenIncidentSubmission,
@@ -107,13 +281,20 @@ export async function submitReportOnline(
     body: input,
   });
   if (api.ok && api.data.report) return api.data.report;
-  if (!api.ok) logFallback("submitReportOnline", api.error);
+  if (!api.ok) logFailure("submitReportOnline", api.error);
   return null;
 }
 
+/**
+ * Look a report up by its reference. Null means there is no such report.
+ * Throws, with words for the person, when the server could not be asked:
+ * "could not check" must not read as "your report does not exist".
+ */
 export async function trackCitizenReportByReference(
   reference: string,
 ): Promise<CitizenIncidentReceipt | null> {
+  if (!shouldUseApi()) return findCitizenIncidentByReference(reference);
+
   const encoded = encodeURIComponent(reference.trim());
   const api = await mobileApiFetch<{ report?: CitizenIncidentReceipt; case?: CitizenIncidentReceipt }>({
     method: "GET",
@@ -121,11 +302,19 @@ export async function trackCitizenReportByReference(
   });
 
   if (api.ok) return api.data.report ?? api.data.case ?? null;
-  logFallback("trackCitizenReportByReference", api.error);
-  return findCitizenIncidentByReference(reference);
+  if (api.status === 404) return null;
+  logFailure("trackCitizenReportByReference", api.error);
+  throw new Error(api.status ? api.error : SERVER_NOT_REACHED);
 }
 
+// The staff calls below keep their shape for the screens that use them: when
+// the server cannot be asked, a list comes back empty and a change comes back
+// null (not done). The sample reports of the device store are never offered in
+// the server's place.
+
 export async function listReports(): Promise<CitizenIncidentReceipt[]> {
+  if (!shouldUseApi()) return listCitizenIncidentReports();
+
   const api = await mobileApiFetch<{ reports?: CitizenIncidentReceipt[]; cases?: CitizenIncidentReceipt[] }>({
     method: "GET",
     path: "/reports",
@@ -133,13 +322,15 @@ export async function listReports(): Promise<CitizenIncidentReceipt[]> {
   });
 
   if (api.ok) return api.data.reports ?? api.data.cases ?? [];
-  logFallback("listReports", api.error);
-  return listCitizenIncidentReports();
+  logFailure("listReports", api.error);
+  return [];
 }
 
 export async function listReportsByAgency(
   agency: string,
 ): Promise<CitizenIncidentReceipt[]> {
+  if (!shouldUseApi()) return listCitizenIncidentReportsByAgency(agency);
+
   const api = await mobileApiFetch<{ reports?: CitizenIncidentReceipt[]; cases?: CitizenIncidentReceipt[] }>({
     method: "GET",
     path: `/agencies/${agency}/reports`,
@@ -147,13 +338,15 @@ export async function listReportsByAgency(
   });
 
   if (api.ok) return api.data.reports ?? api.data.cases ?? [];
-  logFallback("listReportsByAgency", api.error);
-  return listCitizenIncidentReportsByAgency(agency);
+  logFailure("listReportsByAgency", api.error);
+  return [];
 }
 
 export async function getReportById(
   idOrReference: string,
 ): Promise<CitizenIncidentReceipt | null> {
+  if (!shouldUseApi()) return findCitizenIncidentByReference(idOrReference);
+
   const api = await mobileApiFetch<{ report?: CitizenIncidentReceipt; case?: CitizenIncidentReceipt }>({
     method: "GET",
     path: `/reports/${encodeURIComponent(idOrReference)}`,
@@ -161,13 +354,15 @@ export async function getReportById(
   });
 
   if (api.ok) return api.data.report ?? api.data.case ?? null;
-  logFallback("getReportById", api.error);
-  return findCitizenIncidentByReference(idOrReference);
+  logFailure("getReportById", api.error);
+  return null;
 }
 
 export async function updateReportStatus(
   input: StatusUpdateInput,
 ): Promise<CitizenIncidentReceipt | null> {
+  if (!shouldUseApi()) return updateCitizenIncidentStatusMock(input);
+
   const api = await mobileApiFetch<{ report?: CitizenIncidentReceipt; case?: CitizenIncidentReceipt }, StatusUpdateInput>({
     method: "PATCH",
     path: `/reports/${encodeURIComponent(input.reference)}/status`,
@@ -176,13 +371,15 @@ export async function updateReportStatus(
   });
 
   if (api.ok) return api.data.report ?? api.data.case ?? null;
-  logFallback("updateReportStatus", api.error);
-  return updateCitizenIncidentStatusMock(input);
+  logFailure("updateReportStatus", api.error);
+  return null;
 }
 
 export async function reassignReport(
   input: ReassignInput,
 ): Promise<CitizenIncidentReceipt | null> {
+  if (!shouldUseApi()) return reassignCitizenIncidentAgencyMock(input);
+
   const api = await mobileApiFetch<{ report?: CitizenIncidentReceipt; case?: CitizenIncidentReceipt }, ReassignInput>({
     method: "POST",
     path: `/reports/${encodeURIComponent(input.reference)}/reassign`,
@@ -191,13 +388,15 @@ export async function reassignReport(
   });
 
   if (api.ok) return api.data.report ?? api.data.case ?? null;
-  logFallback("reassignReport", api.error);
-  return reassignCitizenIncidentAgencyMock(input);
+  logFailure("reassignReport", api.error);
+  return null;
 }
 
 export async function appendTimelineEntry(
   input: TimelineInput,
 ): Promise<CitizenIncidentReceipt | null> {
+  if (!shouldUseApi()) return appendCitizenIncidentTimelineMock(input);
+
   const api = await mobileApiFetch<{ report?: CitizenIncidentReceipt; case?: CitizenIncidentReceipt }, TimelineInput>({
     method: "POST",
     path: `/reports/${encodeURIComponent(input.reference)}/timeline`,
@@ -206,6 +405,10 @@ export async function appendTimelineEntry(
   });
 
   if (api.ok) return api.data.report ?? api.data.case ?? null;
-  logFallback("appendTimelineEntry", api.error);
-  return appendCitizenIncidentTimelineMock(input);
+  logFailure("appendTimelineEntry", api.error);
+  return null;
 }
+
+// Reports left waiting by an earlier visit go out as the app starts: this
+// module is loaded with the app (the incident and theft contexts use it).
+void sendWaitingReports();

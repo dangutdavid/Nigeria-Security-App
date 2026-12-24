@@ -12,4 +12,6 @@ export interface AuthSession {
   token: string;
   refreshToken?: string;
   expiresAt?: Date;
+  /** Sign-in only: known-device token for this badge, valid for 90 days. Absent for a browser cookie session, which receives it as a cookie instead. Keep it per badge and send it in `X-Device-Token` at the next sign-in. */
+  deviceToken?: string;
 }

@@ -138,6 +138,17 @@ export async function createNotification(input: CreateNotificationInput): Promis
   return notification;
 }
 
+/**
+ * Sign-out: drop what was addressed to staff (an agency, the administrators or
+ * one officer). Notices about a citizen's own reports stay; they belong to
+ * whoever uses this device without an account.
+ */
+export async function removeStaffNotifications(): Promise<void> {
+  const kept = (await readNotifications()).filter((notification) => notification.audience === "citizen");
+  if (kept.length > 0) await writeNotifications(kept);
+  else await AsyncStorage.removeItem(NOTIFICATION_STORAGE_KEY);
+}
+
 export async function listNotificationsForUser(userId: string): Promise<AppNotification[]> {
   const notifications = await readNotifications();
   return notifications.filter((notification) => notification.userId === userId);

@@ -1,7 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 import { useAuth, type AgencyType } from "@/context/AuthContext";
 import { useAgencyRecordSync } from "@/hooks/useAgencyRecordSync";
+import { useStaffData } from "@/hooks/useStaffData";
 import { demoAccountsEnabled } from "@/services/apiConfig";
 import { normalizePlate } from "@/lib/plate";
 import {
@@ -328,19 +329,28 @@ export function ReferralProvider({ children }: { children: React.ReactNode }) {
   const referralsRef = useRef(referrals);
   referralsRef.current = referrals;
   const { user } = useAuth();
-  const { saved } = useAgencyRecordSync<Referral>("referral", user?.agency ?? "", referrals, (merge) =>
-    setReferrals((current) => {
-      const next = merge(current);
-      void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      return next;
-    }),
+  const { saved } = useAgencyRecordSync<Referral>(
+    "referral",
+    user?.agency ?? "",
+    referrals,
+    (merge) =>
+      setReferrals((current) => {
+        const next = merge(current);
+        void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        return next;
+      }),
+    // A referral left unsent by another agency's officer on this device is
+    // not ours to send: the server would refuse it for good and it would be lost.
+    (referral) => referral.fromAgency === user?.agency || referral.toAgency === user?.agency,
   );
 
-  useEffect(() => {
+  // Held only while someone is signed in: read at sign-in, emptied at sign-out.
+  useStaffData((isCurrent) => {
     // Sample referrals are demo data: never shown in a release build.
     const seeds = demoAccountsEnabled() ? SEED_REFERRALS : [];
     const seedIds = new Set(SEED_REFERRALS.map((s) => s.id));
-    AsyncStorage.getItem(STORAGE_KEY).then((val) => {
+    void AsyncStorage.getItem(STORAGE_KEY).then((val) => {
+      if (!isCurrent()) return;
       let stored: Referral[] = [];
       try {
         stored = val ? (JSON.parse(val) as Referral[]).filter((r) => !seedIds.has(r.id) || seeds.length > 0) : [];
@@ -353,7 +363,10 @@ export function ReferralProvider({ children }: { children: React.ReactNode }) {
         return [...current, ...[...stored, ...seeds.filter((s) => !ids.has(s.id))].filter((r) => !known.has(r.id))];
       });
     });
-  }, []);
+  }, () => {
+    referralsRef.current = [];
+    setReferrals([]);
+  });
 
   const persist = useCallback((next: Referral[]) => {
     setReferrals(next);

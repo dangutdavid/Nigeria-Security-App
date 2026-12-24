@@ -1,8 +1,9 @@
 import { Feather } from "@expo/vector-icons";
 import { MyDataCard } from "@/components/MyDataCard";
 import * as Haptics from "expo-haptics";
+import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -26,7 +27,15 @@ import {
   getCitizenReportLocationText,
   getCitizenStatusMessage,
 } from "@/services/citizenIncidentApi";
-import { trackCitizenReportByReference } from "@/services/reportRepository";
+import {
+  removeWaitingReport,
+  sendWaitingPhoto,
+  sendWaitingReports,
+  trackCitizenReportByReference,
+  WaitingReport,
+  watchWaitingReports,
+} from "@/services/reportRepository";
+import { confirmAction, notify } from "@/utils/confirm";
 
 const INCIDENT_TYPE_LABELS: Record<CitizenIncidentType, string> = {
   road_crash: "Road Crash",
@@ -89,11 +98,50 @@ export default function TrackReportScreen() {
   const [searched, setSearched] = useState(false);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState("");
+  // Why the server could not be asked. Kept apart from "not found": a lookup
+  // that failed says nothing about whether the report exists.
+  const [checkError, setCheckError] = useState("");
+  // Reports this phone is still holding, and those it has since sent.
+  const [waiting, setWaiting] = useState<WaitingReport[]>([]);
+  const [sendingNow, setSendingNow] = useState(false);
+  useEffect(() => watchWaitingReports(setWaiting), []);
 
   const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
 
-  async function handleSearch() {
-    const normalized = reference.trim().toUpperCase();
+  async function sendNow() {
+    setSendingNow(true);
+    await sendWaitingReports();
+    setSendingNow(false);
+  }
+
+  function remove(item: WaitingReport) {
+    // If the phone cannot store the change the report simply stays listed.
+    const drop = () => void removeWaitingReport(item.submission.clientId).catch(() => undefined);
+    if (item.sent || item.refusedReason) return drop();
+    confirmAction({
+      title: "Delete this report?",
+      message: "It has not been sent. Deleting it means no agency will ever receive it.",
+      confirmText: "Delete",
+      destructive: true,
+      onConfirm: drop,
+    });
+  }
+
+  async function addPhotoAgain(item: WaitingReport) {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (permission.status !== "granted") {
+      notify("Permission needed", "Please allow photo access to attach an image.");
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.7 });
+    if (result.canceled || !result.assets[0]) return;
+    if (!(await sendWaitingPhoto(item.submission.clientId, result.assets[0].uri))) {
+      notify("Photo not sent", "The photo could not be sent. Check your connection and try again.");
+    }
+  }
+
+  async function handleSearch(lookFor = reference) {
+    const normalized = lookFor.trim().toUpperCase();
     if (!normalized) {
       setError("Enter your report reference number.");
       setReport(null);
@@ -103,6 +151,7 @@ export default function TrackReportScreen() {
 
     setSearching(true);
     setError("");
+    setCheckError("");
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     try {
       const result = await trackCitizenReportByReference(normalized);
@@ -111,6 +160,10 @@ export default function TrackReportScreen() {
       if (result) {
         await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
+    } catch (failure) {
+      setReport(null);
+      setSearched(false);
+      setCheckError(failure instanceof Error ? failure.message : "The report could not be checked.");
     } finally {
       setSearching(false);
     }
@@ -136,6 +189,77 @@ export default function TrackReportScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
+        {waiting.length > 0 ? (
+          <View style={[styles.searchCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.title, { color: colors.text }]}>Reports kept on this phone</Text>
+            {waiting.some((item) => !item.sent && !item.refusedReason) ? (
+              <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
+                A report marked "Not sent yet" has not reached any agency. The app sends it by itself when it is
+                open and the connection is back. For a life-threatening emergency, call 112 now.
+              </Text>
+            ) : null}
+            {waiting.map((item) => {
+              const { submission, sent, refusedReason } = item;
+              const pill = sent ? styles.sentPill : refusedReason ? styles.refusedPill : styles.waitingPill;
+              return (
+                <View key={submission.clientId} style={[styles.waitingItem, { borderTopColor: colors.border }]}>
+                  <View style={[styles.statusPill, pill]}>
+                    <Text style={[styles.statusPillText, { color: "#111827" }]}>
+                      {sent ? "Sent" : refusedReason ? "Could not be sent" : "Not sent yet"}
+                    </Text>
+                  </View>
+                  <Text style={[styles.waitingWhat, { color: colors.text }]}>
+                    {INCIDENT_TYPE_LABELS[submission.incidentType]} · {submission.location}
+                  </Text>
+                  {sent ? (
+                    <Text style={[styles.subtitle, { color: colors.text }]} selectable>
+                      Reference number: {sent.reference}
+                    </Text>
+                  ) : (
+                    <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
+                      {refusedReason
+                        ? `The server did not accept this report (${refusedReason}). No agency has received it: please report it again.`
+                        : `Saved ${new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.savedAt))}. It has no reference number yet.`}
+                    </Text>
+                  )}
+                  {sent && item.photoNotSent ? (
+                    <Text style={styles.errorText}>The photo was not sent with this report. Add it again.</Text>
+                  ) : null}
+                  <View style={styles.waitingActions}>
+                    {sent ? (
+                      <TouchableOpacity
+                        style={styles.smallButton}
+                        onPress={() => {
+                          setReference(sent.reference);
+                          void handleSearch(sent.reference);
+                        }}
+                      >
+                        <Text style={styles.smallButtonText}>View Status</Text>
+                      </TouchableOpacity>
+                    ) : null}
+                    {sent && item.photoNotSent ? (
+                      <TouchableOpacity style={styles.smallButton} onPress={() => addPhotoAgain(item)}>
+                        <Text style={styles.smallButtonText}>Add Photo</Text>
+                      </TouchableOpacity>
+                    ) : null}
+                    {!sent && !refusedReason ? (
+                      <TouchableOpacity style={[styles.smallButton, sendingNow && { opacity: 0.7 }]} onPress={sendNow} disabled={sendingNow}>
+                        {sendingNow ? <ActivityIndicator color="#fff" size="small" /> : null}
+                        <Text style={styles.smallButtonText}>Send Now</Text>
+                      </TouchableOpacity>
+                    ) : null}
+                    <TouchableOpacity style={[styles.smallButton, styles.smallButtonPlain]} onPress={() => remove(item)}>
+                      <Text style={[styles.smallButtonText, { color: "#0F4C81" }]}>
+                        {sent || refusedReason ? "Remove From List" : "Delete"}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
+
         <View style={[styles.searchCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={styles.searchIconWrap}>
             <Feather name="search" size={24} color="#0F4C81" />
@@ -157,13 +281,13 @@ export default function TrackReportScreen() {
             autoCapitalize="characters"
             autoCorrect={false}
             returnKeyType="search"
-            onSubmitEditing={handleSearch}
+            onSubmitEditing={() => handleSearch()}
           />
           {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
           <TouchableOpacity
             style={[styles.searchButton, searching && { opacity: 0.7 }]}
-            onPress={handleSearch}
+            onPress={() => handleSearch()}
             disabled={searching}
             activeOpacity={0.86}
           >
@@ -177,6 +301,18 @@ export default function TrackReportScreen() {
             )}
           </TouchableOpacity>
         </View>
+
+        {checkError ? (
+          <View style={[styles.notFoundCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={styles.notFoundIcon}>
+              <Feather name="wifi-off" size={30} color="#C0392B" />
+            </View>
+            <Text style={[styles.notFoundTitle, { color: colors.text }]}>Could not check the report</Text>
+            <Text style={[styles.notFoundText, { color: colors.mutedForeground }]}>
+              {checkError} This does not mean the report is missing. Try again in a moment.
+            </Text>
+          </View>
+        ) : null}
 
         {searched && !report ? (
           <View style={[styles.notFoundCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -359,4 +495,22 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   homeText: { color: "#0F4C81", fontFamily: "Inter_700Bold", fontSize: 15 },
+  waitingItem: { borderTopWidth: 1, paddingTop: 12, gap: 8 },
+  waitingWhat: { fontFamily: "Inter_700Bold", fontSize: 14, lineHeight: 19 },
+  waitingPill: { backgroundColor: "#FDF3E0", borderColor: "#B45309" },
+  sentPill: { backgroundColor: "#E8F8EE", borderColor: "#1B5E3B" },
+  refusedPill: { backgroundColor: "#FEE8E8", borderColor: "#C0392B" },
+  waitingActions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  smallButton: {
+    minHeight: 44,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    backgroundColor: "#0F4C81",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  smallButtonPlain: { backgroundColor: "#0F4C8112", borderWidth: 1, borderColor: "#0F4C8140" },
+  smallButtonText: { color: "#fff", fontFamily: "Inter_700Bold", fontSize: 13 },
 });

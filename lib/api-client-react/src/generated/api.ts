@@ -223,6 +223,7 @@ export const getLoginUrl = () => {
 };
 
 /**
+ * After a correct PIN the server issues a known-device token bound to the badge. A browser that asks for a cookie session (`X-Session: cookie`) receives it as an HttpOnly cookie and sends it back by itself; any other client receives it as `deviceToken` and presents it on later sign-ins in `X-Device-Token`. A sign-in from a known device is not held by the lockouts that wrong PINs from elsewhere cause; its own wrong PINs are counted against the token. A token that is not valid for the badge is ignored.
  * @summary Role-aware login
  */
 export const login = async (
@@ -289,7 +290,10 @@ export type LoginMutationError = ErrorType<
 >;
 export type LoginMutationVariables = { data: BodyType<LoginRequest> };
 
-/** @summary Role-aware login */
+/**
+ * After a correct PIN the server issues a known-device token bound to the badge. A browser that asks for a cookie session (`X-Session: cookie`) receives it as an HttpOnly cookie and sends it back by itself; any other client receives it as `deviceToken` and presents it on later sign-ins in `X-Device-Token`. A sign-in from a known device is not held by the lockouts that wrong PINs from elsewhere cause; its own wrong PINs are counted against the token. A token that is not valid for the badge is ignored.
+ * @summary Role-aware login
+ */
 export const useLogin = <
   TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>,
   TContext = unknown,

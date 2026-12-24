@@ -17,8 +17,18 @@ export const HealthCheckResponse = zod.object({
 });
 
 /**
+ * After a correct PIN the server issues a known-device token bound to the badge. A browser that asks for a cookie session (`X-Session: cookie`) receives it as an HttpOnly cookie and sends it back by itself; any other client receives it as `deviceToken` and presents it on later sign-ins in `X-Device-Token`. A sign-in from a known device is not held by the lockouts that wrong PINs from elsewhere cause; its own wrong PINs are counted against the token. A token that is not valid for the badge is ignored.
  * @summary Role-aware login
  */
+export const LoginHeader = zod.object({
+  "X-Device-Token": zod
+    .string()
+    .optional()
+    .describe(
+      "The `deviceToken` from this device's last successful sign-in to this badge.",
+    ),
+});
+
 export const loginBodyPinMin = 4;
 export const loginBodyPinMax = 12;
 
@@ -73,6 +83,12 @@ export const LoginResponse = zod.object({
   token: zod.string(),
   refreshToken: zod.string().optional(),
   expiresAt: zod.coerce.date().optional(),
+  deviceToken: zod
+    .string()
+    .optional()
+    .describe(
+      "Sign-in only: known-device token for this badge, valid for 90 days. Absent for a browser cookie session, which receives it as a cookie instead. Keep it per badge and send it in `X-Device-Token` at the next sign-in.",
+    ),
 });
 
 /**
@@ -168,6 +184,12 @@ export const GetCurrentUserResponse = zod.object({
   token: zod.string(),
   refreshToken: zod.string().optional(),
   expiresAt: zod.coerce.date().optional(),
+  deviceToken: zod
+    .string()
+    .optional()
+    .describe(
+      "Sign-in only: known-device token for this badge, valid for 90 days. Absent for a browser cookie session, which receives it as a cookie instead. Keep it per badge and send it in `X-Device-Token` at the next sign-in.",
+    ),
 });
 
 /**

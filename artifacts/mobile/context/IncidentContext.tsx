@@ -3,6 +3,7 @@ import { demoAccountsEnabled } from "@/services/apiConfig";
 import * as Network from "expo-network";
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useAgencyRecordSync } from "@/hooks/useAgencyRecordSync";
+import { useStaffData } from "@/hooks/useStaffData";
 import { uploadRecordFile } from "@/services/agencyRecordRepository";
 import { useAuth } from "@/context/AuthContext";
 import { submitCitizenReport } from "@/services/reportRepository";
@@ -515,14 +516,14 @@ export function groupProbableCauses(type: IncidentType | null) {
 }
 
 export function IncidentProvider({ children }: { children: React.ReactNode }) {
-  const [incidents, setIncidents] = useState<Incident[]>(SEED_INCIDENTS);
+  // Empty until an officer signs in, and again after sign-out (useStaffData below).
+  const [incidents, setIncidents] = useState<Incident[]>([]);
   const [pendingCount, setPendingCount] = useState(0);
   const [isOffline, setIsOffline] = useState(false);
   const [draft, setDraft] = useState<DraftReport>(DEFAULT_DRAFT);
   const syncTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
-    load();
     void Network.getNetworkStateAsync().then((state) => setIsOffline(!state.isConnected));
     syncTimer.current = setInterval(async () => {
       const state = await Network.getNetworkStateAsync();
@@ -533,9 +534,10 @@ export function IncidentProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  async function load() {
+  async function load(isCurrent: () => boolean) {
     try {
       const stored = await AsyncStorage.getItem(STORAGE_KEY);
+      if (!isCurrent()) return;
       const parsed = stored ? (JSON.parse(stored) as Incident[]) : [];
       if (Array.isArray(parsed) && parsed.length > 0) {
         const storedIds = new Set(parsed.map((i) => i.id));
@@ -556,6 +558,22 @@ export function IncidentProvider({ children }: { children: React.ReactNode }) {
       setPendingCount(0);
     }
   }
+
+  function clear() {
+    // The ref as well: a photo upload that finishes after sign-out looks its
+    // incident up there, and must find nothing to write back.
+    incidentsRef.current = [];
+    setIncidents([]);
+    setPendingCount(0);
+    setDraft(DEFAULT_DRAFT);
+  }
+
+  // Sign-out first gives incidents queued without network one more try.
+  const syncPendingRef = useRef(syncPending);
+  syncPendingRef.current = syncPending;
+  useStaffData(load, clear, async () => {
+    if (incidentsRef.current.some((incident) => incident.pendingSync)) await syncPendingRef.current();
+  });
 
   const { saved, removed } = useAgencyRecordSync<Incident>("incident", "frsc", incidents, (merge) =>
     setIncidents((current) => {

@@ -300,13 +300,18 @@ export default function ReferralsScreen() {
                   Referred by {selected.createdByName} · {relativeTime(selected.createdAt)}
                 </Text>
 
-                <TouchableOpacity
-                  onPress={() => openRecord(selected)}
-                  style={[styles.openBtn, { borderColor: agencyColor }]}
-                >
-                  <Feather name="external-link" size={15} color={agencyColor} />
-                  <Text style={[styles.openBtnText, { color: agencyColor }]}>Open full record</Text>
-                </TouchableOpacity>
+                {/* The full record stays with the agency that sent it (the
+                    receiver gets the summary above); stolen-vehicle alerts
+                    are public. */}
+                {selected.fromAgency === agency || selected.recordType === "theft_report" ? (
+                  <TouchableOpacity
+                    onPress={() => openRecord(selected)}
+                    style={[styles.openBtn, { borderColor: agencyColor }]}
+                  >
+                    <Feather name="external-link" size={15} color={agencyColor} />
+                    <Text style={[styles.openBtnText, { color: agencyColor }]}>Open full record</Text>
+                  </TouchableOpacity>
+                ) : null}
 
                 {/* Notes thread */}
                 <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>NOTES</Text>

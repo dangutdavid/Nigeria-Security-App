@@ -14,6 +14,7 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { StaffScreenGate } from "@/components/StaffScreenGate";
 import { AgencyProvider } from "@/context/AgencyContext";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { CrimeReportProvider } from "@/context/CrimeReportContext";
@@ -54,7 +55,11 @@ function RootLayoutNav() {
   }, [router]);
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack
+      screenOptions={{ headerShown: false }}
+      // One check for every staff screen below: is it this user's agency's?
+      screenLayout={({ route, children }) => <StaffScreenGate screen={route.name}>{children}</StaffScreenGate>}
+    >
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="login" options={{ headerShown: false }} />
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -84,7 +89,9 @@ function RootLayoutNav() {
       {/* Staff screens. A signed-out visitor who opens one of these addresses
           is sent to the home screen, so records kept on the device stay
           unseen. Open while the saved session is still being read, so a
-          signed-in user who refreshes the page keeps their place. */}
+          signed-in user who refreshes the page keeps their place; until
+          then StaffScreenGate draws nothing, and afterwards it turns away
+          staff of another agency. */}
       <Stack.Protected guard={isLoading || !!user}>
         <Stack.Screen
           name="report"

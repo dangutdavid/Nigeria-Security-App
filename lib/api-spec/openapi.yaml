@@ -49,7 +49,23 @@ paths:
       operationId: login
       tags: [auth]
       summary: Role-aware login
+      description: >-
+        After a correct PIN the server issues a known-device token bound to the
+        badge. A browser that asks for a cookie session (`X-Session: cookie`)
+        receives it as an HttpOnly cookie and sends it back by itself; any other
+        client receives it as `deviceToken` and presents it on later sign-ins in
+        `X-Device-Token`. A sign-in from a known device is not held by the
+        lockouts that wrong PINs from elsewhere cause; its own wrong PINs are
+        counted against the token. A token that is not valid for the badge is
+        ignored.
       security: []
+      parameters:
+        - name: X-Device-Token
+          in: header
+          required: false
+          description: The `deviceToken` from this device's last successful sign-in to this badge.
+          schema:
+            type: string
       requestBody:
         required: true
         content:
@@ -1364,6 +1380,13 @@ components:
         expiresAt:
           type: string
           format: date-time
+        deviceToken:
+          type: string
+          description: >-
+            Sign-in only: known-device token for this badge, valid for 90
+            days. Absent for a browser cookie session, which receives it as a
+            cookie instead. Keep it per badge and send it in `X-Device-Token`
+            at the next sign-in.
       required: [user, token]
     CitizenReportSubmitRequest:
       type: object

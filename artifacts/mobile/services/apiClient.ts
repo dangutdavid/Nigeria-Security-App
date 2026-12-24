@@ -45,6 +45,8 @@ export function setMobileAuthTokenGetter(getter: AuthTokenGetter | null) {
 // Bearer token persistence is delegated to services/authToken.ts, which prefers
 // expo-secure-store (device keychain/keystore) and falls back to AsyncStorage.
 export { saveAuthToken, getAuthToken, clearAuthToken, hasAuthToken } from "@/services/authToken";
+// Known-device tokens live there too: one per badge, kept across sign-outs.
+export { getDeviceToken, saveDeviceToken } from "@/services/authToken";
 
 /** Set when a sign-out could not reach the server; see authRepository.retryPendingLogout. */
 export const LOGOUT_PENDING_KEY = "@security_logout_pending";

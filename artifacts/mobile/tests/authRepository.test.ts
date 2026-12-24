@@ -5,21 +5,42 @@ vi.mock("@/services/apiClient", () => ({
   mobileApiFetch: vi.fn(),
   setMobileApiToken: vi.fn(async () => {}),
   hasAuthToken: vi.fn(async () => false),
+  getDeviceToken: vi.fn(async () => null),
+  saveDeviceToken: vi.fn(async () => {}),
 }));
 vi.mock("@/services/apiConfig", () => ({
   shouldUseApi: vi.fn(() => true),
 }));
 
-import { mobileApiFetch, setMobileApiToken } from "@/services/apiClient";
+// A stand-in phone for the storage tests at the end: a keystore, and the
+// platform the code believes it runs on.
+const phone = vi.hoisted(() => ({ platform: { OS: "android" }, keystore: new Map<string, string>() }));
+vi.mock("react-native", () => ({ Platform: phone.platform }));
+vi.mock("expo-secure-store", () => ({
+  isAvailableAsync: async () => true,
+  getItemAsync: async (key: string) => phone.keystore.get(key) ?? null,
+  setItemAsync: async (key: string, value: string) => void phone.keystore.set(key, value),
+  deleteItemAsync: async (key: string) => void phone.keystore.delete(key),
+}));
+vi.mock("@react-native-async-storage/async-storage", () => ({
+  default: { getItem: async () => null, setItem: async () => {}, removeItem: async () => {} },
+}));
+
+import { getDeviceToken, mobileApiFetch, saveDeviceToken, setMobileApiToken } from "@/services/apiClient";
 import { shouldUseApi } from "@/services/apiConfig";
-import { establishApiSession } from "@/services/authRepository";
+import { establishApiSession, login } from "@/services/authRepository";
+import * as authToken from "@/services/authToken";
 
 const fetchMock = vi.mocked(mobileApiFetch);
 const useApiMock = vi.mocked(shouldUseApi);
+const storedDeviceToken = vi.mocked(getDeviceToken);
 
 beforeEach(() => {
   vi.clearAllMocks();
   useApiMock.mockReturnValue(true);
+  storedDeviceToken.mockResolvedValue(null);
+  phone.platform.OS = "android";
+  phone.keystore.clear();
 });
 
 describe("establishApiSession — server is the login authority", () => {
@@ -80,5 +101,96 @@ describe("establishApiSession — server is the login authority", () => {
     const outcome = await establishApiSession("FO-001", "1234", "frsc");
     expect(outcome.status).toBe("unreachable");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("known-device token at sign-in", () => {
+  const signedIn = (data: Record<string, unknown>) => ({ ok: true, status: 200, fromApi: true, data }) as never;
+
+  it("presents the token kept for that badge and keeps the new one the server hands back", async () => {
+    storedDeviceToken.mockResolvedValue("device-old");
+    fetchMock.mockResolvedValue(signedIn({ token: "server-token", user: { id: "u1" }, deviceToken: "device-new" }));
+
+    await establishApiSession("FO-001", "1234", "frsc");
+    expect(storedDeviceToken).toHaveBeenCalledWith("FO-001");
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.objectContaining({ path: "/auth/login", headers: { "X-Device-Token": "device-old" } }),
+    );
+    expect(saveDeviceToken).toHaveBeenCalledWith("FO-001", "device-new");
+  });
+
+  it("keeps the token handed over at the PIN step of a two-step sign-in", async () => {
+    fetchMock.mockResolvedValue(signedIn({ mfaRequired: true, challengeToken: "challenge.sig", methods: ["totp"], deviceToken: "device-new" }));
+    const outcome = await establishApiSession("SV-042", "1234", "frsc");
+    expect(outcome.status).toBe("mfa_required");
+    expect(saveDeviceToken).toHaveBeenCalledWith("SV-042", "device-new");
+  });
+
+  it("sends no token when none is kept, and keeps none when the server sends none or refuses", async () => {
+    // What a browser cookie session answers: the token travels in a cookie.
+    fetchMock.mockResolvedValue(signedIn({ token: "cookie", user: { id: "u1" } }));
+    await establishApiSession("FO-001", "1234", "frsc");
+    expect(fetchMock.mock.calls[0][0].headers).toBeUndefined();
+
+    storedDeviceToken.mockResolvedValue("device-old");
+    fetchMock.mockResolvedValue({ ok: false, status: 401, error: "bad", shouldFallback: true } as never);
+    await establishApiSession("FO-001", "9999", "frsc");
+    expect(saveDeviceToken).not.toHaveBeenCalled();
+  });
+
+  it("does the same on the repository's own sign-in call", async () => {
+    storedDeviceToken.mockResolvedValue("device-old");
+    fetchMock.mockResolvedValue(signedIn({ token: "server-token", user: { id: "u1" }, deviceToken: "device-new" }));
+    expect(await login("NPF-042", "1234", "police")).toBe("ok");
+    expect(fetchMock.mock.calls[0][0].headers).toEqual({ "X-Device-Token": "device-old" });
+    expect(saveDeviceToken).toHaveBeenCalledWith("NPF-042", "device-new");
+  });
+});
+
+describe("known-device token storage", () => {
+  it("keeps one token per badge in the keystore, whatever the badge's letter case", async () => {
+    await authToken.saveDeviceToken("FO-001", "token-a");
+    await authToken.saveDeviceToken("NPF-042", "token-b");
+    await authToken.saveDeviceToken(" fo-001 ", "token-a2");
+    expect(await authToken.getDeviceToken("FO-001")).toBe("token-a2");
+    expect(await authToken.getDeviceToken("npf-042")).toBe("token-b");
+    expect(await authToken.getDeviceToken("SV-042")).toBeNull();
+    expect([...phone.keystore.keys()]).toEqual(["security_api_device_tokens_v1"]);
+  });
+
+  it("survives sign-out", async () => {
+    await authToken.saveAuthToken("session");
+    await authToken.saveDeviceToken("FO-001", "token-a");
+    await authToken.clearAuthToken();
+    expect(await authToken.getAuthToken()).toBeNull();
+    expect(await authToken.getDeviceToken("FO-001")).toBe("token-a");
+  });
+
+  it("keeps only the five badges that signed in most recently", async () => {
+    for (let i = 1; i <= 6; i += 1) await authToken.saveDeviceToken(`FO-00${i}`, `token-${i}`);
+    // Signing in again counts as recent: FO-002 moves to the back of the queue.
+    await authToken.saveDeviceToken("FO-002", "token-2b");
+    await authToken.saveDeviceToken("FO-007", "token-7");
+    expect(await authToken.getDeviceToken("FO-001")).toBeNull();
+    expect(await authToken.getDeviceToken("FO-003")).toBeNull();
+    expect(await authToken.getDeviceToken("FO-002")).toBe("token-2b");
+    for (const i of [4, 5, 6, 7]) expect(await authToken.getDeviceToken(`FO-00${i}`)).toBe(`token-${i}`);
+  });
+
+  it("reads a damaged store as empty instead of failing the sign-in", async () => {
+    phone.keystore.set("security_api_device_tokens_v1", "{not json");
+    expect(await authToken.getDeviceToken("FO-001")).toBeNull();
+    await authToken.saveDeviceToken("FO-001", "token-a");
+    expect(await authToken.getDeviceToken("FO-001")).toBe("token-a");
+  });
+
+  it("stores and returns nothing in a browser", async () => {
+    await authToken.saveDeviceToken("FO-001", "token-a");
+    phone.platform.OS = "web";
+    expect(await authToken.getDeviceToken("FO-001")).toBeNull();
+    await authToken.saveDeviceToken("NPF-042", "token-b");
+    phone.platform.OS = "android";
+    expect(await authToken.getDeviceToken("NPF-042")).toBeNull();
+    expect(await authToken.getDeviceToken("FO-001")).toBe("token-a");
   });
 });

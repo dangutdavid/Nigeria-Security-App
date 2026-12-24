@@ -6,7 +6,14 @@ import type {
   User,
 } from "@/context/AuthContext";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { LOGOUT_PENDING_KEY, hasAuthToken, mobileApiFetch, setMobileApiToken } from "@/services/apiClient";
+import {
+  LOGOUT_PENDING_KEY,
+  getDeviceToken,
+  hasAuthToken,
+  mobileApiFetch,
+  saveDeviceToken,
+  setMobileApiToken,
+} from "@/services/apiClient";
 import { shouldUseApi } from "@/services/apiConfig";
 
 export interface AuthRepositoryLocalAdapter {
@@ -28,6 +35,8 @@ interface LoginResponse {
   smsMaskedPhone?: string | null;
   /** Role requires 2FA but none is set up: the session can only enrol. */
   mfaEnrollmentRequired?: boolean;
+  /** Proof for the next sign-in that this device already knows the badge. */
+  deviceToken?: string;
 }
 
 export type MfaMethod = "totp" | "sms" | "recovery";
@@ -50,6 +59,27 @@ export type ApiSessionOutcome =
   | { status: "rejected"; reason: "invalid" | "inactive" }
   | { status: "unreachable" };
 
+/**
+ * Send the badge and PIN, as a device the badge already knows where it is one.
+ * The server keeps a known device out of the lockouts that strangers' wrong
+ * PINs cause, and hands over a fresh token whenever the PIN is right (also
+ * when a second step follows). The token is kept per badge and is not cleared
+ * at sign-out. A browser stores none: see services/authToken.ts.
+ */
+async function postLogin(badgeNumber: string, pin: string, agency?: AgencyType, timeoutMs?: number) {
+  const deviceToken = await getDeviceToken(badgeNumber);
+  const api = await mobileApiFetch<LoginResponse, { badgeNumber: string; pin: string; agency?: AgencyType }>({
+    method: "POST",
+    path: "/auth/login",
+    body: { badgeNumber, pin, agency },
+    headers: deviceToken ? { "X-Device-Token": deviceToken } : undefined,
+    withSessionCookie: true,
+    timeoutMs,
+  });
+  if (api.ok && api.data.deviceToken) await saveDeviceToken(badgeNumber, api.data.deviceToken);
+  return api;
+}
+
 export async function establishApiSession(
   badgeNumber: string,
   pin: string,
@@ -57,14 +87,8 @@ export async function establishApiSession(
   options: { timeoutMs?: number } = {},
 ): Promise<ApiSessionOutcome> {
   if (!shouldUseApi()) return { status: "unreachable" };
-  const api = await mobileApiFetch<LoginResponse, { badgeNumber: string; pin: string; agency?: AgencyType }>({
-    method: "POST",
-    path: "/auth/login",
-    body: { badgeNumber, pin, agency },
-    withSessionCookie: true,
-    // Short timeout so a slow/unreachable backend never blocks offline login.
-    timeoutMs: options.timeoutMs ?? 4000,
-  });
+  // Short timeout so a slow/unreachable backend never blocks offline login.
+  const api = await postLogin(badgeNumber, pin, agency, options.timeoutMs ?? 4000);
   if (api.ok && api.data.mfaRequired && api.data.challengeToken) {
     return {
       status: "mfa_required",
@@ -171,12 +195,7 @@ export async function login(
   agency?: AgencyType,
   local: AuthRepositoryLocalAdapter = {},
 ): Promise<LoginResult> {
-  const api = await mobileApiFetch<LoginResponse, { badgeNumber: string; pin: string; agency?: AgencyType }>({
-    method: "POST",
-    path: "/auth/login",
-    body: { badgeNumber, pin, agency },
-    withSessionCookie: true,
-  });
+  const api = await postLogin(badgeNumber, pin, agency);
 
   if (api.ok && api.data.user) {
     await setMobileApiToken(api.data.token ?? null);

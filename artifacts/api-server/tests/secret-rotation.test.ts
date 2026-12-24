@@ -65,4 +65,22 @@ describe("AUTH_SECRET rotation", () => {
     const finished = await authModule({ AUTH_SECRET: NEW_SECRET });
     expect(finished.verifyPayloadSignature("evidence:abc:123", signature)).toBe(false);
   });
+
+  it("signatures made for one purpose rotate the same way and pass for nothing else", async () => {
+    const oldAuth = await authModule({ AUTH_SECRET: OLD_SECRET });
+    const signature = oldAuth.signForPurpose("known-device-token", "payload");
+    expect(oldAuth.verifyForPurpose("known-device-token", "payload", signature)).toBe(true);
+    expect(oldAuth.verifyForPurpose("another-purpose", "payload", signature)).toBe(false);
+    // Neither a plain signature nor a session token is made with the derived key.
+    expect(oldAuth.verifyPayloadSignature("payload", signature)).toBe(false);
+    expect(oldAuth.verifyForPurpose("known-device-token", "payload", oldAuth.signPayload("payload"))).toBe(false);
+    expect(oldAuth.verifyToken(`payload.${signature}`)).toBeNull();
+
+    const rotated = await authModule({ AUTH_SECRET: NEW_SECRET, AUTH_SECRET_PREVIOUS: OLD_SECRET });
+    expect(rotated.verifyForPurpose("known-device-token", "payload", signature)).toBe(true);
+    expect(rotated.signForPurpose("known-device-token", "payload")).not.toBe(signature);
+
+    const finished = await authModule({ AUTH_SECRET: NEW_SECRET });
+    expect(finished.verifyForPurpose("known-device-token", "payload", signature)).toBe(false);
+  });
 });

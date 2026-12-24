@@ -1,6 +1,6 @@
 import { BlurView } from "expo-blur";
 import { Feather } from "@expo/vector-icons";
-import { Redirect, Tabs } from "expo-router";
+import { Redirect, Tabs, useSegments } from "expo-router";
 import React from "react";
 import { Platform, StyleSheet, View, useColorScheme } from "react-native";
 import { useColors } from "@/hooks/useColors";
@@ -11,6 +11,9 @@ const FALLBACK_PRIMARY = "#1A3A6C";
 
 export default function PoliceTabLayout() {
   const { user, isLoading } = useAuth();
+  // The screen being opened ("map", "profile", ...): a user who belongs
+  // elsewhere is sent to the screen of that name in their own workspace.
+  const screen = (useSegments() as string[])[1];
   const colors = useColors();
   const { primary: PRIMARY } = useAgencyBrand("police", { primary: FALLBACK_PRIMARY });
   const colorScheme = useColorScheme();
@@ -22,7 +25,7 @@ export default function PoliceTabLayout() {
   // Not "/": from inside this group that address means this group's own home,
   // which sends a signed-out visitor straight back here, round and round.
   if (!user) return <Redirect href="/logout" />;
-  if (user.agency !== "police") return <Redirect href={routeAwayFrom("/(police)", user) as any} />;
+  if (user.agency !== "police") return <Redirect href={routeAwayFrom("/(police)", user, screen) as any} />;
 
   return (
     <Tabs

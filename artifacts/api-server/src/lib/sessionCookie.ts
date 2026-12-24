@@ -16,27 +16,32 @@ import { TOKEN_TTL_MS } from "./auth";
 const COOKIE = "nsa_session";
 export const COOKIE_SESSION_MARKER = "cookie";
 
-function wantsCookieSession(req: Request): boolean {
+export function wantsCookieSession(req: Request): boolean {
   return req.header("x-session") === COOKIE_SESSION_MARKER;
 }
 
-const cookieOptions = () => ({
+export const cookieOptions = () => ({
   httpOnly: true,
   secure: process.env["NODE_ENV"] === "production",
   sameSite: "strict" as const,
   path: "/api",
 });
 
+/** A cookie's value, honoured only on a request that asks for a cookie session. */
+export function cookieFromRequest(req: Request, cookie: string): string | null {
+  if (!wantsCookieSession(req)) return null;
+  for (const part of (req.header("cookie") ?? "").split(";")) {
+    const [name, ...value] = part.trim().split("=");
+    if (name === cookie) return value.join("=") || null;
+  }
+  return null;
+}
+
 /** The session token a request presents: bearer header first, else the cookie. */
 export function tokenFromRequest(req: Request): string | null {
   const header = req.header("authorization");
   if (header?.startsWith("Bearer ")) return header.slice("Bearer ".length).trim() || null;
-  if (!wantsCookieSession(req)) return null;
-  for (const part of (req.header("cookie") ?? "").split(";")) {
-    const [name, ...value] = part.trim().split("=");
-    if (name === COOKIE) return value.join("=") || null;
-  }
-  return null;
+  return cookieFromRequest(req, COOKIE);
 }
 
 /**

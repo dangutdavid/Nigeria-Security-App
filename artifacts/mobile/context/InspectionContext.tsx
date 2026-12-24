@@ -1,7 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { demoAccountsEnabled } from "@/services/apiConfig";
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useState } from "react";
 import { useAgencyRecordSync } from "@/hooks/useAgencyRecordSync";
+import { useStaffData } from "@/hooks/useStaffData";
 
 export type InspectionResult = "pass" | "fail" | "conditional";
 export type ItemStatus = "pass" | "fail" | "na";
@@ -308,23 +309,28 @@ export function InspectionProvider({ children }: { children: React.ReactNode }) 
     }),
   );
 
-  useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY).then((val) => {
-      if (val) {
-        try {
-          const stored: InspectionReport[] = JSON.parse(val);
-          const ids = new Set(stored.map((r) => r.id));
-          const merged = [...stored, ...SEED_INSPECTIONS.filter((s) => !ids.has(s.id))];
-          setInspections(merged);
-        } catch {
+  // Held only while someone is signed in: read at sign-in, emptied at sign-out.
+  useStaffData(
+    (isCurrent) => {
+      void AsyncStorage.getItem(STORAGE_KEY).then((val) => {
+        if (!isCurrent()) return;
+        if (val) {
+          try {
+            const stored: InspectionReport[] = JSON.parse(val);
+            const ids = new Set(stored.map((r) => r.id));
+            const merged = [...stored, ...SEED_INSPECTIONS.filter((s) => !ids.has(s.id))];
+            setInspections(merged);
+          } catch {
+            setInspections(SEED_INSPECTIONS);
+          }
+        } else {
           setInspections(SEED_INSPECTIONS);
+          void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(SEED_INSPECTIONS));
         }
-      } else {
-        setInspections(SEED_INSPECTIONS);
-        void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(SEED_INSPECTIONS));
-      }
-    });
-  }, []);
+      });
+    },
+    () => setInspections([]),
+  );
 
   const addInspection = useCallback(async (data: Omit<InspectionReport, "id" | "certNumber" | "inspectedAt">): Promise<InspectionReport> => {
     const report: InspectionReport = {

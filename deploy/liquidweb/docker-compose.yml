@@ -3,7 +3,11 @@
 # database onto its own server when load requires it.
 #
 #   Internet ──443──► caddy (TLS, HSTS, headers) ──► api ──► postgres / redis
-#                                                      (internal network only)
+#                       │                              (internal network only)
+#                       └─► /srv/nsa/web (the browser version, static files)
+#
+# The browser version and the API share one address, so the page keeps its
+# session in an HttpOnly cookie. web-release.sh installs the web build.
 #
 # Secrets come from ./secrets/*.env (chmod 600, never committed).
 name: nsa
@@ -22,6 +26,9 @@ services:
     ports: ["80:80", "443:443"]
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # The whole directory, not the "current" link inside it: a link mounted
+      # on its own would stay on the build it pointed to when Caddy started.
+      - /srv/nsa/web:/srv/web:ro
       - caddy_data:/data
       - caddy_config:/config
     environment:

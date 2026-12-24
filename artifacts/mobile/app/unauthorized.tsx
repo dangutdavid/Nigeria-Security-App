@@ -11,14 +11,15 @@ export default function UnauthorizedScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
   const workspaceRoute = routeForUser(user);
   const hasWorkspace = workspaceRoute !== "/unauthorized";
 
-  async function handleSignOut() {
-    await logout();
-    router.replace("/");
+  // The sign-out screen does the signing out: it also asks what to do with
+  // records that have not been uploaded yet.
+  function handleSignOut() {
+    router.replace("/logout");
   }
 
   return (

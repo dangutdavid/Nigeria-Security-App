@@ -1,0 +1,16 @@
+# Used instead of the root .dockerignore when building web.Dockerfile (the root
+# one leaves artifacts/mobile out, which this build needs).
+**/node_modules
+**/dist
+**/.expo
+**/coverage
+**/.git
+**/*.log
+# A developer's local settings must never reach a production build.
+**/.env*
+.dev-stack
+deploy
+docs
+attached_assets
+artifacts/api-server
+artifacts/mockup-sandbox

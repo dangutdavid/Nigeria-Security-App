@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -14,11 +14,11 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAgency } from "@/context/AgencyContext";
-import { useAuth, UserRole, UserStatus } from "@/context/AuthContext";
+import { routeForUser, useAuth, UserRole, UserStatus } from "@/context/AuthContext";
 import { minPinLength, newPinProblem } from "@/services/apiConfig";
 import { confirmAction, notify } from "@/utils/confirm";
 import { useColors } from "@/hooks/useColors";
-import { assignableRoles } from "@/lib/permissions";
+import { assignableRoles, isAdminRole } from "@/lib/permissions";
 import * as userRepo from "@/services/userRepository";
 
 const ROLE_OPTIONS: { label: string; value: UserRole; color: string }[] = [
@@ -245,6 +245,12 @@ export default function UserFormScreen() {
   const canDelete =
     isEditing && isCommander && editTarget?.id !== currentUser?.id;
   const canEditRole = isCommander;
+
+  // A supervisor manages their own agency only: an address that names another
+  // agency's officer is turned away like any screen that is not theirs.
+  if (currentUser && editTarget && !isAdminRole(currentUser.role) && editTarget.agency !== currentUser.agency) {
+    return <Redirect href={routeForUser(currentUser) as any} />;
+  }
 
   return (
     <KeyboardAvoidingView

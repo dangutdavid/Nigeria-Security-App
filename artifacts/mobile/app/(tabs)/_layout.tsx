@@ -1,13 +1,13 @@
 import { BlurView } from "expo-blur";
 import { isLiquidGlassAvailable } from "expo-glass-effect";
-import { Redirect, Tabs } from "expo-router";
+import { Redirect, Tabs, useSegments } from "expo-router";
 import { Icon, Label, NativeTabs } from "expo-router/unstable-native-tabs";
 import { SymbolView } from "expo-symbols";
 import { Feather } from "@expo/vector-icons";
 import React, { useMemo } from "react";
 import { Platform, StyleSheet, View, useColorScheme } from "react-native";
 import { useColors } from "@/hooks/useColors";
-import { routeForUser, useAuth } from "@/context/AuthContext";
+import { routeAwayFrom, useAuth } from "@/context/AuthContext";
 import { useIncidents } from "@/context/IncidentContext";
 
 function NativeTabLayout() {
@@ -157,12 +157,15 @@ function ClassicTabLayout() {
 
 export default function TabLayout() {
   const { user, isLoading } = useAuth();
+  // The screen being opened ("map", "profile", ...): a user who belongs
+  // elsewhere is sent to the screen of that name in their own workspace.
+  const screen = (useSegments() as string[])[1];
 
   if (isLoading) return null;
   // Not "/": from inside this group that address means this group's own home,
   // which sends a signed-out visitor straight back here, round and round.
   if (!user) return <Redirect href="/logout" />;
-  if (user.agency !== "frsc") return <Redirect href={routeForUser(user) as any} />;
+  if (user.agency !== "frsc") return <Redirect href={routeAwayFrom("/(tabs)", user, screen) as any} />;
 
   if (isLiquidGlassAvailable()) {
     return <NativeTabLayout />;

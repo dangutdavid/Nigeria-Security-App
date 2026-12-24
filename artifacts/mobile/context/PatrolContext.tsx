@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useState } from "react";
+import { useStaffData } from "@/hooks/useStaffData";
 import { endDutyOnApi, startDutyOnApi } from "@/services/dutyRepository";
 
 export type PatrolStatus = "off_duty" | "on_duty" | "on_break";
@@ -56,16 +57,19 @@ export function PatrolProvider({ children }: { children: React.ReactNode }) {
   const [sessions, setSessions] = useState<PatrolSession[]>([]);
   const [activeSession, setActiveSession] = useState<PatrolSession | null>(null);
 
-  useEffect(() => {
-    load();
-  }, []);
+  // Held only while someone is signed in: read at sign-in, emptied at sign-out.
+  useStaffData(load, () => {
+    setSessions([]);
+    setActiveSession(null);
+  });
 
-  async function load() {
+  async function load(isCurrent: () => boolean) {
     try {
       const [storedSessions, storedActive] = await Promise.all([
         AsyncStorage.getItem(PATROL_STORAGE_KEY),
         AsyncStorage.getItem(ACTIVE_PATROL_KEY),
       ]);
+      if (!isCurrent()) return;
       if (storedSessions) setSessions(JSON.parse(storedSessions));
       if (storedActive) setActiveSession(JSON.parse(storedActive));
     } catch {

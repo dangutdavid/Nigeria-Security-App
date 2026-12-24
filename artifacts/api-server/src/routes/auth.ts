@@ -24,6 +24,7 @@ import { rateLimit } from "../lib/rateLimit";
 import { deliverOtp } from "../lib/pushDispatch";
 import { getAuth, requireAuth } from "../middlewares/authMiddleware";
 import { clearSessionCookie, issueSession, tokenFromRequest } from "../lib/sessionCookie";
+import { claimKnownDevice, issueDeviceToken, returnDeviceAttempt } from "../lib/deviceToken";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
@@ -44,14 +45,18 @@ const otpLimiter = rateLimit({
 });
 
 // POST /api/auth/login — badge + PIN login (DB-backed or demo). Returns a bearer
-// token + user. PIN hashes are never returned.
+// token + user, and a known-device token for later sign-ins (deviceToken.ts).
+// PIN hashes are never returned.
 router.post("/auth/login", loginLimiter, async (req, res) => {
   const result = AuthLoginSchema.safeParse(req.body);
   if (!result.success) {
     res.status(400).json({ error: "Validation failed", issues: result.error.flatten() });
     return;
   }
-  if (await isLockedOut(result.data.badgeNumber, req.ip)) {
+  // A device that has signed in to this badge before is judged on its own
+  // count, so guesses made elsewhere cannot keep its officer out (deviceToken.ts).
+  const device = await claimKnownDevice(req, result.data.badgeNumber);
+  if (!device && (await isLockedOut(result.data.badgeNumber, req.ip))) {
     res.setHeader("Retry-After", String(lockoutMinutes() * 60));
     res.status(429).json({
       error: `Too many failed attempts. This account is locked for ${lockoutMinutes()} minutes.`,
@@ -59,9 +64,23 @@ router.post("/auth/login", loginLimiter, async (req, res) => {
     });
     return;
   }
-  const outcome = await authenticate(result.data.badgeNumber, result.data.pin, result.data.agency);
+  let outcome: Awaited<ReturnType<typeof authenticate>>;
+  try {
+    outcome = await authenticate(result.data.badgeNumber, result.data.pin, result.data.agency);
+  } catch (error) {
+    // The PIN was never checked, so the attempt does not count against the device.
+    if (device) await returnDeviceAttempt(device);
+    throw error;
+  }
   if (!outcome.ok) {
-    if (await recordLoginFailure(result.data.badgeNumber, req.ip)) {
+    if (device?.lastAttempt) {
+      recordAuditEvent({
+        type: "auth",
+        title: "Known device no longer trusted",
+        detail: `A device known to badge ${result.data.badgeNumber.toUpperCase()} used up its failed sign-ins`,
+        severity: "critical",
+      });
+    } else if (!device && (await recordLoginFailure(result.data.badgeNumber, req.ip))) {
       recordAuditEvent({
         type: "auth",
         title: "Account locked",
@@ -83,7 +102,8 @@ router.post("/auth/login", loginLimiter, async (req, res) => {
     return;
   }
   const { user } = outcome;
-  await clearLoginFailures(result.data.badgeNumber, req.ip);
+  if (device) await returnDeviceAttempt(device);
+  else await clearLoginFailures(result.data.badgeNumber, req.ip);
   if (!(await isAgencyActive(user.agency))) {
     recordAuditEvent({
       type: "auth",
@@ -104,10 +124,17 @@ router.post("/auth/login", loginLimiter, async (req, res) => {
     actorAgency: user.agency,
   });
   // Second factor: an enrolled user gets a short-lived challenge, not a session.
+  // The PIN was right either way, so the device is known to the badge from here on.
   const mfa = await getMfaStatusForLogin(user.id, user.role);
   if (mfa.enrolled) {
     const { challengeToken, methods } = createChallenge(user, mfa);
-    res.json({ mfaRequired: true, challengeToken, methods, smsMaskedPhone: mfa.smsMaskedPhone });
+    res.json({
+      mfaRequired: true,
+      challengeToken,
+      methods,
+      smsMaskedPhone: mfa.smsMaskedPhone,
+      ...issueDeviceToken(req, res, result.data.badgeNumber),
+    });
     return;
   }
   // Role requires MFA but none enrolled yet: a restricted session that can
@@ -120,6 +147,7 @@ router.post("/auth/login", loginLimiter, async (req, res) => {
     role: user.role,
     capabilities: enrollmentRequired ? [] : capabilitiesForRole(user.role),
     ...(enrollmentRequired ? { mfaEnrollmentRequired: true } : {}),
+    ...issueDeviceToken(req, res, result.data.badgeNumber),
   });
 });
 

@@ -88,3 +88,30 @@ export function ephemeralIncrement(key: string, ttlMs: number): Promise<number> 
     },
   );
 }
+
+// One step, so a counter that has just expired is not brought back as -1
+// with no expiry.
+const DECREMENT_SCRIPT = `
+local count = redis.call('DECR', KEYS[1])
+if count <= 0 then
+  redis.call('DEL', KEYS[1])
+end
+return count
+`;
+
+/**
+ * Take one back from a counter. Its expiry does not change, and a counter
+ * back at zero is removed, so nothing is kept for counts that came to nothing.
+ */
+export function ephemeralDecrement(key: string): Promise<void> {
+  return viaRedis(
+    async (r) => void (await r.eval(DECREMENT_SCRIPT, 1, `eph:${key}`)),
+    () => {
+      const count = Number(memGet(key) ?? 0) - 1;
+      const hit = memory.get(key);
+      if (!hit) return;
+      if (count <= 0) memory.delete(key);
+      else hit.value = String(count);
+    },
+  );
+}

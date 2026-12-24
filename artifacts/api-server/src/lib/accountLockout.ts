@@ -13,8 +13,13 @@ import { addressGroup, envInt } from "./rateLimit";
  *
  * Applied to unknown badges too, so a lock never reveals whether an account
  * exists. Shared across instances via Redis.
+ *
+ * A device that has signed in to the badge before is not held by either lock:
+ * see deviceToken.ts.
  */
 const threshold = () => envInt("LOCKOUT_THRESHOLD", 10);
+/** Wrong PINs allowed before a lock; a known device gets the same number (deviceToken.ts). */
+export const lockoutThreshold = threshold;
 const globalThreshold = () => Math.max(envInt("LOCKOUT_GLOBAL_THRESHOLD", 50), threshold());
 const lockMs = () => envInt("LOCKOUT_MINUTES", 15) * 60 * 1000;
 

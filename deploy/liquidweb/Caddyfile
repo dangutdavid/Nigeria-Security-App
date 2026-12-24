@@ -5,26 +5,99 @@
 	}
 }
 
+# One address for the browser version of the app and for the API. The page can
+# keep its session in an HttpOnly cookie only when the API is on the page's own
+# origin, so the two must not be split across addresses.
 {$API_DOMAIN} {
 	# TLS: automatic Let's Encrypt certificates, TLS 1.2+ (Caddy defaults).
 	encode gzip
 	request_body {
-		max_size 26MB   # evidence uploads; the API enforces its own per-type limits
+		max_size 26MB # evidence uploads; the API enforces its own per-type limits
 	}
+	# Sent with every response. The API sends some of these too; this block is
+	# applied as the response leaves, so it replaces the API's copy and no
+	# header goes out twice.
 	header {
 		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
 		Referrer-Policy "no-referrer"
-		Permissions-Policy "geolocation=(), camera=(), microphone=()"
 		-Server
 	}
+
 	# /api/metrics is for the Prometheus scraper only — never public.
 	@metrics path /api/metrics /api/metrics/*
-	respond @metrics 404
-	reverse_proxy api:8082 {
-		header_up X-Request-Id {http.request.uuid}
+	handle @metrics {
+		respond 404
 	}
+
+	# What the API answers itself: everything under /api, and its security.txt.
+	# Its own content-security policy ("default-src 'none'") and "no-store"
+	# pass through untouched.
+	@api path /api /api/* /.well-known/security.txt
+	handle @api {
+		header {
+			Permissions-Policy "geolocation=(), camera=(), microphone=()"
+			defer
+		}
+		reverse_proxy api:8082 {
+			header_up X-Request-Id {http.request.uuid}
+		}
+	}
+
+	# Everything else is the web build (installed by web-release.sh). "current"
+	# is a link to the build in use; a file can only be read from inside it.
+	handle {
+		root * /srv/web/current
+		header {
+			# The page may run only its own scripts and talk only to its own
+			# address, so injected content cannot load code or send a session
+			# elsewhere. The same policy as the tester link (scripts/tester-link.sh).
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+			# The app asks for the location and the camera, nothing else.
+			Permissions-Policy "geolocation=(self), camera=(self), microphone=(), payment=(), usb=(), bluetooth=(), serial=(), hid=(), midi=(), display-capture=(), accelerometer=(), gyroscope=(), magnetometer=()"
+			# Checked with the server on every use, so a release reaches
+			# users at once. Fingerprinted files override this below.
+			Cache-Control "no-cache"
+		}
+
+		# The build's own files. A missing one is a 404, never the app's page:
+		# a browser must not be handed HTML where it asked for a script.
+		@assets path /_expo/* /assets/*
+		handle @assets {
+			# A page opened just before a release still asks for the files of
+			# the build it came from, so look in the previous build as well.
+			@previous_only {
+				not file
+				file {
+					root /srv/web/previous
+				}
+			}
+			root @previous_only /srv/web/previous
+
+			# A name that carries a hash of the file's contents (32 hex digits,
+			# as Expo writes them: entry-<hash>.js, logo.<hash>.jpg,
+			# icon.<hash>@2x.png) never means anything else, so a browser may
+			# keep it for a year without asking again.
+			@fingerprinted {
+				path_regexp [.-][0-9a-f]{32}(@[0-9.]+x)?\.[a-z0-9]+$
+				file
+			}
+			header @fingerprinted Cache-Control "public, max-age=31536000, immutable"
+
+			@missing not file
+			respond @missing 404
+			file_server
+		}
+
+		# Any other address is a file of the build (index.html, favicon.ico)
+		# or a screen of the app, which index.html draws.
+		handle {
+			try_files {path} /index.html
+			file_server
+		}
+	}
+
 	# File links carry a short-lived signature in the address; keep it out of logs.
 	log {
 		output stdout

@@ -4,11 +4,12 @@ import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
 import { useRouter } from "expo-router";
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   ScrollView,
   StyleSheet,
@@ -20,12 +21,16 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import { useTheftReports } from "@/context/TheftReportContext";
+import { shouldUseApi } from "@/services/apiConfig";
 import { notify } from "@/utils/confirm";
 
 const COLORS_LIST = [
   "Black", "White", "Silver", "Grey", "Blue", "Red",
   "Green", "Brown", "Gold", "Yellow", "Orange", "Maroon",
 ];
+
+// How long the first upload is given before the screen says "not sent yet".
+const UPLOAD_GRACE_MS = 4000;
 
 const MAKES = [
   "Toyota", "Honda", "Hyundai", "Kia", "Nissan", "Mercedes-Benz",
@@ -37,7 +42,7 @@ export default function ReportTheftScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { addReport, requestLocationPermission } = useTheftReports();
+  const { addReport, reports, requestLocationPermission } = useTheftReports();
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [plate, setPlate] = useState("");
@@ -54,8 +59,34 @@ export default function ReportTheftScreen() {
   const [contactPhone, setContactPhone] = useState("");
   const [locating, setLocating] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
   const [submittedReport, setSubmittedReport] = useState<{ plate: string; id: string } | null>(null);
+  const [graceOver, setGraceOver] = useState(false);
+
+  // addReport saves the report on this phone and returns while the upload to
+  // the shared registry is still under way (the context repeats it every
+  // minute until it goes through). Saved is not sent, so the result screen
+  // follows the saved record: still waiting, refused by the server, or sent.
+  // The demonstration build has no server and keeps everything on the phone.
+  const filed = submittedReport ? reports.find((r) => r.id === submittedReport.id) : undefined;
+  const outcome: "sent" | "waiting" | "refused" = !shouldUseApi()
+    ? "sent"
+    : !filed || filed.pendingUpload
+      ? "waiting"
+      : filed.verified === undefined // only the server sets it
+        ? "refused"
+        : "sent";
+  useEffect(() => {
+    if (!submittedReport) return;
+    const timer = setTimeout(() => setGraceOver(true), UPLOAD_GRACE_MS);
+    return () => clearTimeout(timer);
+  }, [submittedReport]);
+  // Until the first upload answers (or the grace runs out) the form stays, busy.
+  const showResult = !!submittedReport && (outcome !== "waiting" || graceOver);
+  const busy = submitting || (!!submittedReport && !showResult);
+  const sent = showResult && outcome === "sent";
+  useEffect(() => {
+    if (sent) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  }, [sent]);
 
   const scrollRef = useRef<ScrollView>(null);
   const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
@@ -153,9 +184,8 @@ export default function ReportTheftScreen() {
         reporterName: reporterName.trim() || "Anonymous",
         contactPhone: contactPhone.trim(),
       });
-      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setGraceOver(false);
       setSubmittedReport({ plate: report.plate, id: report.id });
-      setSubmitted(true);
     } catch {
       notify("Error", "Could not submit your report. Please try again.");
     } finally {
@@ -163,7 +193,50 @@ export default function ReportTheftScreen() {
     }
   }
 
-  if (submitted && submittedReport) {
+  async function call112() {
+    const canOpen = await Linking.canOpenURL("tel:112");
+    if (canOpen) await Linking.openURL("tel:112");
+    else notify("Calling is unavailable", "Dial 112 from your phone.");
+  }
+
+  if (submittedReport && showResult && outcome !== "sent") {
+    const refused = outcome === "refused";
+    return (
+      <View style={[styles.root, { backgroundColor: colors.background }]}>
+        <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center", alignItems: "center", paddingHorizontal: 32, paddingTop: topPad + 24, paddingBottom: insets.bottom + 24 }}>
+          <View style={[styles.successIcon, { backgroundColor: "#FDF3E0" }]}>
+            <Feather name={refused ? "x-circle" : "clock"} size={48} color="#B45309" />
+          </View>
+          <Text style={[styles.successTitle, { color: colors.text, textAlign: "center" }]}>
+            {refused ? "Report not sent" : "Saved on this phone. Not sent yet."}
+          </Text>
+          <Text style={[styles.successPlate, { color: "#C0392B" }]}>{submittedReport.plate}</Text>
+          <Text style={[styles.successSub, { color: colors.mutedForeground }]}>
+            {refused
+              ? "The server did not accept this report, so the police have NOT received it. Check the registration number, shorten any long text, and send it again."
+              : "Your report has NOT reached the police yet. The app keeps trying and sends it by itself when it is open and the connection is back. This screen changes to \"Report Submitted\" when it has gone."}
+          </Text>
+          <Text style={[styles.successSub, { color: colors.text }]}>
+            For a life-threatening emergency, call 112 now.
+          </Text>
+          <TouchableOpacity style={[styles.doneBtn, { backgroundColor: "#C0392B" }]} onPress={call112} activeOpacity={0.85}>
+            <Feather name="phone-call" size={16} color="#fff" />
+            <Text style={styles.doneBtnText}>Call 112</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.doneBtn, { backgroundColor: "#475569", marginTop: 12 }]}
+            onPress={() => (refused ? setSubmittedReport(null) : router.back())}
+            activeOpacity={0.85}
+          >
+            <Feather name={refused ? "edit-2" : "arrow-left"} size={16} color="#fff" />
+            <Text style={styles.doneBtnText}>{refused ? "Change the Report" : "Done"}</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  if (submittedReport && showResult) {
     return (
       <View style={[styles.root, { backgroundColor: colors.background }]}>
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center", paddingHorizontal: 32, paddingTop: topPad }}>
@@ -175,6 +248,11 @@ export default function ReportTheftScreen() {
           <Text style={[styles.successSub, { color: colors.mutedForeground }]}>
             Police and officers of every agency can see your report now. Once police confirm it, nearby users are alerted, and the alert radius expands over the next few hours to reach more people.
           </Text>
+          {shouldUseApi() && photoUri && !filed?.citizenReportReference ? (
+            <Text style={[styles.successSub, { color: colors.text }]}>
+              Your photo could not be sent with the report. If the police contact you, give it to them then.
+            </Text>
+          ) : null}
           <View style={[styles.successCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.successRow}>
               <Feather name="radio" size={14} color="#1B5E3B" />
@@ -254,6 +332,7 @@ export default function ReportTheftScreen() {
                 style={styles.plateInput}
                 value={plate}
                 onChangeText={(t) => setPlate(t.toUpperCase())}
+                maxLength={15}
                 placeholder="e.g. AGL 234 KJ"
                 placeholderTextColor="#C8960C99"
                 autoCapitalize="characters"
@@ -288,6 +367,7 @@ export default function ReportTheftScreen() {
                   style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.muted }]}
                   value={model}
                   onChangeText={setModel}
+                  maxLength={40}
                   placeholder="e.g. Camry, Accord, Corolla..."
                   placeholderTextColor={colors.mutedForeground}
                 />
@@ -339,6 +419,7 @@ export default function ReportTheftScreen() {
                     style={[styles.locInput, { color: colors.text }]}
                     value={location}
                     onChangeText={setLocation}
+                    maxLength={200}
                     placeholder="Street, area, or landmark..."
                     placeholderTextColor={colors.mutedForeground}
                     multiline
@@ -368,6 +449,7 @@ export default function ReportTheftScreen() {
                   style={[styles.textarea, { color: colors.text, borderColor: colors.border, backgroundColor: colors.muted }]}
                   value={description}
                   onChangeText={setDescription}
+                  maxLength={500}
                   placeholder="Describe how the vehicle was stolen, any suspects, direction of travel..."
                   placeholderTextColor={colors.mutedForeground}
                   multiline
@@ -426,6 +508,7 @@ export default function ReportTheftScreen() {
                   style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.muted }]}
                   value={reporterName}
                   onChangeText={setReporterName}
+                  maxLength={80}
                   placeholder="Anonymous if left blank"
                   placeholderTextColor={colors.mutedForeground}
                   autoCapitalize="words"
@@ -437,6 +520,7 @@ export default function ReportTheftScreen() {
                   style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.muted }]}
                   value={contactPhone}
                   onChangeText={setContactPhone}
+                  maxLength={20}
                   placeholder="e.g. 08012345678"
                   placeholderTextColor={colors.mutedForeground}
                   keyboardType="phone-pad"
@@ -488,12 +572,12 @@ export default function ReportTheftScreen() {
             </TouchableOpacity>
           ) : (
             <TouchableOpacity
-              style={[styles.nextBtn, { backgroundColor: "#C0392B" }, submitting && { opacity: 0.7 }]}
+              style={[styles.nextBtn, { backgroundColor: "#C0392B" }, busy && { opacity: 0.7 }]}
               onPress={handleSubmit}
-              disabled={submitting}
+              disabled={busy}
               activeOpacity={0.85}
             >
-              {submitting
+              {busy
                 ? <ActivityIndicator color="#fff" />
                 : (<><Feather name="send" size={18} color="#fff" /><Text style={styles.nextBtnText}>Submit Report & Broadcast Alert</Text></>)}
             </TouchableOpacity>

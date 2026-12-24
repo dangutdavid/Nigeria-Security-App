@@ -1,4 +1,4 @@
-import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHmac, hkdfSync, randomUUID, timingSafeEqual } from "node:crypto";
 import { and, eq, lt, type SQL } from "drizzle-orm";
 import { getDb, isDbConfigured, runAsSystem, authUsers, revokedTokens, type Database } from "@workspace/db";
 import { hashPin, verifyPin } from "./password";
@@ -118,11 +118,11 @@ const AUTH_SECRET_PREVIOUS = (() => {
 /** Every secret verification may accept; only VERIFY_SECRETS[0] signs. */
 const VERIFY_SECRETS: string[] = AUTH_SECRET_PREVIOUS ? [AUTH_SECRET, AUTH_SECRET_PREVIOUS] : [AUTH_SECRET];
 
-function hmac(secret: string, payload: string): string {
+function hmac(secret: string | Buffer, payload: string): string {
   return createHmac("sha256", secret).update(payload).digest("base64url");
 }
 
-function signatureMatches(secret: string, payload: string, signature: string): boolean {
+function signatureMatches(secret: string | Buffer, payload: string, signature: string): boolean {
   const expected = hmac(secret, payload);
   if (signature.length !== expected.length) return false;
   try {
@@ -147,6 +147,25 @@ export function signPayload(payload: string): string {
  */
 export function verifyPayloadSignature(payload: string, signature: string): boolean {
   return VERIFY_SECRETS.some((secret) => signatureMatches(secret, payload, signature));
+}
+
+/**
+ * A signing key for one purpose, derived from a secret (HKDF). What is signed
+ * with it can never pass for a session token or for a payload signed with the
+ * secret itself, nor the reverse, whatever the signed text looks like.
+ */
+function purposeKey(secret: string, purpose: string): Buffer {
+  return Buffer.from(hkdfSync("sha256", secret, "", purpose, 32));
+}
+
+/** Sign a payload with the key derived for `purpose`; rotates with AUTH_SECRET. */
+export function signForPurpose(purpose: string, payload: string): string {
+  return hmac(purposeKey(AUTH_SECRET, purpose), payload);
+}
+
+/** Check a signature made by signForPurpose; accepts the previous secret during a rotation. */
+export function verifyForPurpose(purpose: string, payload: string, signature: string): boolean {
+  return VERIFY_SECRETS.some((secret) => signatureMatches(purposeKey(secret, purpose), payload, signature));
 }
 
 // ---- Stateless HMAC token (no session store; survives restart while secret is stable) ----

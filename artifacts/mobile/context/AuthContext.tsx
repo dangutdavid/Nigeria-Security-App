@@ -15,6 +15,7 @@ import {
 } from "@/services/authRepository";
 import { sendMfaSms, verifyMfa } from "@/services/mfaRepository";
 import { demoAccountsEnabled, shouldUseApi } from "@/services/apiConfig";
+import { clearStaffStorage, closeStaffStores, countUnsentStaffRecords } from "@/services/staffData";
 
 export type UserRole = "citizen" | "officer" | "supervisor" | "commander" | "admin" | "super_admin";
 export type UserStatus = "active" | "inactive" | "suspended";
@@ -73,7 +74,13 @@ interface AuthContextType {
   /** Debug/diagnostic: whether a backend bearer session is active (API mode). */
   apiSessionEstablished: boolean;
   login: (badgeNumber: string, pin: string, agency?: AgencyType) => Promise<LoginResult>;
-  logout: () => Promise<void>;
+  /**
+   * Signs out and removes the staff records kept on this device. Records that
+   * could not be uploaded are not thrown away unasked: the user stays signed in
+   * and the number still waiting is returned (0 means signed out). Call again
+   * with `discardUnsent` once the user has chosen to sign out without them.
+   */
+  logout: (options?: { discardUnsent?: boolean }) => Promise<number>;
   allUsers: User[];
   addUser: (user: Omit<User, "id" | "createdAt">, pin: string) => Promise<void>;
   updateUser: (id: string, updates: Partial<Omit<User, "id" | "createdAt">>) => Promise<void>;
@@ -109,7 +116,7 @@ const AuthContext = createContext<AuthContextType>({
   isLoading: true,
   apiSessionEstablished: false,
   login: async () => "invalid",
-  logout: async () => {},
+  logout: async () => 0,
   allUsers: [],
   addUser: async () => {},
   updateUser: async () => {},
@@ -335,14 +342,29 @@ export function routeForUser(user: User | null | undefined): string {
 }
 
 /**
+ * The screens inside each agency's area, by address. Kept in step with the
+ * files in app/ by tests/staffRoutes.test.ts.
+ */
+export const WORKSPACE_SCREENS: Record<string, readonly string[]> = {
+  "/(tabs)": ["cases", "map", "alerts", "profile"],
+  "/(police)": ["crime-reports", "vehicle-check", "map", "stolen-alerts", "profile"],
+  "/(vio)": ["inspections", "new-inspection", "map", "certificates", "profile"],
+  "/(civil-defence)": ["incidents", "map", "alerts", "profile"],
+  "/(admin)": ["incidents", "map", "profile", "agencies", "users", "referrals", "audit"],
+};
+
+/**
  * Where to send a signed-in user who lands in another agency's area. Screens
  * such as /map and /profile exist in every agency's area, so a browser refresh
- * can open the wrong one: send the user to their own workspace instead of
- * telling them they have no access.
+ * can open the wrong one: send the user to the screen of that name (`screen`)
+ * in their own workspace, or to its home when it has none, instead of telling
+ * them they have no access. The address names the user's own area, so it can
+ * never lead back to the area they are being sent away from.
  */
-export function routeAwayFrom(group: string, user: User): string {
+export function routeAwayFrom(group: string, user: User, screen?: string): string {
   const home = routeForUser(user);
-  return home === group ? "/unauthorized" : home;
+  if (home === group) return "/unauthorized";
+  return screen && WORKSPACE_SCREENS[home]?.includes(screen) ? `${home}/${screen}` : home;
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -454,6 +476,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           await auditAuthBlocked(user, "suspended");
           return "suspended";
         }
+        await handOver(user);
         await AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(user));
         setUser(user);
         setApiSessionEstablished(true);
@@ -491,6 +514,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await auditAuthBlocked(entry.user, "suspended");
       return "suspended";
     }
+    await handOver(entry.user);
     await AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(entry.user));
     setUser(entry.user);
     // API mode but the backend was unreachable — offline login, no server session.
@@ -518,6 +542,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     );
     const signedIn = entry?.user ?? apiUserToUser(res.data.user, pending.badgeNumber, pending.agency);
     if (!signedIn) return { ok: false as const, error: "Account profile not found." };
+    await handOver(signedIn);
     await AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(signedIn));
     setUser(signedIn);
     setApiSessionEstablished(true);
@@ -555,15 +580,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const since = backgroundedAt.current;
         backgroundedAt.current = null;
         if (since !== null && Date.now() - since >= limitMs) {
-          void createAuditEvent({
-            type: "auth.logout",
-            title: "Automatic sign-out",
-            detail: `${user.name} was signed out after inactivity.`,
-            actor: { id: user.id, name: user.name, agency: user.agency, role: user.role },
-            agency: user.agency,
-            severity: "info",
-          });
-          void logout();
+          // Nobody is asked here: the session must end. Records that cannot
+          // be uploaded stay on the device for the officer's next sign-in.
+          void countUnsentStaffRecords().then((unsent) =>
+            endSession(unsent > 0, "Automatic sign-out", `${user.name} was signed out after inactivity.`),
+          );
         }
       }
     });
@@ -571,22 +592,56 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
-  async function logout() {
+  async function logout(options: { discardUnsent?: boolean } = {}): Promise<number> {
+    const unsent = options.discardUnsent ? 0 : await countUnsentStaffRecords();
+    // Signed in: the user decides what happens to records that never reached the server.
+    if (unsent > 0 && user) return unsent;
+    // Nobody signed in to ask (the session already ended): they wait for the next sign-in.
+    await endSession(unsent > 0);
+    return 0;
+  }
+
+  /**
+   * Ends the session and empties the staff lists held in memory. The staff
+   * records in device storage go too, unless `keepRecords` (some could not be
+   * uploaded and nobody chose to lose them).
+   */
+  async function endSession(keepRecords: boolean, title = "User signed out", detail?: string) {
     const previousUser = user;
     await AsyncStorage.multiRemove([AUTH_STORAGE_KEY, OTP_STORAGE_KEY, OTP_VERIFIED_KEY]);
     void clearApiSession();
-    setApiSessionEstablished(false);
-    setUser(null);
-    if (previousUser) {
+    // Memory first, so nothing still running writes a record back into the
+    // storage that is cleared next.
+    closeStaffStores();
+    setRecords(SEED_RECORDS);
+    if (!keepRecords) {
+      await clearStaffStorage();
+    } else if (previousUser) {
+      // The on-device trail leaves with the records; it is only added to when they stay.
       await createAuditEvent({
         type: "auth.logout",
-        title: "User signed out",
-        detail: `${previousUser.name} signed out.`,
+        title,
+        detail: detail ?? `${previousUser.name} signed out.`,
         actor: { id: previousUser.id, name: previousUser.name, agency: previousUser.agency, role: previousUser.role },
         agency: previousUser.agency,
         severity: "info",
       });
     }
+    setApiSessionEstablished(false);
+    setUser(null);
+  }
+
+  /**
+   * A sign-in while someone else was still signed in on this device: the
+   * previous user's lists leave first, as they would at sign-out. What they
+   * could not upload stays, to be sent when their agency next signs in; no
+   * upload is tried here, because the session is already the new user's.
+   */
+  async function handOver(next: User) {
+    if (!user || user.id === next.id) return;
+    const unsent = await countUnsentStaffRecords({ uploadFirst: false });
+    closeStaffStores();
+    if (unsent === 0) await clearStaffStorage();
   }
 
   async function addUser(newUser: Omit<User, "id" | "createdAt">, pin: string): Promise<void> {
