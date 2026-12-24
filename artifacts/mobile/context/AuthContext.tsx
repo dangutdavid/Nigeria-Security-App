@@ -12,6 +12,7 @@ import {
   validateApiSession,
   verifyOtp as verifyOtpOnApi,
   type MfaMethod,
+  type PinResetResult,
 } from "@/services/authRepository";
 import { setSessionEndedListener } from "@/services/apiClient";
 import { sendMfaSms, verifyMfa } from "@/services/mfaRepository";
@@ -52,9 +53,16 @@ export interface AgencyDemoSeedInput {
  * "mfa_required": PIN accepted, second factor pending — see completeMfaLogin.
  * "mfa_enrollment_required": signed in, but the role needs 2FA set up first (enrol-only session).
  */
-export type LoginResult = "ok" | "invalid" | "inactive" | "suspended" | "mfa_required" | "mfa_enrollment_required" | "offline";
-export type OtpResult = "sent" | "not_found" | "email_mismatch" | "no_device";
-export type OtpVerifyResult = "ok" | "invalid" | "expired";
+/**
+ * "locked": the server refused to check the PIN (too many attempts).
+ * "server_error": the server answered with an error; the PIN was not checked.
+ */
+export type LoginResult =
+  | "ok" | "invalid" | "inactive" | "suspended" | "mfa_required" | "mfa_enrollment_required"
+  | "offline" | "locked" | "server_error";
+/** "busy": too many attempts for now. "failed": the server could not be reached or had an error. */
+export type OtpResult = "sent" | "not_found" | "email_mismatch" | "no_device" | "busy" | "failed";
+export type OtpVerifyResult = "ok" | "invalid" | "expired" | "busy" | "failed";
 
 interface PendingOtp {
   badgeNumber: string;
@@ -93,7 +101,7 @@ interface AuthContextType {
   ensureAgencyDemoUsers: (agency: AgencyDemoSeedInput) => Promise<User[]>;
   requestOtp: (badgeNumber: string, email: string) => Promise<{ result: OtpResult; code?: string }>;
   verifyOtp: (badgeNumber: string, code: string) => Promise<OtpVerifyResult>;
-  resetPinWithOtp: (badgeNumber: string, newPin: string) => Promise<boolean>;
+  resetPinWithOtp: (badgeNumber: string, newPin: string) => Promise<PinResetResult>;
   /** Set after login() returns "mfa_required"; cleared on success/cancel. */
   pendingMfa: PendingMfa | null;
   completeMfaLogin: (method: MfaMethod, code: string) => Promise<{ ok: true; user: User } | { ok: false; error: string }>;
@@ -130,7 +138,7 @@ const AuthContext = createContext<AuthContextType>({
   ensureAgencyDemoUsers: async () => [],
   requestOtp: async () => ({ result: "not_found" }),
   verifyOtp: async () => "invalid",
-  resetPinWithOtp: async () => false,
+  resetPinWithOtp: async () => "failed",
   pendingMfa: null,
   completeMfaLogin: async () => ({ ok: false, error: "Not available" }),
   sendMfaSmsCode: async () => ({ ok: false, error: "Not available" }),
@@ -480,6 +488,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (outcome.status === "rejected") {
         await auditFailed(outcome.reason === "inactive" ? "server_inactive" : "server_rejected");
         return outcome.reason;
+      }
+      // The server answered without checking the PIN: never sign in on the device instead.
+      if (outcome.status === "refused") {
+        await auditFailed(outcome.reason === "locked" ? "server_locked" : "server_error");
+        return outcome.reason === "locked" ? "locked" : "server_error";
       }
       if (outcome.status === "mfa_required") {
         // PIN accepted; the server withholds the session until a second factor.
@@ -941,8 +954,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   async function localRequestOtp(badgeNumber: string, email: string): Promise<{ result: OtpResult; code?: string }> {
-    // On-device PIN reset only changes the demo accounts' local PINs.
-    if (!demoAccountsEnabled()) return { result: "not_found" };
+    // On-device PIN reset only changes the demo accounts' local PINs; anyone
+    // else needs the server, which could not be reached.
+    if (!demoAccountsEnabled()) return { result: "failed" };
     const entry = records.find((r) => r.user.badgeNumber.toUpperCase() === badgeNumber.toUpperCase());
     if (!entry) return { result: "not_found" };
     if (email && entry.user.email.toLowerCase() !== email.toLowerCase()) return { result: "email_mismatch" };
@@ -953,6 +967,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   async function localVerifyOtp(badgeNumber: string, code: string): Promise<OtpVerifyResult> {
+    if (!demoAccountsEnabled()) return "failed";
     const raw = await AsyncStorage.getItem(OTP_STORAGE_KEY);
     if (!raw) return "invalid";
     const otp: PendingOtp = JSON.parse(raw);

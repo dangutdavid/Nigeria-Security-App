@@ -59,6 +59,16 @@ export default function ForgotPinScreen() {
       return;
     }
 
+    if (result === "busy" || result === "failed") {
+      setError(
+        result === "busy"
+          ? "Too many requests for this badge. Wait a few minutes, then try again."
+          : "Could not reach the server. Check your connection and try again.",
+      );
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      return;
+    }
+
     if (result === "no_device") {
       setError("No device is registered to this badge to receive a code. Ask your agency administrator to reset your PIN.");
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);

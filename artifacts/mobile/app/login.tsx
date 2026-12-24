@@ -111,6 +111,10 @@ export default function LoginScreen() {
         setError("This account has been suspended. Contact your supervisor.");
       } else if (result === "offline") {
         setError("Could not reach the server. Check your connection and try again.");
+      } else if (result === "locked") {
+        setError("Too many attempts. Sign-in is blocked for a few minutes. Wait, then try again.");
+      } else if (result === "server_error") {
+        setError("The server could not sign you in just now. Try again in a moment.");
       } else {
         setError("Invalid badge number or PIN. Please try again.");
       }

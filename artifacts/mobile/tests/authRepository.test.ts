@@ -29,7 +29,15 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
 
 import { getDeviceToken, getMobileApiToken, mobileApiFetch, saveDeviceToken, setMobileApiToken } from "@/services/apiClient";
 import { shouldUseApi } from "@/services/apiConfig";
-import { establishApiSession, login, tokenPastHalfLife, validateApiSession } from "@/services/authRepository";
+import {
+  establishApiSession,
+  login,
+  requestOtp,
+  resetPin,
+  tokenPastHalfLife,
+  validateApiSession,
+  verifyOtp,
+} from "@/services/authRepository";
 import * as authToken from "@/services/authToken";
 
 const fetchMock = vi.mocked(mobileApiFetch);
@@ -75,6 +83,20 @@ describe("establishApiSession — server is the login authority", () => {
     fetchMock.mockResolvedValue({ ok: false, error: "Network request failed", shouldFallback: true } as never);
     const outcome = await establishApiSession("FO-001", "1234", "frsc");
     expect(outcome.status).toBe("unreachable");
+  });
+
+  it("returns refused/locked on a 429, with the server's message, so no device sign-in follows", async () => {
+    const message = "Too many failed attempts. This account is locked for 15 minutes.";
+    fetchMock.mockResolvedValue({ ok: false, status: 429, error: message, shouldFallback: true } as never);
+    const outcome = await establishApiSession("FO-001", "1234", "frsc");
+    expect(outcome).toEqual({ status: "refused", reason: "locked", message });
+  });
+
+  it("returns refused/error on any other answer that did not check the PIN", async () => {
+    for (const status of [400, 500, 503]) {
+      fetchMock.mockResolvedValue({ ok: false, status, error: "broken", shouldFallback: true } as never);
+      expect(await establishApiSession("FO-001", "1234", "frsc")).toMatchObject({ status: "refused", reason: "error" });
+    }
   });
 
   it("returns mfa_required (and stores no token) when the server asks for a second factor", async () => {
@@ -261,5 +283,51 @@ describe("validateApiSession — checking the saved session at start-up", () => 
     expect(tokenPastHalfLife(tokenIssued(HOUR, HOUR + 1))).toBe(true);
     expect(tokenPastHalfLife("cookie")).toBe(true);
     expect(tokenPastHalfLife("not.a-token")).toBe(true);
+  });
+});
+
+describe("PIN recovery when the server answers with an error", () => {
+  const refusal = (status: number) => ({ ok: false, status, error: "no", shouldFallback: true }) as never;
+  const noAnswer = { ok: false, error: "Network request failed", shouldFallback: true } as never;
+  const local = {
+    requestOtp: vi.fn(async () => ({ result: "sent" as const, code: "111111" })),
+    verifyOtp: vi.fn(async () => "ok" as const),
+    resetPin: vi.fn(async () => true),
+  };
+
+  it("says a code request was refused for too many attempts or failed, and never asks the device", async () => {
+    fetchMock.mockResolvedValueOnce(refusal(429)).mockResolvedValueOnce(refusal(500));
+    expect(await requestOtp("FO-001", "", local)).toEqual({ result: "busy" });
+    expect(await requestOtp("FO-001", "", local)).toEqual({ result: "failed" });
+    expect(local.requestOtp).not.toHaveBeenCalled();
+  });
+
+  it("does not call a code incorrect when the server did not check it", async () => {
+    fetchMock.mockResolvedValueOnce(refusal(429)).mockResolvedValueOnce(refusal(502));
+    expect(await verifyOtp("FO-001", "123456", local)).toBe("busy");
+    expect(await verifyOtp("FO-001", "123456", local)).toBe("failed");
+    expect(local.verifyOtp).not.toHaveBeenCalled();
+  });
+
+  it("asks the device only when the server could not be reached (demo accounts)", async () => {
+    fetchMock.mockResolvedValue(noAnswer);
+    expect(await requestOtp("FO-001", "", local)).toEqual({ result: "sent", code: "111111" });
+    expect(await verifyOtp("FO-001", "111111", local)).toBe("ok");
+  });
+
+  it("keeps the server's reset proof when setting the PIN got no answer, so a retry can work", async () => {
+    fetchMock.mockResolvedValueOnce({ ok: true, status: 200, fromApi: true, data: { result: "ok", resetToken: "proof-123456789abc" } } as never);
+    expect(await verifyOtp("FO-001", "123456", local)).toBe("ok");
+
+    fetchMock.mockResolvedValueOnce(noAnswer).mockResolvedValueOnce({ ok: true, status: 200, fromApi: true, data: { ok: true } } as never);
+    expect(await resetPin("FO-001", "48291537", local)).toBe("failed");
+    expect(await resetPin("FO-001", "48291537", local)).toBe("ok");
+    expect(fetchMock.mock.calls.at(-1)?.[0].body).toMatchObject({ resetToken: "proof-123456789abc" });
+    expect(local.resetPin).not.toHaveBeenCalled();
+
+    // Spent now: the next attempt has no proof to send, and the server refuses it.
+    fetchMock.mockResolvedValueOnce(refusal(403));
+    expect(await resetPin("FO-001", "48291537", local)).toBe("refused");
+    expect(fetchMock.mock.calls.at(-1)?.[0].body).toMatchObject({ resetToken: "" });
   });
 });

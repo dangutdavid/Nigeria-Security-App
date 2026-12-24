@@ -77,6 +77,7 @@ export default function ChangePinScreen() {
       // proves the current PIN. Drop the pending challenge; we're not signing in.
       const pinAccepted = result === "ok" || result === "mfa_required" || result === "mfa_enrollment_required";
       if (result === "mfa_required") cancelMfa();
+      if (result === "locked") return stop("Account Locked", "Too many failed attempts. Try again later.");
       if (!pinAccepted) return stop("Incorrect PIN", "Your current PIN is incorrect.");
     }
 

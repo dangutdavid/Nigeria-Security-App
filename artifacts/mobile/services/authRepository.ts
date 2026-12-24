@@ -46,8 +46,12 @@ export type MfaMethod = "totp" | "sms" | "recovery";
  * Result of the backend login attempt.
  *  - "ok"          the server authorized the credentials (token persisted).
  *  - "rejected"    the server explicitly denied them (401 invalid / 403 inactive).
- *  - "unreachable" API mode is off, or the backend timed out / errored with no
- *                  auth verdict — the caller may fall back to offline local auth.
+ *  - "refused"     the server answered but did not check them: too many attempts
+ *                  (429: the badge is locked or the address is rate-limited) or
+ *                  any other error. `message` is the server's own explanation.
+ *  - "unreachable" API mode is off, or no answer came (offline, timed out):
+ *                  the only case where the caller may fall back to offline
+ *                  local auth.
  *
  * The distinction matters for the login authority rule (roadmap E1): in API
  * mode a "rejected" outcome MUST fail the login; the client may not grant
@@ -58,6 +62,7 @@ export type ApiSessionOutcome =
   | { status: "ok"; user?: User; token: string; enrollmentRequired?: boolean }
   | { status: "mfa_required"; challengeToken: string; methods: MfaMethod[]; smsMaskedPhone: string | null }
   | { status: "rejected"; reason: "invalid" | "inactive" }
+  | { status: "refused"; reason: "locked" | "error"; message: string }
   | { status: "unreachable" };
 
 /**
@@ -106,7 +111,8 @@ export async function establishApiSession(
   if (api.status === 401) return { status: "rejected", reason: "invalid" };
   if (api.status === 403) return { status: "rejected", reason: "inactive" };
   // No status => transport failure / timeout => genuinely offline.
-  return { status: "unreachable" };
+  if (api.ok || api.status === undefined) return { status: "unreachable" };
+  return { status: "refused", reason: api.status === 429 ? "locked" : "error", message: api.error };
 }
 
 /**
@@ -264,7 +270,9 @@ export async function requestOtp(
   });
 
   if (api.ok && api.data.result) return { result: api.data.result, code: api.data.code };
-  return local.requestOtp ? local.requestOtp(badgeNumber, email) : { result: "not_found" };
+  // Only with no answer from the server may the device answer instead.
+  if (!api.ok && api.status !== undefined) return { result: api.status === 429 ? "busy" : "failed" };
+  return local.requestOtp ? local.requestOtp(badgeNumber, email) : { result: "failed" };
 }
 
 // Proof that this device entered the code: the server asks for it when the
@@ -286,24 +294,37 @@ export async function verifyOtp(
     pinResetToken = api.data.resetToken;
     return api.data.result;
   }
-  return local.verifyOtp ? local.verifyOtp(badgeNumber, code) : "invalid";
+  if (!api.ok && api.status !== undefined) return api.status === 429 ? "busy" : "failed";
+  return local.verifyOtp ? local.verifyOtp(badgeNumber, code) : "failed";
 }
+
+/**
+ * "ok": the PIN is set. "refused": the code no longer allows a reset (start
+ * over). "failed": the server did not do it this time (no answer, too many
+ * attempts, an error); the code still holds, so the user can try again.
+ */
+export type PinResetResult = "ok" | "refused" | "failed";
 
 export async function resetPin(
   badgeNumber: string,
   newPin: string,
   local: AuthRepositoryLocalAdapter = {},
-): Promise<boolean> {
-  const resetToken = pinResetToken ?? "";
-  pinResetToken = undefined;
+): Promise<PinResetResult> {
+  const resetToken = pinResetToken;
   const api = await mobileApiFetch<{ ok?: boolean }, { badgeNumber: string; newPin: string; resetToken: string }>({
     method: "POST",
     path: "/auth/pin/reset",
-    body: { badgeNumber, newPin, resetToken },
+    body: { badgeNumber, newPin, resetToken: resetToken ?? "" },
   });
 
-  if (api.ok) return Boolean(api.data.ok);
-  return local.resetPin ? local.resetPin(badgeNumber, newPin) : false;
+  // The proof is spent once the server has used it (or said it no longer holds).
+  if (api.ok || api.status === 403) pinResetToken = undefined;
+  if (api.ok) return api.data.ok ? "ok" : "refused";
+  if (api.status === 403) return "refused";
+  if (api.status !== undefined || resetToken) return "failed";
+  // No answer and no code from the server: a reset on the device (demo accounts).
+  if (!local.resetPin) return "failed";
+  return (await local.resetPin(badgeNumber, newPin)) ? "ok" : "refused";
 }
 
 /**
