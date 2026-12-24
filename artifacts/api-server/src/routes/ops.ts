@@ -111,6 +111,14 @@ router.post("/agency-units", async (req, res) => {
         parentUnitId: parsed.data.parentUnitId,
       })
       .returning();
+    recordAuditEvent({
+      type: "agency",
+      title: "Agency unit created",
+      detail: `${parsed.data.level} unit "${parsed.data.name}" created for ${parsed.data.agency}`,
+      actorUserId: auth.sub,
+      actorAgency: auth.agency,
+      targetId: row?.id,
+    });
     res.status(201).json({ unit: row });
   } catch (error) {
     fail(res, error);
@@ -174,6 +182,14 @@ router.post("/case-types", async (req, res) => {
         ...(parsed.data.slaMinutes ? { slaMinutes: parsed.data.slaMinutes } : {}),
       })
       .returning();
+    recordAuditEvent({
+      type: "agency",
+      title: "Case type created",
+      detail: `Case type ${parsed.data.code.toLowerCase()} ("${parsed.data.name}") created for ${parsed.data.agency}`,
+      actorUserId: auth.sub,
+      actorAgency: auth.agency,
+      targetId: row?.id,
+    });
     res.status(201).json({ caseType: row });
   } catch (error) {
     fail(res, error);
@@ -297,6 +313,14 @@ router.patch("/duty-sessions/:id/end", async (req, res) => {
       })
       .where(eq(dutySessions.id, req.params.id))
       .returning();
+    recordAuditEvent({
+      type: "duty",
+      title: "Duty session ended",
+      detail: `Duty session ${existing.id} ended${existing.officerId !== officer.id ? " by an administrator" : ""}`,
+      actorUserId: auth.sub,
+      actorAgency: auth.agency,
+      targetId: existing.id,
+    });
     res.json({ dutySession: row });
   } catch (error) {
     fail(res, error);

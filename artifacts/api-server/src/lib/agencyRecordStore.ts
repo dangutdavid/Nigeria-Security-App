@@ -1,4 +1,4 @@
-import { and, eq, isNull, or } from "drizzle-orm";
+import { and, eq, isNull, or, sql } from "drizzle-orm";
 import { agencyRecords, getDb, isDbConfigured, type Database } from "@workspace/db";
 import { logger } from "./logger";
 
@@ -25,6 +25,13 @@ export interface AgencyRecordKey {
   id: string;
 }
 
+/** A save based on an older copy than the one stored; carries the current one. */
+export class AgencyRecordConflictError extends Error {
+  constructor(readonly current: AgencyRecord) {
+    super("The record was changed by someone else since this copy was loaded.");
+  }
+}
+
 export interface AgencyRecordStore {
   /** Every record of this kind the agency owns or has been sent, including deleted markers. */
   list(agency: string, kind: AgencyRecordKind): Promise<AgencyRecord[]>;
@@ -34,8 +41,16 @@ export interface AgencyRecordStore {
   /**
    * Create or replace. A deleted record is not brought back; the marker is
    * returned. `sharedWith` is set when the record is first saved and never changes.
+   * With `baseUpdatedAt`, an existing record is replaced only if it is still
+   * the version the caller edited; otherwise AgencyRecordConflictError.
    */
-  save(key: AgencyRecordKey, payload: Record<string, unknown>, userId: string, sharedWith?: string): Promise<AgencyRecord>;
+  save(
+    key: AgencyRecordKey,
+    payload: Record<string, unknown>,
+    userId: string,
+    sharedWith?: string,
+    baseUpdatedAt?: string,
+  ): Promise<AgencyRecord>;
   /** Mark deleted and erase the payload (also for a record the server never saw). */
   remove(key: AgencyRecordKey, userId: string): Promise<AgencyRecord>;
 }
@@ -48,6 +63,10 @@ type Row = {
   updatedAt: Date;
   deletedAt: Date | null;
 };
+
+function sameInstant(stored: Date, asked: string): boolean {
+  return stored.getTime() === new Date(asked).getTime();
+}
 
 function toRecord(row: Row): AgencyRecord {
   return {
@@ -73,9 +92,10 @@ class InMemoryAgencyRecordStore implements AgencyRecordStore {
   }
 
   async locate(kind: AgencyRecordKind, id: string, agency: string) {
-    const row = [...this.rows.values()].find(
-      (r) => r.kind === kind && r.id === id && (r.agency === agency || r.sharedWith === agency),
-    );
+    // Live rows before deleted markers, then the caller's own row first.
+    const row = [...this.rows.values()]
+      .filter((r) => r.kind === kind && r.id === id && (r.agency === agency || r.sharedWith === agency))
+      .sort((a, b) => Number(a.deletedAt !== null) - Number(b.deletedAt !== null) || Number(a.agency !== agency) - Number(b.agency !== agency))[0];
     return row ? { agency: row.agency, sharedWith: row.sharedWith } : null;
   }
 
@@ -84,10 +104,13 @@ class InMemoryAgencyRecordStore implements AgencyRecordStore {
     return row ? toRecord(row) : null;
   }
 
-  async save(key: AgencyRecordKey, payload: Record<string, unknown>, userId: string, sharedWith?: string) {
+  async save(key: AgencyRecordKey, payload: Record<string, unknown>, userId: string, sharedWith?: string, baseUpdatedAt?: string) {
     const mapKey = InMemoryAgencyRecordStore.mapKey(key);
     const existing = this.rows.get(mapKey);
     if (existing?.deletedAt) return toRecord(existing);
+    if (existing && baseUpdatedAt && !sameInstant(existing.updatedAt, baseUpdatedAt)) {
+      throw new AgencyRecordConflictError(toRecord(existing));
+    }
     const row = {
       ...key,
       payload,
@@ -144,6 +167,8 @@ class DrizzleAgencyRecordStore implements AgencyRecordStore {
         eq(agencyRecords.id, id),
         or(eq(agencyRecords.agency, agency), eq(agencyRecords.sharedWith, agency)),
       ))
+      // Live rows before deleted markers, then the caller's own row first.
+      .orderBy(sql`${agencyRecords.deletedAt} is not null`, sql`${agencyRecords.agency} <> ${agency}`)
       .limit(1);
     return row ?? null;
   }
@@ -153,16 +178,25 @@ class DrizzleAgencyRecordStore implements AgencyRecordStore {
     return row ? toRecord(row) : null;
   }
 
-  async save(key: AgencyRecordKey, payload: Record<string, unknown>, userId: string, sharedWith?: string) {
+  async save(key: AgencyRecordKey, payload: Record<string, unknown>, userId: string, sharedWith?: string, baseUpdatedAt?: string) {
     const now = new Date();
     // An existing record is updated in place: the receiver of a referral may
-    // update it, but row-level security lets only the owner insert.
+    // update it, but row-level security lets only the owner insert. The
+    // version check is part of the same statement, so two saves of the same
+    // version cannot both win.
+    const unchanged = baseUpdatedAt
+      ? sql`date_trunc('milliseconds', ${agencyRecords.updatedAt}) = ${new Date(baseUpdatedAt).toISOString()}::timestamptz`
+      : undefined;
     const [updated] = await this.db
       .update(agencyRecords)
       .set({ payload, updatedBy: userId, updatedAt: now })
-      .where(and(DrizzleAgencyRecordStore.where(key), isNull(agencyRecords.deletedAt)))
+      .where(and(DrizzleAgencyRecordStore.where(key), isNull(agencyRecords.deletedAt), unchanged))
       .returning();
     if (updated) return toRecord(updated);
+    if (baseUpdatedAt) {
+      const current = await this.get(key);
+      if (current && !current.deleted) throw new AgencyRecordConflictError(current);
+    }
     const [saved] = await this.db
       .insert(agencyRecords)
       .values({ ...key, payload, sharedWith: sharedWith ?? null, createdBy: userId, updatedBy: userId, updatedAt: now })
