@@ -232,6 +232,26 @@ const SAMPLE_RECORDS: UserRecord[] = [
       createdAt: "2021-06-01T08:00:00.000Z", agency: "police",
     },
   },
+  {
+    pin: "5678",
+    user: {
+      id: "p4", name: "Sgt. Bola Ogunleye", badgeNumber: "NPF-017",
+      email: "b.ogunleye@npf.gov.ng", role: "officer",
+      sector: "Lagos State Command", station: "Surulere Division",
+      phone: "+234 803 888 9999", status: "active",
+      createdAt: "2024-02-12T08:00:00.000Z", agency: "police",
+    },
+  },
+  {
+    pin: "5678",
+    user: {
+      id: "p5", name: "Cpl. Ifeanyi Obi", badgeNumber: "NPF-023",
+      email: "i.obi@npf.gov.ng", role: "officer",
+      sector: "FCT Command", station: "Wuse Division",
+      phone: "+234 806 222 1111", status: "active",
+      createdAt: "2024-07-08T08:00:00.000Z", agency: "police",
+    },
+  },
   // ── Vehicle Inspection Officers ─────────────────────────
   {
     pin: "1234",

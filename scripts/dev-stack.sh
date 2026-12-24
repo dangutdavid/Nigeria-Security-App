@@ -68,6 +68,14 @@ cmd_start() {
     DATABASE_URL="$APP_URL" REDIS_URL=redis://localhost:6379/0 \
     ${SENTRY_DSN:+SENTRY_DSN="$SENTRY_DSN"} \
     node --enable-source-maps ./dist/index.mjs
+  # Demo reports, photos and stolen vehicles for a walkthrough; a repeat run
+  # changes nothing. Never stops the stack from starting.
+  for _ in $(seq 1 30); do curl -sf --max-time 2 http://localhost:8082/api/healthz >/dev/null && break; sleep 1; done
+  if node "$ROOT/scripts/seed-demo.mjs" http://localhost:8082/api >"$STATE/seed.log" 2>&1; then
+    echo "  demo data ready (.dev-stack/seed.log)"
+  else
+    echo "  demo data not added: $(tail -1 "$STATE/seed.log")"
+  fi
   start_bg expo "$ROOT/artifacts/mobile" env CI=1 EXPO_PUBLIC_USE_API=true \
     EXPO_PUBLIC_API_BASE_URL="http://$LAN_IP:8082/api" REACT_NATIVE_PACKAGER_HOSTNAME="$LAN_IP" \
     pnpm exec expo start --port 8081 --lan

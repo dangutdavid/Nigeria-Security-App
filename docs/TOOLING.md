@@ -65,6 +65,24 @@ pnpm --filter @workspace/mobile run dev        # Expo dev server
 pnpm --filter @workspace/api-server run dev    # API on :8081
 ```
 
+## Demo data
+
+`scripts/seed-demo.mjs [api base]` fills a server with what a full walkthrough
+needs, sent through the API the way the app sends it: 17 citizen reports for
+FRSC, the police and the admin oversight desk in every status (with GPS and
+typed addresses, sample photos, notes and assignments), a stolen car passed
+from FRSC to the police, and four stolen-vehicle register entries (plates
+LND-904-AA, ABJ-341-KT, KAN-218-DD, and ENU-775-HJ marked recovered).
+
+`scripts/dev-stack.sh start` runs it after the API is up and writes the
+references to `.dev-stack/seed.log`. A repeat run changes nothing. It signs
+in with the demo accounts, so it does nothing where those are switched off
+(production). The photos in `scripts/demo-assets/` are drawn and say
+"Sample photo - demo data" on them.
+
+Police staff for assigning cases: NPF-001 (PIN 1234), NPF-017 and NPF-023
+(PIN 5678).
+
 ## Putting a build in testers' hands
 
 Both routes use the local dev stack as the server, so they work only while

@@ -436,6 +436,8 @@ const SEED_USERS: SeedUser[] = [
   // Police
   { id: "demo-police", name: "Insp. Chukwuemeka Okonkwo", badgeNumber: "NPF-001", agency: "police", role: "officer", pin: DEMO_PIN, station: "Maitama Divisional HQ", sector: "FCT Command" },
   { id: "demo-police-sv", name: "DSP Aisha Ibrahim", badgeNumber: "NPF-042", agency: "police", role: "supervisor", pin: DEMO_PIN, station: "Area 'E' Command Festac", sector: "Lagos State Command" },
+  { id: "demo-police-17", name: "Sgt. Bola Ogunleye", badgeNumber: "NPF-017", agency: "police", role: "officer", pin: "5678", station: "Surulere Division", sector: "Lagos State Command" },
+  { id: "demo-police-23", name: "Cpl. Ifeanyi Obi", badgeNumber: "NPF-023", agency: "police", role: "officer", pin: "5678", station: "Wuse Division", sector: "FCT Command" },
   { id: "demo-police-cmd", name: "ACP Rotimi Adeyemi", badgeNumber: "NPF-CMD", agency: "police", role: "commander", pin: DEMO_PIN, station: "Zonal HQ Onikan", sector: "South West Zone" },
   // VIO
   { id: "demo-vio", name: "Officer Grace Okafor", badgeNumber: "VIO-001", agency: "vio", role: "officer", pin: DEMO_PIN, station: "Abuja VIO Centre", sector: "FCT VIO" },
