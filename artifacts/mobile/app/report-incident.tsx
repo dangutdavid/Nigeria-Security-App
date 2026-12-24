@@ -789,7 +789,7 @@ const styles = StyleSheet.create({
   },
   headerCopy: { flex: 1, marginLeft: 12 },
   headerTitle: { color: "#fff", fontFamily: "Inter_700Bold", fontSize: 22 },
-  headerSub: { color: "rgba(255,255,255,0.72)", fontFamily: "Inter_500Medium", fontSize: 13, marginTop: 2 },
+  headerSub: { color: "rgba(255,255,255,0.9)", fontFamily: "Inter_500Medium", fontSize: 13, marginTop: 2 },
   scroll: { padding: 16, gap: 16 },
   section: { gap: 10 },
   sectionTitle: { fontFamily: "Inter_700Bold", fontSize: 17 },

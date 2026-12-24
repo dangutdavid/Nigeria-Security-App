@@ -180,7 +180,7 @@ export default function TrackReportScreen() {
         </TouchableOpacity>
         <View style={styles.headerCopy}>
           <Text style={styles.headerTitle}>Track Report</Text>
-          <Text style={styles.headerSub}>Check citizen incident status</Text>
+          <Text style={styles.headerSub}>Check the status of your report</Text>
         </View>
       </View>
 
@@ -261,12 +261,9 @@ export default function TrackReportScreen() {
         ) : null}
 
         <View style={[styles.searchCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <View style={styles.searchIconWrap}>
-            <Feather name="search" size={24} color="#0F4C81" />
-          </View>
           <Text style={[styles.title, { color: colors.text }]}>Enter report reference</Text>
           <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
-            Use the reference number shown after submitting your citizen incident report.
+            Type the reference you were given when you sent your report.
           </Text>
 
           <TextInput
@@ -324,7 +321,7 @@ export default function TrackReportScreen() {
             </View>
             <Text style={[styles.notFoundTitle, { color: colors.text }]}>Report not found</Text>
             <Text style={[styles.notFoundText, { color: colors.mutedForeground }]}>
-              No citizen incident report exists for that reference number. Check the code and try again.
+              We could not find a report with that reference. Check it and try again.
             </Text>
           </View>
         ) : null}
@@ -333,8 +330,8 @@ export default function TrackReportScreen() {
         {report ? <MyDataCard reference={report.reference} /> : null}
 
         <TouchableOpacity style={styles.homeButton} onPress={() => router.replace("/")}>
-          <Feather name="home" size={17} color="#0F4C81" />
-          <Text style={styles.homeText}>Back to Home</Text>
+          <Feather name="home" size={17} color={colors.infoText} />
+          <Text style={[styles.homeText, { color: colors.infoText }]}>Back to Home</Text>
         </TouchableOpacity>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -378,7 +375,10 @@ function ReportDetails({
         <InfoRow label="Incident type" value={INCIDENT_TYPE_LABELS[report.incidentType]} />
         <InfoRow label="Submitted" value={submittedAt} />
         <InfoRow label="Handling agency" value={formatCitizenAgencyLabel(report.suggestedAgency)} />
-        <InfoRow label="Emergency level" value={report.emergencyLevel.toUpperCase()} />
+        <InfoRow
+          label="How urgent"
+          value={report.emergencyLevel.charAt(0).toUpperCase() + report.emergencyLevel.slice(1)}
+        />
         <InfoRow label="Current status" value={citizenStatusLabel(report.status)} />
         <InfoRow label="Location" value={getCitizenReportLocationText(report)} />
         {area ? <InfoRow label="Area" value={area} /> : null}
@@ -390,10 +390,11 @@ function ReportDetails({
 }
 
 function InfoRow({ label, value }: { label: string; value: string }) {
+  const colors = useColors();
   return (
     <View style={styles.infoRow}>
-      <Text style={styles.infoLabel}>{label}</Text>
-      <Text style={styles.infoValue}>{value}</Text>
+      <Text style={[styles.infoLabel, { color: colors.mutedForeground }]}>{label}</Text>
+      <Text style={[styles.infoValue, { color: colors.text }]}>{value}</Text>
     </View>
   );
 }
@@ -409,17 +410,9 @@ const styles = StyleSheet.create({
   },
   headerCopy: { flex: 1, marginLeft: 12 },
   headerTitle: { color: "#fff", fontFamily: "Inter_700Bold", fontSize: 22 },
-  headerSub: { color: "rgba(255,255,255,0.72)", fontFamily: "Inter_500Medium", fontSize: 13, marginTop: 2 },
+  headerSub: { color: "rgba(255,255,255,0.9)", fontFamily: "Inter_500Medium", fontSize: 13, marginTop: 2 },
   scroll: { padding: 16, gap: 16 },
   searchCard: { borderWidth: 1, borderRadius: 16, padding: 18, gap: 12 },
-  searchIconWrap: {
-    width: 52,
-    height: 52,
-    borderRadius: 16,
-    backgroundColor: "#0F4C8118",
-    alignItems: "center",
-    justifyContent: "center",
-  },
   title: { fontFamily: "Inter_700Bold", fontSize: 20 },
   subtitle: { fontFamily: "Inter_500Medium", fontSize: 13, lineHeight: 19 },
   input: {
@@ -497,7 +490,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
   },
-  homeText: { color: "#0F4C81", fontFamily: "Inter_700Bold", fontSize: 15 },
+  homeText: { fontFamily: "Inter_700Bold", fontSize: 15 },
   waitingItem: { borderTopWidth: 1, paddingTop: 12, gap: 8 },
   waitingWhat: { fontFamily: "Inter_700Bold", fontSize: 14, lineHeight: 19 },
   waitingPill: { backgroundColor: "#FDF3E0", borderColor: "#B45309" },

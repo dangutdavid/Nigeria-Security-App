@@ -14,7 +14,7 @@ export default function UnauthorizedScreen() {
   const { user } = useAuth();
   const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
   const workspaceRoute = routeForUser(user);
-  const hasWorkspace = workspaceRoute !== "/unauthorized";
+  const hasWorkspace = !!user && workspaceRoute !== "/unauthorized";
 
   // The sign-out screen does the signing out: it also asks what to do with
   // records that have not been uploaded yet.
@@ -30,9 +30,16 @@ export default function UnauthorizedScreen() {
         </View>
         <Text style={[styles.title, { color: colors.text }]}>Restricted Area</Text>
         <Text style={[styles.copy, { color: colors.mutedForeground }]}>
-          Your current role or agency does not have access to this part of the app.
+          {user
+            ? "Your current role or agency does not have access to this part of the app."
+            : "This part of the app is for agency staff. Sign in from the home screen."}
         </Text>
-        {hasWorkspace ? (
+        {!user ? (
+          <TouchableOpacity style={styles.primaryBtn} onPress={() => router.replace("/")}>
+            <Feather name="home" size={17} color="#fff" />
+            <Text style={styles.primaryText}>Back to Home</Text>
+          </TouchableOpacity>
+        ) : hasWorkspace ? (
           <TouchableOpacity style={styles.primaryBtn} onPress={() => router.replace(workspaceRoute as any)}>
             <Feather name="arrow-right" size={17} color="#fff" />
             <Text style={styles.primaryText}>Go to My Workspace</Text>
@@ -43,10 +50,12 @@ export default function UnauthorizedScreen() {
             <Text style={styles.primaryText}>Sign Out</Text>
           </TouchableOpacity>
         )}
-        <TouchableOpacity style={[styles.secondaryBtn, { borderColor: colors.border }]} onPress={hasWorkspace ? () => router.replace("/") : handleSignOut}>
-          <Feather name="home" size={17} color="#0F4C81" />
-          <Text style={styles.secondaryText}>{hasWorkspace ? "Back to Home" : "Back to Sign In"}</Text>
-        </TouchableOpacity>
+        {user ? (
+          <TouchableOpacity style={[styles.secondaryBtn, { borderColor: colors.border }]} onPress={hasWorkspace ? () => router.replace("/") : handleSignOut}>
+            <Feather name="home" size={17} color={colors.infoText} />
+            <Text style={[styles.secondaryText, { color: colors.infoText }]}>{hasWorkspace ? "Back to Home" : "Back to Sign In"}</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
     </View>
   );
@@ -87,5 +96,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
   },
-  secondaryText: { color: "#0F4C81", fontSize: 15, fontFamily: "Inter_700Bold" },
+  secondaryText: { fontSize: 15, fontFamily: "Inter_700Bold" },
 });

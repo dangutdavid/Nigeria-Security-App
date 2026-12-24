@@ -10,9 +10,13 @@ import { useColors } from "@/hooks/useColors";
  * Privacy notice (transparency: GDPR Arts. 13-14, NDPA s.27, PIPEDA
  * Principle 8). Text in [brackets] must be completed by the data controller —
  * see docs/compliance/README.md. Keep in sync with the legal privacy policy.
+ * The placeholders show only in development: a published build leaves out any
+ * section still waiting for its value.
  */
 const CONTROLLER = process.env.EXPO_PUBLIC_DATA_CONTROLLER ?? "[Data controller — name of the operating agency/ministry]";
 const DPO_CONTACT = process.env.EXPO_PUBLIC_DPO_CONTACT ?? "[Data protection officer — e-mail and phone]";
+const RETENTION_YEARS = process.env.EXPO_PUBLIC_RETENTION_YEARS ?? "[7]";
+const HOSTING = process.env.EXPO_PUBLIC_HOSTING_STATEMENT ?? "[Hosting location and the safeguards for any transfer outside Nigeria — complete before launch.]";
 
 const SECTIONS: Array<{ title: string; body: string[] }> = [
   {
@@ -47,7 +51,7 @@ const SECTIONS: Array<{ title: string; body: string[] }> = [
   },
   {
     title: "How long we keep it",
-    body: ["Closed reports are kept for up to [7] years, then personal details are removed and only anonymous statistics remain. Some records must be kept longer by law."],
+    body: [`Closed reports are kept for up to ${RETENTION_YEARS} years, then personal details are removed and only anonymous statistics remain. Some records must be kept longer by law.`],
   },
   {
     title: "Your rights",
@@ -59,9 +63,9 @@ const SECTIONS: Array<{ title: string; body: string[] }> = [
   },
   {
     title: "Where it is stored",
-    body: ["[Hosting location and the safeguards for any transfer outside Nigeria — complete before launch.]"],
+    body: [HOSTING],
   },
-];
+].filter((section) => __DEV__ || !section.body.some((line) => line.includes("[")));
 
 export default function PrivacyScreen() {
   const colors = useColors();
@@ -69,13 +73,13 @@ export default function PrivacyScreen() {
   const router = useRouter();
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-    <ScreenHeader title="Your information" subtitle="How we use it" />
+    <ScreenHeader title="How We Use Your Information" />
     <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.scroll, { paddingTop: 16 }]}>
       {SECTIONS.map((section) => (
         <View key={section.title} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.cardTitle, { color: colors.text }]}>{section.title}</Text>
           {section.body.map((line) => (
-            <Text key={line} style={[styles.body, { color: colors.mutedForeground }]}>
+            <Text key={line} style={[styles.body, { color: colors.text }]}>
               {line}
             </Text>
           ))}

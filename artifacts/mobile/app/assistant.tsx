@@ -1,5 +1,4 @@
 import { Feather } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
 import React, { useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -14,6 +13,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ScreenHeader } from "@/components/ScreenHeader";
 import { useColors } from "@/hooks/useColors";
 import { AssistantMessage, sendAssistantMessage } from "@/services/assistantRepository";
 
@@ -31,14 +31,11 @@ const GREETING: ChatMessage = {
 export default function AssistantScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const router = useRouter();
   const scrollRef = useRef<ScrollView>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([GREETING]);
   const [startOver, setStartOver] = useState(false);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
-
-  const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
 
   async function handleSend() {
     const text = input.trim();
@@ -77,15 +74,7 @@ export default function AssistantScreen() {
       style={[styles.root, { backgroundColor: colors.background }]}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <View style={[styles.header, { paddingTop: topPad + 12 }]}>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" onPress={() => router.back()} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-          <Feather name="arrow-left" size={22} color="#fff" />
-        </TouchableOpacity>
-        <View style={styles.headerCopy}>
-          <Text style={styles.headerTitle}>Safety Assistant</Text>
-          <Text style={styles.headerSub}>Reporting & tracking help</Text>
-        </View>
-      </View>
+      <ScreenHeader title="Safety Assistant" subtitle="Reporting & tracking help" color={ACCENT} />
 
       <ScrollView
         ref={scrollRef}
@@ -147,7 +136,7 @@ export default function AssistantScreen() {
           disabled={!input.trim() || sending}
           activeOpacity={0.85}
         >
-          <Feather name="send" size={18} color="#fff" />
+          <Feather name="send" size={18} color={input.trim() && !sending ? "#fff" : colors.mutedForeground} />
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>
@@ -156,10 +145,6 @@ export default function AssistantScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  header: { backgroundColor: ACCENT, flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16, paddingBottom: 16 },
-  headerCopy: { flex: 1 },
-  headerTitle: { color: "#fff", fontSize: 20, fontFamily: "Inter_700Bold" },
-  headerSub: { color: "rgba(255,255,255,0.8)", fontSize: 12, fontFamily: "Inter_500Medium", marginTop: 2 },
   scroll: { padding: 16, gap: 10 },
   bubble: { maxWidth: "86%", borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10 },
   userBubble: { alignSelf: "flex-end", borderBottomRightRadius: 4 },
