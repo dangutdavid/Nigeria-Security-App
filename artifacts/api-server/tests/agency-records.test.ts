@@ -1,3 +1,5 @@
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
 import request from "supertest";
 import { app, loginAs } from "./helpers";
@@ -207,5 +209,27 @@ describe("referrals between agencies", () => {
     await save(frsc, id).expect(200);
     expect((await save(police, id, { fromAgency: "police", toAgency: "frsc" })).status).toBe(400);
     expect((await save(frsc, id, { toAgency: "admin" })).status).toBe(400);
+  });
+
+  it("turns an anonymous photo upload away before reading its body", async () => {
+    // Announce a 15 MB photo but send only a few bytes: the answer must come
+    // without waiting for the rest.
+    const { port } = app.address() as AddressInfo;
+    const status = await new Promise<number>((resolve, reject) => {
+      const upload = http.request({
+        host: "127.0.0.1",
+        port,
+        method: "PUT",
+        path: `/api/agency-records/incident/${uid()}/files/ev_1`,
+        headers: { "content-type": "image/jpeg", "content-length": 15 * 1024 * 1024 },
+      });
+      upload.on("response", (res) => {
+        resolve(res.statusCode ?? 0);
+        upload.destroy();
+      });
+      upload.on("error", reject);
+      upload.write(Buffer.alloc(10));
+    });
+    expect(status).toBe(401);
   });
 });

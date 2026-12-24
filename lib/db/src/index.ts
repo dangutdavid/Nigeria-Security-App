@@ -121,10 +121,22 @@ export async function withDbContext<T>(context: DbSecurityContext, fn: () => Pro
   if (!pool) return fn();
   const client = await pool.connect();
   let broken = false;
+  let released = false;
+  // Work that is still running after the context ends (for example a handler
+  // whose client hung up) must not run on a connection that has gone back to
+  // the pool: it would carry no identity, or someone else's. Queries go
+  // through this guard, which refuses them once the connection is released.
+  const guarded = {
+    query: (...args: unknown[]) => {
+      if (released) return Promise.reject(new Error("This request's database connection has already been released."));
+      return (client.query as (...a: unknown[]) => unknown)(...args);
+    },
+  } as unknown as pg.PoolClient;
   try {
     await applyContext(client, context);
-    return await dbContextStorage.run({ client, context }, fn);
+    return await dbContextStorage.run({ client: guarded, context }, fn);
   } finally {
+    released = true;
     try {
       await client.query("DISCARD ALL");
     } catch {

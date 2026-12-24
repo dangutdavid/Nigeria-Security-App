@@ -210,6 +210,14 @@ function fileSignature(key: AgencyRecordKey, name: string, exp: number): string 
 router.put(
   "/agency-records/:kind/:id/files/:fileId",
   fileUploadLimiter,
+  // Check the caller and the address before reading up to 15 MB of body, so
+  // an anonymous sender is turned away without the server holding its file.
+  // This route never queries the database, so it holds no connection either.
+  (req, res, next) => {
+    const auth = requireCapability(req, res, "record:write");
+    if (!auth || !ownKey(req, res, auth)) return;
+    next();
+  },
   express.raw({ type: () => true, limit: MAX_FILE_BYTES }),
   async (req, res) => {
     const auth = requireCapability(req, res, "record:write");
