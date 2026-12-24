@@ -1,19 +1,21 @@
 import { Feather } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
-import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { LoadMoreFooter } from "@/components/LoadMoreFooter";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useAgencyBrand } from "@/context/AgencyContext";
 import { useBrandText } from "@/hooks/useBrandText";
 import { useColors } from "@/hooks/useColors";
+import { usePagedList } from "@/hooks/usePagedList";
 import {
   AuditEvent,
   AuditSeverity,
   getAuditMetrics,
 } from "@/services/auditLogService";
-import { listAuditEvents } from "@/services/auditRepository";
+import { listAuditEventsPage } from "@/services/auditRepository";
 
 type SeverityFilter = "all" | AuditSeverity;
 type AgencyFilter = "all" | "frsc" | "police" | "vio" | "civil_defence" | "admin";
@@ -32,36 +34,46 @@ export default function AdminAuditScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { primary: ADMIN } = useAgencyBrand("admin", { primary: "#344054" });
-  const [events, setEvents] = useState<AuditEvent[]>([]);
-  const [metrics, setMetrics] = useState({ total: 0, last24h: 0, warnings: 0, critical: 0 });
+  const [localMetrics, setLocalMetrics] = useState({ total: 0, last24h: 0, warnings: 0, critical: 0 });
   const [severity, setSeverity] = useState<SeverityFilter>("all");
   const [agency, setAgency] = useState<AgencyFilter>("all");
   const [query, setQuery] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
+  const adminText = useBrandText(ADMIN);
+
+  // The trail is read page by page; Load More at the end adds the next page.
+  const fetchPage = useCallback((cursor?: string) => listAuditEventsPage({ severity, agency, query }, cursor), [agency, query, severity]);
+  const pages = usePagedList(fetchPage);
+  const events = pages.items;
+  const reload = pages.reload;
 
   const load = useCallback(async () => {
-    const [nextEvents, localMetrics] = await Promise.all([
-      listAuditEvents({ severity, agency, query }),
-      getAuditMetrics(),
-    ]);
-    setEvents(nextEvents);
-    // Compute metrics from whichever trail we're actually displaying
-    // (backend when API mode is on); local metrics remain the fallback.
-    if (nextEvents.length > 0) {
-      const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
-      setMetrics({
-        total: nextEvents.length,
-        last24h: nextEvents.filter((e) => new Date(e.createdAt).getTime() >= dayAgo).length,
-        warnings: nextEvents.filter((e) => e.severity === "warning").length,
-        critical: nextEvents.filter((e) => e.severity === "critical").length,
-      });
-    } else {
-      setMetrics(localMetrics);
-    }
-  }, [agency, query, severity]);
+    const [, nextLocal] = await Promise.all([reload(), getAuditMetrics()]);
+    setLocalMetrics(nextLocal);
+  }, [reload]);
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
-  const visibleEvents = useMemo(() => events.slice(0, 120), [events]);
+  async function handleRefresh() {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }
+
+  // Metrics count the events on screen (the server's trail when signed in to
+  // one); the device's own log stands in while there are none.
+  const metrics = useMemo(() => {
+    if (events.length === 0) return localMetrics;
+    const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
+    return {
+      total: events.length,
+      last24h: events.filter((e) => new Date(e.createdAt).getTime() >= dayAgo).length,
+      warnings: events.filter((e) => e.severity === "warning").length,
+      critical: events.filter((e) => e.severity === "critical").length,
+    };
+  }, [events, localMetrics]);
+
+  const visibleEvents = events;
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
@@ -71,7 +83,10 @@ export default function AdminAuditScreen() {
       color={ADMIN}
       onBack={() => (router.canGoBack() ? router.back() : router.replace("/(admin)/profile" as any))}
     />
-    <ScrollView style={styles.root} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: insets.bottom + 110 }}>
+    <ScrollView
+      style={styles.root}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.mutedForeground} />}
+      contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: insets.bottom + 110 }}>
       <View style={styles.metrics}>
         <Metric label="Total" value={metrics.total} color={colors.text} />
         <Metric label="Last 24 Hours" value={metrics.last24h} color={colors.text} />
@@ -106,6 +121,14 @@ export default function AdminAuditScreen() {
           <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>No audit events match this filter.</Text>
         </View>
       ) : null}
+      <LoadMoreFooter
+        button
+        hasMore={pages.hasMore}
+        loading={pages.loadingMore}
+        failed={pages.loadMoreFailed}
+        onLoadMore={() => void pages.loadMore()}
+        color={adminText}
+      />
     </ScrollView>
     </View>
   );

@@ -389,3 +389,31 @@ describe("rejecting a report and adding a staff note", () => {
     expect(apiFetch).not.toHaveBeenCalled();
   });
 });
+
+describe("staff report lists page by page", () => {
+  it("reads the first page of an agency's list and hands back the next cursor", async () => {
+    apiFetch.mockResolvedValueOnce({ ok: true, status: 200, fromApi: true, data: { reports: [{ id: "a" }, { id: "b" }], nextCursor: "c1" } });
+    expect(await repo.listReportsPage("frsc")).toEqual({ ok: true, items: [{ id: "a" }, { id: "b" }], nextCursor: "c1" });
+    expect(apiFetch.mock.calls[0]![0]).toMatchObject({ method: "GET", path: "/agencies/frsc/reports", requireAuth: true });
+  });
+
+  it("asks for the page after the cursor, and every report for admins", async () => {
+    apiFetch.mockResolvedValueOnce({ ok: true, status: 200, fromApi: true, data: { reports: [{ id: "c" }] } });
+    expect(await repo.listReportsPage("all", { cursor: "2026-12-01T00:00:00.000Z_x" })).toEqual({ ok: true, items: [{ id: "c" }], nextCursor: undefined });
+    expect(apiFetch.mock.calls[0]![0].path).toBe("/reports?cursor=2026-12-01T00%3A00%3A00.000Z_x");
+  });
+
+  it("reports a failure in words, not an empty list", async () => {
+    apiFetch.mockResolvedValueOnce(offline);
+    expect(await repo.listReportsPage("police", { cursor: "c1" })).toEqual({ ok: false, error: "The app could not reach the server. Check your connection." });
+    apiFetch.mockResolvedValueOnce(failed(500, "Internal error"));
+    expect(await repo.listReportsPage("police")).toEqual({ ok: false, error: "Internal error" });
+  });
+
+  it("gives the device reports as one complete page in demonstration mode", async () => {
+    mocks.useApi.mockReturnValue(false);
+    expect(await repo.listReportsPage("police")).toEqual({ ok: true, items: [{ id: "local-3" }] });
+    expect(await repo.listReportsPage("all")).toEqual({ ok: true, items: [{ id: "local-4" }] });
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+});

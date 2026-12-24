@@ -32,7 +32,9 @@ import {
   CitizenIncidentStatus,
   formatCitizenIncidentStatus,
 } from "@/services/citizenIncidentApi";
-import { listReportsByAgency, updateReportStatus } from "@/services/reportRepository";
+import { LoadMoreFooter } from "@/components/LoadMoreFooter";
+import { usePagedList } from "@/hooks/usePagedList";
+import { listReportsPage, updateReportStatus } from "@/services/reportRepository";
 
 // ---------------------------------------------------------------------------
 // Filter config
@@ -324,7 +326,10 @@ export default function CasesScreen() {
   const params = useLocalSearchParams();
   const { incidents, updateIncident } = useIncidents();
   const { user } = useAuth();
-  const [citizenReports, setCitizenReports] = useState<CitizenIncidentReceipt[]>([]);
+  // Citizen reports are read page by page; Load More adds the next page.
+  const fetchCitizenPage = useCallback((cursor?: string) => listReportsPage("frsc", { cursor }), []);
+  const citizenPages = usePagedList(fetchCitizenPage);
+  const citizenReports = citizenPages.items;
 
   const [statusFilter, setStatusFilter] = useState<StatusFilterValue>("all");
   const [severityFilter, setSeverityFilter] = useState<SeverityLevel | "all">("all");
@@ -338,9 +343,7 @@ export default function CasesScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [sortBy, setSortBy] = useState<"newest" | "oldest" | "severity">("newest");
 
-  const loadCitizenReports = useCallback(async () => {
-    setCitizenReports(await listReportsByAgency("frsc"));
-  }, []);
+  const loadCitizenReports = citizenPages.reload;
 
   useFocusEffect(
     useCallback(() => {
@@ -733,6 +736,16 @@ export default function CasesScreen() {
                 />
               ))}
             </View>
+          ) : null}
+          {!draftOnly && !mineOnly ? (
+            <LoadMoreFooter
+              button
+              hasMore={citizenPages.hasMore}
+              loading={citizenPages.loadingMore}
+              failed={citizenPages.loadMoreFailed}
+              onLoadMore={() => void citizenPages.loadMore()}
+              color={colors.tint}
+            />
           ) : null}
           </>
         }

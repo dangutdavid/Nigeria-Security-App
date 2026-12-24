@@ -395,7 +395,7 @@ export const WORKSPACE_SCREENS: Record<string, readonly string[]> = {
   "/(police)": ["crime-reports", "vehicle-check", "map", "stolen-alerts", "profile"],
   "/(vio)": ["inspections", "new-inspection", "map", "certificates", "profile"],
   "/(civil-defence)": ["incidents", "map", "alerts", "profile"],
-  "/(admin)": ["incidents", "map", "profile", "agencies", "users", "referrals", "audit"],
+  "/(admin)": ["incidents", "map", "profile", "agencies", "users", "referrals", "audit", "privacy"],
 };
 
 /**

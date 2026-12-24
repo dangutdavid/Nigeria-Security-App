@@ -2,14 +2,16 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useFocusEffect } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
-import { Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Modal, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { EmptyState } from "@/components/EmptyState";
+import { LoadMoreFooter } from "@/components/LoadMoreFooter";
 import { useAgency } from "@/context/AgencyContext";
 import { useAuth } from "@/context/AuthContext";
 import { useBrandText } from "@/hooks/useBrandText";
 import { useColors } from "@/hooks/useColors";
+import { usePagedList } from "@/hooks/usePagedList";
 import { confirmAction, notifyNotSaved } from "@/utils/confirm";
 import {
   CitizenIncidentReceipt,
@@ -19,7 +21,7 @@ import {
 } from "@/services/citizenIncidentApi";
 import {
   appendTimelineEntry,
-  listReports,
+  listReportsPage,
   reassignReport,
   updateReportStatus,
 } from "@/services/reportRepository";
@@ -37,7 +39,12 @@ export default function AdminIncidentsScreen() {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const { agencies, getAgencyById } = useAgency();
-  const [reports, setReports] = useState<CitizenIncidentReceipt[]>([]);
+  // Read page by page: Load More at the end of the list adds the next page.
+  const fetchPage = useCallback((cursor?: string) => listReportsPage("all", { cursor }), []);
+  const pages = usePagedList(fetchPage);
+  const adminText = useBrandText("#344054");
+  const reports = pages.items;
+  const [refreshing, setRefreshing] = useState(false);
   // False until the first load is back, so "No Reports Match" is not shown while loading.
   const [loaded, setLoaded] = useState(false);
   const [query, setQuery] = useState("");
@@ -46,10 +53,16 @@ export default function AdminIncidentsScreen() {
   const [emergency, setEmergency] = useState<(typeof EMERGENCIES)[number]>("all");
   const [selected, setSelected] = useState<CitizenIncidentReceipt | null>(null);
   const [note, setNote] = useState("");
+  const reload = pages.reload;
   const load = useCallback(async () => {
-    setReports(await listReports());
+    await reload();
     setLoaded(true);
-  }, []);
+  }, [reload]);
+  async function handleRefresh() {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   const agencyFilters = useMemo(
@@ -117,7 +130,7 @@ export default function AdminIncidentsScreen() {
     <View style={[styles.root, { backgroundColor: colors.background, paddingBottom: insets.bottom + 90 }]}>
       <View style={[styles.header, { paddingTop: insets.top + 18 }]}><Text style={styles.headerTitle}>All Incidents</Text><Text style={styles.headerSub}>Cross-agency citizen report management</Text></View>
       {/* Search and filters scroll away with the list, so more reports fit on screen. */}
-      <ScrollView>
+      <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.mutedForeground} />}>
         <View style={[styles.search, { backgroundColor: colors.card, borderColor: colors.border }]}><Feather name="search" size={16} color={colors.mutedForeground} /><TextInput value={query} onChangeText={setQuery} placeholder="Search reference, location, vehicle..." placeholderTextColor={colors.mutedForeground} style={[styles.searchInput, { color: colors.text }]} /></View>
         <FilterRow values={agencyFilters} active={agency} setActive={setAgency} label={agencyLabel} colors={colors} />
         <FilterRow values={STATUSES} active={status} setActive={(v) => setStatus(v as CitizenIncidentStatus | "all")} label={(v) => v === "all" ? "All Status" : formatCitizenIncidentStatus(v as CitizenIncidentStatus)} colors={colors} />
@@ -135,6 +148,14 @@ export default function AdminIncidentsScreen() {
           {loaded && filtered.length === 0 ? (
             <EmptyState icon="file-text" title="No Reports Match" text="Clear a filter or change the search." />
           ) : null}
+          <LoadMoreFooter
+            button
+            hasMore={pages.hasMore}
+            loading={pages.loadingMore}
+            failed={pages.loadMoreFailed}
+            onLoadMore={() => void pages.loadMore()}
+            color={adminText}
+          />
         </View>
       </ScrollView>
 

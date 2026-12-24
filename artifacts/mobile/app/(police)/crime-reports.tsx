@@ -5,6 +5,7 @@ import React, { useCallback, useMemo, useState } from "react";
 import {
   FlatList,
   Modal,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -27,7 +28,9 @@ import {
   CitizenIncidentStatus,
   formatCitizenIncidentStatus,
 } from "@/services/citizenIncidentApi";
-import { listReportsByAgency, updateReportStatus } from "@/services/reportRepository";
+import { LoadMoreFooter } from "@/components/LoadMoreFooter";
+import { usePagedList } from "@/hooks/usePagedList";
+import { listReportsPage, updateReportStatus } from "@/services/reportRepository";
 import { useAgencyBrand } from "@/context/AgencyContext";
 import { useBrandText } from "@/hooks/useBrandText";
 import { confirmAction, notifyNotSaved } from "@/utils/confirm";
@@ -217,15 +220,23 @@ export default function CrimeReportsScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const { reports } = useCrimeReports();
-  const [citizenReports, setCitizenReports] = useState<CitizenIncidentReceipt[]>([]);
+  // Citizen reports are read page by page; Load More adds the next page.
+  const fetchCitizenPage = useCallback((cursor?: string) => listReportsPage("police", { cursor }), []);
+  const citizenPages = usePagedList(fetchCitizenPage);
+  const citizenReports = citizenPages.items;
+  const [refreshing, setRefreshing] = useState(false);
   const [statusFilter, setStatusFilter] = useState<CrimeStatus | "all">("all");
   const [search, setSearch] = useState("");
   const [showModal, setShowModal] = useState(false);
   const params = useLocalSearchParams<{ new?: string }>();
 
-  const loadCitizenReports = useCallback(async () => {
-    setCitizenReports(await listReportsByAgency("police"));
-  }, []);
+  const loadCitizenReports = citizenPages.reload;
+
+  async function handleRefresh() {
+    setRefreshing(true);
+    await loadCitizenReports();
+    setRefreshing(false);
+  }
 
   useFocusEffect(useCallback(() => {
     void loadCitizenReports();
@@ -398,11 +409,20 @@ export default function CrimeReportsScreen() {
         keyExtractor={(r) => r.id}
         contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 100 }]}
         showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={BRAND_TEXT} />}
         ListHeaderComponent={
-          filteredCitizenReports.length > 0 ? (
+          filteredCitizenReports.length > 0 || citizenPages.hasMore || citizenPages.loadMoreFailed ? (
             <View style={{ gap: 10, marginBottom: 8 }}>
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>Citizen Reports</Text>
+              {filteredCitizenReports.length > 0 ? <Text style={[styles.sectionTitle, { color: colors.text }]}>Citizen Reports</Text> : null}
               {filteredCitizenReports.map(renderCitizenReport)}
+              <LoadMoreFooter
+                button
+                hasMore={citizenPages.hasMore}
+                loading={citizenPages.loadingMore}
+                failed={citizenPages.loadMoreFailed}
+                onLoadMore={() => void citizenPages.loadMore()}
+                color={BRAND_TEXT}
+              />
               {filtered.length > 0 && <Text style={[styles.sectionTitle, { color: colors.text, marginTop: 6 }]}>Police Case Files</Text>}
             </View>
           ) : null

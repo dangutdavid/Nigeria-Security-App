@@ -7,6 +7,7 @@ import {
   type AuditEventType,
   type AuditSeverity,
 } from "@/services/auditLogService";
+import type { PageResult } from "@/utils/paging";
 
 /**
  * API-first audit trail access for the admin screen: reads the persisted
@@ -58,36 +59,51 @@ function toAuditEvent(server: ServerAuditEvent): AuditEvent {
   };
 }
 
-export async function listAuditEvents(filter?: {
+export interface AuditListFilter {
   agency?: AgencyType | "all";
   type?: AuditEventType | "all";
   severity?: AuditSeverity | "all";
   query?: string;
-}): Promise<AuditEvent[]> {
+}
+
+function matchesQuery(events: AuditEvent[], query: string | undefined): AuditEvent[] {
+  const q = query?.trim().toLowerCase();
+  if (!q) return events;
+  return events.filter((e) => `${e.title} ${e.detail} ${e.reportReference ?? ""} ${e.targetId ?? ""}`.toLowerCase().includes(q));
+}
+
+function auditPath(filter: AuditListFilter | undefined, extra: Record<string, string | undefined> = {}) {
   const params = new URLSearchParams();
   if (filter?.severity && filter.severity !== "all") params.set("severity", filter.severity);
   if (filter?.agency && filter.agency !== "all") params.set("agency", filter.agency);
+  for (const [key, value] of Object.entries(extra)) if (value) params.set(key, value);
   const qs = params.toString();
+  return `/audit-logs${qs ? `?${qs}` : ""}`;
+}
 
-  const api = await mobileApiFetch<{ auditLogs?: ServerAuditEvent[] }>({
+/** Events per page of the admin audit screen. */
+export const AUDIT_PAGE_SIZE = 100;
+
+/**
+ * One page of the audit trail, newest first; pass the previous page's
+ * nextCursor for the next one. The first page falls back to the device's own
+ * log when the server cannot be asked (one complete page); a later page that
+ * fails comes back as a failure, so the screen can offer Try Again.
+ */
+export async function listAuditEventsPage(filter?: AuditListFilter, cursor?: string): Promise<PageResult<AuditEvent>> {
+  const api = await mobileApiFetch<{ auditLogs?: ServerAuditEvent[]; nextCursor?: string | null }>({
     method: "GET",
-    path: `/audit-logs${qs ? `?${qs}` : ""}`,
+    path: auditPath(filter, { cursor, limit: String(AUDIT_PAGE_SIZE) }),
     requireAuth: true,
   });
 
   if (api.ok && api.data.auditLogs) {
-    let events = api.data.auditLogs.map(toAuditEvent);
-    const q = filter?.query?.trim().toLowerCase();
-    if (q) {
-      events = events.filter((e) =>
-        `${e.title} ${e.detail} ${e.reportReference ?? ""} ${e.targetId ?? ""}`.toLowerCase().includes(q),
-      );
-    }
-    return events;
+    return { ok: true, items: matchesQuery(api.data.auditLogs.map(toAuditEvent), filter?.query), nextCursor: api.data.nextCursor ?? undefined };
   }
+  if (cursor) return { ok: false, error: api.ok ? "The server sent an unexpected answer." : api.error };
 
   if (!api.ok && shouldUseApi()) {
     console.warn(`[auditRepository] fell back to local audit log: ${api.error}`);
   }
-  return listLocalAuditEvents(filter);
+  return { ok: true, items: await listLocalAuditEvents(filter) };
 }
