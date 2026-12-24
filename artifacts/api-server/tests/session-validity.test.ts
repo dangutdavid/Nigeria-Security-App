@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import request from "supertest";
 import { app, loginAs } from "./helpers";
+import { signToken } from "../src/lib/auth";
 
 const dbMode = Boolean(process.env.DATABASE_URL);
 const me = (token: string) => request(app).get("/api/auth/me").set("Authorization", `Bearer ${token}`);
@@ -43,18 +44,60 @@ describe.skipIf(!dbMode)("a session follows the account it belongs to", () => {
     expect((await me(await loginAs(officer.badgeNumber, "905173"))).status).toBe(200);
   });
 
-  it("changing your own PIN ends your older sessions but not this one", async () => {
+  it("changing your own PIN ends every other session, newer ones too, and hands this one a fresh token", async () => {
     const admin = await loginAs("ADMIN-001");
     const officer = await newOfficer(admin);
     await new Promise((resolve) => setTimeout(resolve, 5));
-    const newer = await loginAs(officer.badgeNumber, "482716");
-    await request(app)
+    const changer = await loginAs(officer.badgeNumber, "482716");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    // Someone else holding a copy refreshes it after the changer signed in.
+    const newer = (await refresh(officer.token)).body.token as string;
+    expect((await me(newer)).status).toBe(200);
+    const changed = await request(app)
       .post("/api/auth/pin/change")
-      .set("Authorization", `Bearer ${newer}`)
+      .set("Authorization", `Bearer ${changer}`)
       .send({ currentPin: "482716", newPin: "660194" })
       .expect(200);
-    expect((await me(newer)).status).toBe(200);
+    expect(changed.body.token).toEqual(expect.any(String));
+    expect((await me(changed.body.token)).status).toBe(200);
+    expect((await me(changer)).status).toBe(401);
+    expect((await me(newer)).status).toBe(401);
+    expect((await refresh(newer)).status).toBe(401);
+  });
+
+  it("does not bring old tokens back when a suspended account is restored or a role is changed back", async () => {
+    const admin = await loginAs("ADMIN-001");
+    const as = { Authorization: `Bearer ${admin}` };
+    const officer = await newOfficer(admin);
+    await request(app).delete(`/api/admin/users/${officer.id}`).set(as).expect(200);
+    await request(app).patch(`/api/admin/users/${officer.id}`).set(as).send({ isActive: true }).expect(200);
     expect((await me(officer.token)).status).toBe(401);
+
+    const second = await loginAs(officer.badgeNumber, "482716");
+    await request(app).patch(`/api/admin/users/${officer.id}`).set(as).send({ role: "supervisor" }).expect(200);
+    await request(app).patch(`/api/admin/users/${officer.id}`).set(as).send({ role: "officer" }).expect(200);
+    expect((await me(second)).status).toBe(401);
+
+    // Saving the account without changing any of those ends nothing.
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const third = await loginAs(officer.badgeNumber, "482716");
+    await request(app).patch(`/api/admin/users/${officer.id}`).set(as).send({ isActive: true, role: "officer", agency: "frsc", displayName: "Renamed" }).expect(200);
+    expect((await me(third)).status).toBe(200);
+  });
+});
+
+describe.skipIf(!dbMode)("a token for an account that does not exist", () => {
+  it("is refused, even where sample accounts are allowed", async () => {
+    for (const role of ["officer", "super_admin"] as const) {
+      const forged = signToken({ id: "forged-no-such-user", name: "Nobody", badgeNumber: "ZZ-1", agency: "admin", role });
+      expect((await me(forged)).status, role).toBe(401);
+    }
+  });
+
+  it("is accepted for a sample user made up at sign-in for a custom agency", async () => {
+    const res = await request(app).post("/api/auth/login").send({ badgeNumber: "DSS-001", pin: "1234", agency: "dss" });
+    expect(res.status).toBe(200);
+    expect((await me(res.body.token)).status).toBe(200);
   });
 });
 

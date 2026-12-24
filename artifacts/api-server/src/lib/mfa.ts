@@ -236,9 +236,13 @@ export async function confirmTotpEnrolment(userId: string, code: string): Promis
     totpPendingSecretEnc: null,
     totpEnabled: true,
     totpLastStep: step,
+    // A phone number someone else may have started to add is dropped: from
+    // now on adding one takes a current code (requireProofIfEnrolled).
+    smsPendingPhoneEnc: null,
     enrolledAt: record.enrolledAt ?? new Date(),
     ...(recovery ? { recoveryCodeHashes: recovery.hashes } : {}),
   });
+  await ephemeralDelete(`mfa:smsenrol:${userId}`);
   return recovery ? { recoveryCodes: recovery.codes } : {};
 }
 
@@ -248,6 +252,9 @@ export async function beginSmsEnrolment(userId: string, rawPhone: string): Promi
   const code = newSmsCode();
   await mfaStore.upsert(userId, { smsPendingPhoneEnc: encryptField(phone) });
   await ephemeralSet(`mfa:smsenrol:${userId}`, sha256(code), SMS_CODE_TTL_MS);
+  // A new code gets its own tries: the wrong ones for the old code are what
+  // "request a new code" was meant to wipe. The SMS limit bounds how often.
+  await ephemeralDelete(`mfa:fail:enrol:${userId}`);
   await sendSms(phone, `Your Nigeria Safety & Security verification code is ${code}. It expires in 5 minutes.`);
   return { maskedPhone: maskPhone(phone), ...(devCodesAllowed() ? { devCode: code } : {}) };
 }
@@ -266,6 +273,9 @@ export async function confirmSmsEnrolment(userId: string, code: string): Promise
     smsPhoneEnc: record.smsPendingPhoneEnc,
     smsPendingPhoneEnc: null,
     smsEnabled: true,
+    // An authenticator secret someone else may have started to set up is
+    // dropped: from now on setting one up takes a current code.
+    totpPendingSecretEnc: null,
     enrolledAt: record.enrolledAt ?? new Date(),
     ...(recovery ? { recoveryCodeHashes: recovery.hashes } : {}),
   });

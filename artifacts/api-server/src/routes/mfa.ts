@@ -18,24 +18,38 @@ import {
   verifyChallenge,
 } from "../lib/mfa";
 import { SmsDeliveryError } from "../lib/sms";
-import { envInt, rateLimit } from "../lib/rateLimit";
+import { envInt, rateLimit, userOrAddress } from "../lib/rateLimit";
 import { getAuth, requireAuth, requireCapability } from "../middlewares/authMiddleware";
 import { issueSession } from "../lib/sessionCookie";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
 
+/**
+ * Whose allowance a two-step request uses: the user a validly signed sign-in
+ * challenge names, else the signed-in user, else the address. Officers behind
+ * one address each have their own, and a made-up challenge (which is refused
+ * on its signature) only uses up the sender's address bucket.
+ */
+function mfaCaller(req: Parameters<typeof userOrAddress>[0]): string {
+  const token = (req.body as { challengeToken?: unknown } | undefined)?.challengeToken;
+  const challenge = typeof token === "string" ? parseChallenge(token) : null;
+  return challenge ? `user:${challenge.u.id}` : userOrAddress(req);
+}
+
 // Brute-force guards on top of the per-challenge attempt cap (5).
 const verifyLimiter = rateLimit({
   name: "mfa_verify",
   windowMs: envInt("MFA_VERIFY_RATE_WINDOW_MS", 15 * 60 * 1000),
   max: envInt("MFA_VERIFY_RATE_MAX", 20),
+  keyFor: mfaCaller,
   message: "Too many verification attempts. Try again in a few minutes.",
 });
 const smsLimiter = rateLimit({
   name: "mfa_sms_send",
   windowMs: 15 * 60 * 1000,
   max: envInt("MFA_SMS_RATE_MAX", 5),
+  keyFor: mfaCaller,
   message: "Too many SMS codes requested. Try again in a few minutes.",
 });
 
@@ -136,8 +150,10 @@ router.post("/auth/mfa/totp/setup", verifyLimiter, async (req, res) => {
 });
 
 /**
- * Completing enrolment from a restricted (mfa_enroll) session upgrades it to a
- * full session: the user has just proven possession of the second factor.
+ * Completing enrolment ends every other session of the account (one opened
+ * with the PIN alone, before the second step was set, must not carry on), and
+ * hands the caller a fresh full session: the user has just proven possession
+ * of the second factor. A restricted (mfa_enroll) session is upgraded so.
  */
 async function enrolmentCompleted(req: Parameters<typeof getAuth>[0], res: Response, method: "otp" | "sms", recoveryCodes?: string[]) {
   const auth = getAuth(req)!;
@@ -149,14 +165,13 @@ async function enrolmentCompleted(req: Parameters<typeof getAuth>[0], res: Respo
     actorAgency: auth.agency,
   });
   const user = { id: auth.sub, name: auth.name, badgeNumber: auth.badgeNumber, agency: auth.agency, role: auth.role };
-  const upgraded = auth.scope === "mfa_enroll";
-  if (upgraded) await revokeToken(auth);
+  await endSessionsForUser(auth.sub);
+  await revokeToken(auth);
   res.json({
     status: await getMfaStatus(auth.sub, auth.role),
     ...(recoveryCodes ? { recoveryCodes } : {}),
-    ...(upgraded
-      ? { token: issueSession(req, res, signToken(user, { amr: ["pin", method] })), capabilities: capabilitiesForRole(auth.role) }
-      : {}),
+    token: issueSession(req, res, signToken(user, { amr: ["pin", method] })),
+    capabilities: capabilitiesForRole(auth.role),
   });
 }
 

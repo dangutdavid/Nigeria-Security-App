@@ -37,6 +37,14 @@ export interface RateLimitOptions {
   message?: string;
   /** Label for the rate_limit_rejections_total metric; also namespaces Redis keys. */
   name?: string;
+  /** Requests for which this returns true are not counted or limited at all. */
+  skip?: (req: Request) => boolean;
+  /**
+   * Count only requests that fail (status 400 or above): a request that
+   * succeeds gives its hit back, so a busy shared address is not limited for
+   * doing what it is meant to do.
+   */
+  countFailuresOnly?: boolean;
 }
 
 /** Read a positive integer from the environment, else the fallback. */
@@ -55,6 +63,14 @@ local ttl = redis.call('PTTL', KEYS[1])
 return {count, ttl}
 `;
 
+// Give a hit back, but never bring an expired window back as -1 with no expiry.
+const UNHIT_SCRIPT = `
+if redis.call('EXISTS', KEYS[1]) == 1 then
+  return redis.call('DECR', KEYS[1])
+end
+return 0
+`;
+
 /**
  * The key an address is counted under. One IPv6 subscriber is handed a whole
  * /64 (18 quintillion addresses), so counting each address separately would
@@ -70,6 +86,16 @@ export function addressGroup(ip: string | undefined): string {
   const right = tail ? tail.split(":") : [];
   const groups = tail === undefined ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
   return `${groups.slice(0, 4).map((g) => g.toLowerCase().replace(/^0+(?=.)/, "")).join(":")}::/64`;
+}
+
+/**
+ * The bucket for a caller: the signed-in user when there is one (attachAuth
+ * runs before every route), otherwise the address group. Staff behind one
+ * station or carrier address then each have their own allowance.
+ */
+export function userOrAddress(req: Request): string {
+  const sub = (req as Request & { auth?: { sub?: string } }).auth?.sub;
+  return sub ? `user:${sub}` : addressGroup(req.ip);
 }
 
 export function rateLimit(options: RateLimitOptions) {
@@ -115,10 +141,31 @@ export function rateLimit(options: RateLimitOptions) {
     }
   }
 
+  async function unhit(key: string, shared: boolean, resetAt: number): Promise<void> {
+    if (shared) {
+      const redis = getRedis();
+      if (!redis || redis.status !== "ready") return;
+      try {
+        await redis.eval(UNHIT_SCRIPT, 1, `ratelimit:${limiterName}:${key}`);
+      } catch (err) {
+        logger.debug({ err, limiter: limiterName }, "Redis rate-limit refund failed");
+      }
+      return;
+    }
+    const entry = buckets.get(key);
+    // Only the window the hit was counted in: a new window starts from nothing.
+    if (entry && entry.resetAt === resetAt && entry.count > 0) entry.count -= 1;
+  }
+
   return async function rateLimitMiddleware(req: Request, res: Response, next: NextFunction): Promise<void> {
+    if (options.skip?.(req)) {
+      next();
+      return;
+    }
     const now = Date.now();
     const key = keyFor(req);
-    const hit = (await hitShared(key, now)) ?? hitLocal(key, now);
+    const sharedHit = await hitShared(key, now);
+    const hit = sharedHit ?? hitLocal(key, now);
 
     if (hit.count > options.max) {
       rateLimitRejections.inc({ limiter: limiterName });
@@ -127,6 +174,12 @@ export function rateLimit(options: RateLimitOptions) {
         error: options.message ?? "Too many requests. Please try again later.",
       });
       return;
+    }
+    if (options.countFailuresOnly) {
+      const resetAt = hit.resetAt;
+      res.once("finish", () => {
+        if (res.statusCode < 400) void unhit(key, sharedHit !== null, resetAt);
+      });
     }
     next();
   };

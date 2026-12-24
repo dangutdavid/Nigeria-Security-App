@@ -144,6 +144,12 @@ describe("enforcement by role (MFA_ENFORCED_ROLES)", () => {
     touched.add(res.body.user.id);
     const auth = { Authorization: `Bearer ${res.body.token}` };
 
+    // Restoring the session after a restart tells the app the same.
+    const restored = await request(enforcedApp).get("/api/auth/me").set(auth);
+    expect(restored.status).toBe(200);
+    expect(restored.body.capabilities).toEqual([]);
+    expect(restored.body.mfaEnrollmentRequired).toBe(true);
+
     const blocked = await request(enforcedApp).get("/api/reports").set(auth);
     expect(blocked.status).toBe(403);
     expect(blocked.body.code).toBe("mfa_enrollment_required");
@@ -160,5 +166,53 @@ describe("enforcement by role (MFA_ENFORCED_ROLES)", () => {
     // The old restricted token was revoked on upgrade.
     const old = await request(enforcedApp).get("/api/auth/me").set(auth);
     expect(old.status).toBe(401);
+  });
+});
+
+describe("finishing enrolment", () => {
+  const dbMode = Boolean(process.env.DATABASE_URL);
+
+  it("drops an authenticator secret someone else started, and ends the other sessions", async () => {
+    // Someone who knows the PIN starts authenticator setup and keeps the secret.
+    const intruder = await login("CMD-007", "1234");
+    touched.add(intruder.body.user.id);
+    const intruderAuth = { Authorization: `Bearer ${intruder.body.token}` };
+    const pending = await request(app).post("/api/auth/mfa/totp/setup").set(intruderAuth);
+    expect(pending.status).toBe(200);
+
+    // The officer signs in and enrols by SMS.
+    const officer = await login("CMD-007", "1234");
+    const officerAuth = { Authorization: `Bearer ${officer.body.token}` };
+    const setup = await request(app).post("/api/auth/mfa/sms/setup").set(officerAuth).send({ phone: "08031234522" });
+    const confirmed = await request(app).post("/api/auth/mfa/sms/confirm").set(officerAuth).send({ code: setup.body.devCode });
+    expect(confirmed.status).toBe(200);
+    expect(confirmed.body.token).toEqual(expect.any(String));
+    expect((await request(app).get("/api/auth/me").set({ Authorization: `Bearer ${confirmed.body.token}` })).status).toBe(200);
+    // The enrolling session itself goes on only with the fresh token.
+    expect((await request(app).get("/api/auth/me").set(officerAuth)).status).toBe(401);
+    if (dbMode) expect((await request(app).get("/api/auth/me").set(intruderAuth)).status).toBe(401);
+
+    // The kept secret no longer becomes the account's authenticator.
+    const late = await request(app).post("/api/auth/mfa/totp/confirm").set(intruderAuth).send({ code: codeFor(pending.body.secret) });
+    expect(late.status).not.toBe(200);
+    const status = await request(app).get("/api/auth/mfa").set({ Authorization: `Bearer ${confirmed.body.token}` });
+    expect(status.body.totpEnabled).toBe(false);
+  });
+
+  it("lets a new SMS code be used after too many wrong ones for the old code", async () => {
+    const first = await login("NPF-CMD", "1234");
+    touched.add(first.body.user.id);
+    const auth = { Authorization: `Bearer ${first.body.token}` };
+    const setup = await request(app).post("/api/auth/mfa/sms/setup").set(auth).send({ phone: "08031234523" });
+    expect(setup.status).toBe(200);
+    for (let i = 0; i < 5; i += 1) await request(app).post("/api/auth/mfa/sms/confirm").set(auth).send({ code: "000000" });
+    const exhausted = await request(app).post("/api/auth/mfa/sms/confirm").set(auth).send({ code: setup.body.devCode });
+    expect(exhausted.status).toBe(429);
+
+    const again = await request(app).post("/api/auth/mfa/sms/setup").set(auth).send({ phone: "08031234523" });
+    expect(again.status).toBe(200);
+    const confirm = await request(app).post("/api/auth/mfa/sms/confirm").set(auth).send({ code: again.body.devCode });
+    expect(confirm.status).toBe(200);
+    expect(confirm.body.status.smsEnabled).toBe(true);
   });
 });

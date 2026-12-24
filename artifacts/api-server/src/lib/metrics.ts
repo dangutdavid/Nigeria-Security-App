@@ -37,22 +37,17 @@ export const rateLimitRejections = new Counter({
 });
 
 /**
- * Normalize a path to a low-cardinality route label: strip query, collapse
- * path params (ids, references, UUIDs) so each logical route is one series.
+ * The route label: the matched route pattern, so each logical route is one
+ * series. A request that matched no route (a 404, or one refused by a
+ * middleware before routing) is labelled "unmatched": using its raw path
+ * would let anyone create a new permanent series per URL they invent.
  */
 export function routeLabel(req: Request): string {
-  // Express 5 keeps the matched route on req.route for terminal handlers;
-  // fall back to a normalized originalUrl for 404s and middleware rejections.
+  // Express 5 keeps the matched route on req.route for terminal handlers.
   const base = req.baseUrl ?? "";
   const routePath = (req.route as { path?: string } | undefined)?.path;
   if (routePath && typeof routePath === "string") return `${base}${routePath}`;
-  const path = (req.originalUrl ?? req.url ?? "").split("?")[0] ?? "";
-  return path
-    .split("/")
-    .map((segment) =>
-      /^([0-9a-f-]{16,}|[A-Z]{2,4}-\d{4,}-[A-Z0-9]+|\d+)$/i.test(segment) ? ":param" : segment,
-    )
-    .join("/");
+  return "unmatched";
 }
 
 /** Express middleware: observe every request's count and latency. */

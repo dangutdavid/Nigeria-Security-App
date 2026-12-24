@@ -1387,6 +1387,11 @@ components:
             days. Absent for a browser cookie session, which receives it as a
             cookie instead. Keep it per badge and send it in `X-Device-Token`
             at the next sign-in.
+        mfaEnrollmentRequired:
+          type: boolean
+          description: >-
+            Present and true when the session may only set up two-step
+            verification (sign-in, and /auth/me for such a session).
       required: [user, token]
     CitizenReportSubmitRequest:
       type: object

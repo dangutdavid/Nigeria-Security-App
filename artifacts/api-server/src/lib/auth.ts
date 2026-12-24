@@ -1,5 +1,5 @@
 import { createHmac, hkdfSync, randomUUID, timingSafeEqual } from "node:crypto";
-import { and, eq, lt, type SQL } from "drizzle-orm";
+import { and, eq, lt, or, sql, type SQL } from "drizzle-orm";
 import { getDb, isDbConfigured, runAsSystem, authUsers, revokedTokens, type Database } from "@workspace/db";
 import { hashPin, verifyPin } from "./password";
 import { decryptField, encryptField } from "./fieldCrypto";
@@ -699,9 +699,20 @@ class DbUserRepository implements UserRepository {
   }
 
   async updateUser(id: string, patch: UpdateUserInput): Promise<AdminUserView | null> {
+    // Suspending, or changing the role or agency, retires every token issued
+    // before, so changing it back later does not bring old tokens back to life.
+    // Compared with the stored values, so saving an unchanged form ends nothing.
+    const changes: SQL[] = [];
+    if (patch.isActive !== undefined) changes.push(sql`${authUsers.isActive} <> ${patch.isActive}`);
+    if (patch.role !== undefined) changes.push(sql`${authUsers.role} <> ${patch.role}`);
+    if (patch.agency !== undefined) changes.push(sql`${authUsers.agency} <> ${patch.agency}`);
+    const now = new Date();
     const [row] = await this.db
       .update(authUsers)
       .set({
+        ...(changes.length
+          ? { sessionsValidAfter: sql`CASE WHEN ${or(...changes)} THEN ${now.toISOString()}::timestamptz ELSE ${authUsers.sessionsValidAfter} END` }
+          : {}),
         ...(patch.displayName !== undefined ? { displayName: patch.displayName } : {}),
         ...(patch.agency !== undefined ? { agency: patch.agency } : {}),
         ...(patch.role !== undefined ? { role: patch.role } : {}),
@@ -863,8 +874,10 @@ export function findUserByBadgeForRecovery(badgeNumber: string) {
 /** Set a signed-in user's own PIN; false when PINs are not stored (demo mode). */
 export async function changeOwnPin(claims: AuthClaims, newPin: string): Promise<boolean> {
   if (userRepository.kind !== "db") return false;
-  // Sessions older than the one making the change end; this one carries on.
-  return runAsSystem(() => userRepository.resetPin(claims.sub, newPin, new Date(issuedAt(claims))));
+  // Every session issued until now ends, the one making the change included:
+  // the route hands that one a fresh token, so only the caller who proved the
+  // current PIN carries on.
+  return runAsSystem(() => userRepository.resetPin(claims.sub, newPin, new Date()));
 }
 
 function issuedAt(claims: AuthClaims): number {
@@ -881,11 +894,24 @@ export async function sessionStillValid(claims: AuthClaims): Promise<boolean> {
   if (userRepository.kind !== "db") return true;
   // PRIVILEGE BOUNDARY: runs before the caller's identity is established.
   const state = await runAsSystem(() => userRepository.sessionState(claims.sub));
-  // No stored account: only the sample accounts, which production refuses.
-  if (!state) return demoAuthEnabled();
+  // No stored account: only a sample account made up at sign-in for a custom
+  // agency (synthesizeDynamicUser), which production refuses. Anything else
+  // names nobody, so it is refused even where sample accounts are allowed.
+  if (!state) return demoAuthEnabled() && isSynthesizedSession(claims);
   if (!demoAuthEnabled() && SEED_BADGES.has(state.badgeNumber)) return false;
   if (!state.isActive || state.role !== claims.role || state.agency !== claims.agency) return false;
   return state.validAfter === null || issuedAt(claims) >= state.validAfter;
+}
+
+/** Whether claims have exactly the shape synthesizeDynamicUser gives a sample user. */
+function isSynthesizedSession(claims: AuthClaims): boolean {
+  const role = roleFromBadgeSuffix(claims.badgeNumber);
+  return (
+    role !== null &&
+    role === claims.role &&
+    !isAdminRole(role) &&
+    claims.sub === `${claims.agency}-${claims.badgeNumber.toLowerCase()}`
+  );
 }
 
 /** End every session a user holds (PRIVILEGE BOUNDARY: administrative reset). */

@@ -78,6 +78,16 @@ describe("agency activation", () => {
     expect((await request(app).get("/api/auth/me").set("Authorization", `Bearer ${token}`)).status).toBe(401);
   });
 
+  it("stops an open session at once when its agency is switched off, without a refresh", async () => {
+    await setActive("vio", true);
+    const token = (await login("VIO-001")).body.token as string;
+    const before = await request(app).get("/api/agencies/vio/reports").set("Authorization", `Bearer ${token}`);
+    expect(before.status).toBe(200);
+    await setActive("vio", false);
+    expect((await request(app).get("/api/auth/me").set("Authorization", `Bearer ${token}`)).status).toBe(401);
+    expect((await request(app).get("/api/agencies/vio/reports").set("Authorization", `Bearer ${token}`)).status).toBe(401);
+  });
+
   it("never lets the administration agency be switched off", async () => {
     const admin = await loginAs("ADMIN-001");
     const res = await request(app).patch("/api/agencies/admin").set("Authorization", `Bearer ${admin}`).send({ isActive: false });

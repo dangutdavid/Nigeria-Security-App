@@ -82,8 +82,12 @@ export function ephemeralIncrement(key: string, ttlMs: number): Promise<number> 
       return count;
     },
     () => {
-      const count = Number(memGet(key) ?? 0) + 1;
-      memSet(key, String(count), ttlMs);
+      // Like Redis: the expiry is set by the first hit and not moved by later ones.
+      const current = memGet(key);
+      const count = Number(current ?? 0) + 1;
+      const hit = memory.get(key);
+      if (current !== null && hit) hit.value = String(count);
+      else memSet(key, String(count), ttlMs);
       return count;
     },
   );

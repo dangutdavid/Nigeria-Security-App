@@ -280,13 +280,18 @@ export async function changePin(
   currentPin: string,
   newPin: string,
 ): Promise<"ok" | "incorrect" | "locked" | "unavailable" | "failed"> {
-  const api = await mobileApiFetch<{ ok?: boolean }, { currentPin: string; newPin: string }>({
+  const api = await mobileApiFetch<{ ok?: boolean; token?: string }, { currentPin: string; newPin: string }>({
     method: "POST",
     path: "/auth/pin/change",
     requireAuth: true,
     body: { currentPin, newPin },
   });
-  if (api.ok) return "ok";
+  if (api.ok) {
+    // A PIN change ends every earlier session, this one included; the server
+    // hands this device the token it goes on with.
+    if (api.data.token) await setMobileApiToken(api.data.token);
+    return "ok";
+  }
   if (api.status === 422) return "incorrect";
   if (api.status === 429) return "locked";
   if (api.status === 409) return "unavailable";

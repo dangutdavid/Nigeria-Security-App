@@ -54,8 +54,17 @@ cmd_start() {
   (cd "$ROOT/artifacts/api-server" && pnpm run build >/dev/null) && echo "  api built"
 
   echo "Processes:"
+  # Sessions are signed with a random secret made once for this checkout and
+  # kept in .dev-stack, so restarts keep them valid while nobody can sign a
+  # token with the fallback string written in the source. AUTH_SECRET in the
+  # environment still wins.
+  local secret_file="$STATE/auth-secret"
+  if [ ! -s "$secret_file" ]; then
+    (umask 077 && openssl rand -base64 48 | tr -d '\n' >"$secret_file") && echo "  new session secret made (.dev-stack/auth-secret)"
+  fi
   # TRUST_PROXY=1: the tester link (scripts/tester-server.mjs) names each tester's address.
   start_bg api "$ROOT/artifacts/api-server" env NODE_ENV=development PORT=8082 TRUST_PROXY=1 \
+    AUTH_SECRET="${AUTH_SECRET:-$(cat "$secret_file")}" \
     DATABASE_URL="$APP_URL" REDIS_URL=redis://localhost:6379/0 \
     ${SENTRY_DSN:+SENTRY_DSN="$SENTRY_DSN"} \
     node --enable-source-maps ./dist/index.mjs
