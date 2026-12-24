@@ -35,6 +35,7 @@ import {
   WaitingReport,
   watchWaitingReports,
 } from "@/services/reportRepository";
+import { listReportKeys, type MyReportKey } from "@/services/myReportKeys";
 import { confirmAction, notify } from "@/utils/confirm";
 
 const INCIDENT_TYPE_LABELS: Record<CitizenIncidentType, string> = {
@@ -105,6 +106,14 @@ export default function TrackReportScreen() {
   const [waiting, setWaiting] = useState<WaitingReport[]>([]);
   const [sendingNow, setSendingNow] = useState(false);
   useEffect(() => watchWaitingReports(setWaiting), []);
+  // References of every report this phone has sent, so a person who lost the
+  // receipt can still check it.
+  const [sentHere, setSentHere] = useState<MyReportKey[]>([]);
+  useEffect(() => {
+    void listReportKeys().then(setSentHere);
+  }, []);
+  const listedAbove = new Set(waiting.map((item) => item.sent?.reference.toUpperCase()).filter(Boolean));
+  const sentHereShown = sentHere.filter((key) => !listedAbove.has(key.reference)).slice(0, 10);
 
   const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
 
@@ -299,6 +308,32 @@ export default function TrackReportScreen() {
           </TouchableOpacity>
         </View>
 
+        {sentHereShown.length > 0 ? (
+          <View style={[styles.searchCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.title, { color: colors.text }]}>Sent from this phone</Text>
+            {sentHereShown.map((key) => (
+              <TouchableOpacity
+                key={key.reference}
+                accessibilityRole="button"
+                accessibilityLabel={`Check report ${key.reference}`}
+                style={[styles.sentHereRow, { borderTopColor: colors.border }]}
+                onPress={() => {
+                  setReference(key.reference);
+                  void handleSearch(key.reference);
+                }}
+              >
+                <View style={styles.sentHereCopy}>
+                  <Text style={[styles.waitingWhat, { color: colors.text }]}>{key.reference}</Text>
+                  <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
+                    Sent {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(key.submittedAt))}
+                  </Text>
+                </View>
+                <Feather name="chevron-right" size={18} color={colors.mutedForeground} />
+              </TouchableOpacity>
+            ))}
+          </View>
+        ) : null}
+
         {checkError ? (
           <View style={[styles.notFoundCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.notFoundIcon}>
@@ -492,6 +527,8 @@ const styles = StyleSheet.create({
   },
   homeText: { fontFamily: "Inter_700Bold", fontSize: 15 },
   waitingItem: { borderTopWidth: 1, paddingTop: 12, gap: 8 },
+  sentHereRow: { borderTopWidth: 1, minHeight: 52, paddingTop: 10, flexDirection: "row", alignItems: "center", gap: 8 },
+  sentHereCopy: { flex: 1 },
   waitingWhat: { fontFamily: "Inter_700Bold", fontSize: 14, lineHeight: 19 },
   waitingPill: { backgroundColor: "#FDF3E0", borderColor: "#B45309" },
   sentPill: { backgroundColor: "#E8F8EE", borderColor: "#1B5E3B" },

@@ -46,6 +46,11 @@ export async function rememberReportKey(reference: string, clientId: string): Pr
   await writeAll([{ reference: reference.toUpperCase(), clientId, submittedAt: new Date().toISOString() }, ...keys]);
 }
 
+/** Reports sent from this phone, newest first. */
+export async function listReportKeys(): Promise<MyReportKey[]> {
+  return readAll();
+}
+
 export async function findReportKey(reference: string): Promise<MyReportKey | null> {
   const target = reference.trim().toUpperCase();
   return (await readAll()).find((k) => k.reference === target) ?? null;
