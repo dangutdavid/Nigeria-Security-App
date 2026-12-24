@@ -683,10 +683,13 @@ export async function submitCitizenIncidentMock(
 async function readCitizenIncidentReports(): Promise<CitizenIncidentReceipt[]> {
   const raw = await AsyncStorage.getItem(STORAGE_KEY);
   const reports: CitizenIncidentReceipt[] = raw ? JSON.parse(raw) : [];
-  if (!Array.isArray(reports)) return SEED_CITIZEN_REPORTS.map(normalizeCitizenIncidentReport);
+  // Sample reports exist only where sample data is allowed: elsewhere a
+  // reference such as CIR-FRS001 would "find" an invented report.
+  const seeds = demoAccountsEnabled() ? SEED_CITIZEN_REPORTS : [];
+  if (!Array.isArray(reports)) return seeds.map(normalizeCitizenIncidentReport);
 
   const storedIds = new Set(reports.map((report) => report.id));
-  const seedsToAdd = SEED_CITIZEN_REPORTS.filter((seed) => !storedIds.has(seed.id));
+  const seedsToAdd = seeds.filter((seed) => !storedIds.has(seed.id));
   const next = seedsToAdd.length > 0 ? [...reports, ...seedsToAdd] : reports;
   if (seedsToAdd.length > 0) await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   return next.map(normalizeCitizenIncidentReport);
@@ -1053,7 +1056,8 @@ export function formatCitizenIncidentStatus(status: CitizenIncidentStatus): stri
     resolved: "Resolved",
     closed: "Closed",
   };
-  return labels[status];
+  // The server can also answer "rejected", which this device never sets itself.
+  return labels[status] ?? (String(status) === "rejected" ? "Rejected" : String(status));
 }
 
 export function getCitizenStatusMessage(status: CitizenIncidentStatus): string {
@@ -1065,7 +1069,12 @@ export function getCitizenStatusMessage(status: CitizenIncidentStatus): string {
     resolved: "This report has been marked as resolved.",
     closed: "This report has been closed. Thank you for helping improve community safety.",
   };
-  return messages[status];
+  return (
+    messages[status] ??
+    (String(status) === "rejected"
+      ? "Your report was reviewed and could not be actioned."
+      : "Your report is being processed.")
+  );
 }
 
 export function formatCitizenAgencyLabel(agency: string): string {

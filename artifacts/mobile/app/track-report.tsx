@@ -311,6 +311,9 @@ export default function TrackReportScreen() {
             <Text style={[styles.notFoundText, { color: colors.mutedForeground }]}>
               {checkError} This does not mean the report is missing. Try again in a moment.
             </Text>
+            <TouchableOpacity style={styles.smallButton} onPress={() => void handleSearch()} disabled={searching}>
+              <Text style={styles.smallButtonText}>Try Again</Text>
+            </TouchableOpacity>
           </View>
         ) : null}
 
