@@ -158,7 +158,7 @@ export default function HomeScreen() {
       >
         <View style={[styles.hero, { backgroundColor: brandPrimary }]}>
           <View style={styles.heroTop}>
-            <View>
+            <View style={styles.heroText}>
               <Text style={styles.kicker}>FRSC Field Operations</Text>
               <Text style={styles.heroTitle}>{user ? greeting(user.name) : "Dashboard"}</Text>
             </View>
@@ -361,29 +361,6 @@ export default function HomeScreen() {
                 <Feather name="chevron-right" size={14} color={colors.tint} />
               </TouchableOpacity>
             )}
-          </View>
-        )}
-
-        {isFieldOfficer && myDrafts.length > 0 && (
-          <View style={[styles.urgentBanner, { backgroundColor: colors.warning + "10", borderColor: colors.warning + "40" }]}>
-            <View style={[styles.urgentIcon, { backgroundColor: colors.warning + "1A" }]}>
-              <Feather name="cloud-off" size={18} color={colors.warning} />
-            </View>
-            <View style={styles.urgentBody}>
-              <Text style={[styles.urgentTitle, { color: colors.warningText }]}>
-                {myDrafts.length} unsent draft{myDrafts.length > 1 ? "s" : ""}
-              </Text>
-              <Text style={[styles.urgentSub, { color: colors.mutedForeground }]}>
-                Complete and submit to sync
-              </Text>
-            </View>
-            <TouchableOpacity
-              style={[styles.urgentBtn, { backgroundColor: colors.warning }]}
-              onPress={() => router.push("/(tabs)/cases?status=draft" as any)}
-              activeOpacity={0.85}
-            >
-              <Text style={[styles.urgentBtnText, { color: "#1A1A2E" }]}>View</Text>
-            </TouchableOpacity>
           </View>
         )}
 
@@ -783,9 +760,10 @@ const styles = StyleSheet.create({
     gap: 16,
     alignItems: "flex-start",
   },
+  heroText: { flex: 1, minWidth: 0 },
   kicker: { color: "rgba(255,255,255,0.85)", fontSize: 12, fontFamily: "Inter_600SemiBold", letterSpacing: 0.6, textTransform: "uppercase" },
   heroTitle: { color: "#fff", fontSize: 26, fontFamily: "Inter_700Bold", marginTop: 4 },
-  heroBadge: { width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.92)", alignItems: "center", justifyContent: "center" },
+  heroBadge: { width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(255,255,255,0.92)", alignItems: "center", justifyContent: "center" },
   dutyPill: { marginTop: 12, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 12, backgroundColor: "rgba(255,255,255,0.14)", flexDirection: "row", alignItems: "center", gap: 10 },
   dutyDot: { width: 10, height: 10, borderRadius: 5 },
   dutyTextWrap: { flex: 1 },
@@ -794,7 +772,7 @@ const styles = StyleSheet.create({
   statsRow: { flexDirection: "row", gap: 10, marginTop: 16 },
   statCard: { flex: 1, backgroundColor: "rgba(255,255,255,0.14)", borderRadius: 16, paddingVertical: 12, alignItems: "center" },
   statValue: { color: "#fff", fontSize: 22, fontFamily: "Inter_700Bold" },
-  statLabel: { color: "rgba(255,255,255,0.9)", fontSize: 12, fontFamily: "Inter_500Medium", marginTop: 2 },
+  statLabel: { textAlign: "center", color: "rgba(255,255,255,0.9)", fontSize: 12, fontFamily: "Inter_500Medium", marginTop: 2 },
   quickRow: { flexDirection: "row", gap: 10, marginBottom: 10 },
   quickAction: { flex: 1, height: 48, borderRadius: 14, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8 },
   quickActionText: { color: "#fff", fontFamily: "Inter_700Bold", fontSize: 14 },
