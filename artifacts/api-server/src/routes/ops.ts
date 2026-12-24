@@ -2,6 +2,7 @@ import { Router, type IRouter, type Response } from "express";
 import { z } from "zod";
 import { and, desc, eq } from "drizzle-orm";
 import {
+  runAsSystem,
   agencyUnits,
   caseTypes,
   dutySessions,
@@ -16,6 +17,7 @@ import {
   OPS_UNSUPPORTED,
 } from "../lib/opsStore";
 import { citizenReportStore, currentAgency } from "../lib/citizenReportStore";
+import { agencyStore } from "../lib/agencyStore";
 import { recordAuditEvent } from "../lib/auditStore";
 import {
   requireAdmin,
@@ -36,6 +38,14 @@ const router: IRouter = Router();
 function fail(res: Response, error: unknown) {
   logger.error({ err: error }, "Ops request failed");
   res.status(500).json({ error: "Internal error processing the request." });
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** True when the error is Postgres refusing a duplicate of a unique index. */
+function isUniqueViolation(error: unknown): boolean {
+  const e = error as { code?: string; cause?: { code?: string } };
+  return e?.code === "23505" || e?.cause?.code === "23505";
 }
 
 function requireDb(res: Response) {
@@ -217,15 +227,13 @@ router.post("/duty-sessions/start", async (req, res) => {
   if (!db) return;
   try {
     const officer = await ensureTenantUser(auth);
-    const [open] = await db
-      .select({ id: dutySessions.id })
-      .from(dutySessions)
-      .where(and(eq(dutySessions.officerId, officer.id), eq(dutySessions.status, "on_duty")))
-      .limit(1);
-    if (open) {
-      res.status(409).json({ error: "An open duty session already exists.", dutySessionId: open.id });
-      return;
-    }
+    // Starting duty begins a new shift. A session still open from before (an
+    // end that never reached the server, a lost answer, cleared storage) is
+    // closed here rather than blocking every later start.
+    await db
+      .update(dutySessions)
+      .set({ status: "off_duty", endedAt: new Date() })
+      .where(and(eq(dutySessions.officerId, officer.id), eq(dutySessions.status, "on_duty")));
     const [row] = await db
       .insert(dutySessions)
       .values({
@@ -236,6 +244,11 @@ router.post("/duty-sessions/start", async (req, res) => {
       .returning();
     res.status(201).json({ dutySession: row });
   } catch (error) {
+    // Two starts at the same moment: the database keeps one open session.
+    if (isUniqueViolation(error)) {
+      res.status(409).json({ error: "A duty session was started at the same moment. Try again." });
+      return;
+    }
     fail(res, error);
   }
 });
@@ -250,6 +263,10 @@ router.patch("/duty-sessions/:id/end", async (req, res) => {
   }
   const db = requireDb(res);
   if (!db) return;
+  if (!UUID_PATTERN.test(req.params.id)) {
+    res.status(404).json({ error: "Duty session not found." });
+    return;
+  }
   try {
     const officer = await ensureTenantUser(auth);
     const [existing] = await db
@@ -263,6 +280,11 @@ router.patch("/duty-sessions/:id/end", async (req, res) => {
     }
     if (existing.officerId !== officer.id && !isAdminRole(auth.role)) {
       res.status(403).json({ error: "You can only end your own duty session." });
+      return;
+    }
+    // An ended session keeps its end time and patrol log.
+    if (existing.status !== "on_duty") {
+      res.status(409).json({ error: "This duty session has already ended.", dutySession: existing });
       return;
     }
     const [row] = await db
@@ -346,20 +368,33 @@ if (opsDb()) {
       }
       const owning = currentAgency(report);
       if (!requireAgencyAccess(req, res, owning)) return;
+      const toAgency = parsed.data.toAgency.trim().toLowerCase();
+      if (toAgency === auth.agency.toLowerCase() || !(await agencyStore.findById(toAgency))?.isActive) {
+        res.status(400).json({ error: "Refer the report to another active agency." });
+        return;
+      }
       const officer = await ensureTenantUser(auth);
-      const caseRow = await ensureCaseForReport(report, owning);
-      const toTenant = await ensureTenant(parsed.data.toAgency);
-      const [row] = await db
-        .insert(referrals)
-        .values({
-          caseId: caseRow.id,
-          fromTenantId: officer.tenantId,
-          toTenantId: toTenant.id,
-          reason: parsed.data.reason,
-          createdById: officer.id,
-          dueAt: parsed.data.dueAt ? new Date(parsed.data.dueAt) : undefined,
-        })
-        .returning();
+      // PRIVILEGE BOUNDARY: row-level security shows staff only their own
+      // agency's tenant, but a referral has to name the receiving agency's.
+      // The caller is authorised above and the agency checked to exist; this
+      // only resolves its id.
+      const toTenant = await runAsSystem(() => ensureTenant(toAgency));
+      // The case copy and the referral are written together or not at all.
+      const row = await db.transaction(async (tx) => {
+        const caseRow = await ensureCaseForReport(report, owning);
+        const [created] = await tx
+          .insert(referrals)
+          .values({
+            caseId: caseRow.id,
+            fromTenantId: officer.tenantId,
+            toTenantId: toTenant.id,
+            reason: parsed.data.reason,
+            createdById: officer.id,
+            dueAt: parsed.data.dueAt ? new Date(parsed.data.dueAt) : undefined,
+          })
+          .returning();
+        return created!;
+      });
       recordAuditEvent({
         type: "referral",
         title: "Referral created",
@@ -385,6 +420,10 @@ if (opsDb()) {
     }
     const db = requireDb(res);
     if (!db) return;
+    if (!UUID_PATTERN.test(req.params.id)) {
+      res.status(404).json({ error: "Referral not found." });
+      return;
+    }
     try {
       const [existing] = await db
         .select()
@@ -414,6 +453,14 @@ if (opsDb()) {
         .set({ status: parsed.data.status, notes, updatedAt: new Date() })
         .where(eq(referrals.id, req.params.id))
         .returning();
+      recordAuditEvent({
+        type: "referral",
+        title: "Referral status updated",
+        detail: `Referral ${existing.id} moved from ${existing.status} to ${parsed.data.status}`,
+        actorUserId: auth.sub,
+        actorAgency: auth.agency,
+        targetId: existing.id,
+      });
       res.json({ referral: row });
     } catch (error) {
       fail(res, error);

@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import {
   agencyRecords, auditEvents, citizenReports, getDb, runAsSystem, setScopedLookup, stolenVehicles, withDbContext,
 } from "@workspace/db";
+import { tablesWithoutRls } from "../src/lib/dbSafety";
 
 /**
  * Proves isolation is enforced by POSTGRES, not the API: these tests bypass
@@ -38,6 +39,11 @@ function countReports(where = sql`true`) {
 }
 
 describe.skipIf(!dbMode)("Postgres row-level security", () => {
+  it("every application table has row-level security switched on and forced", async () => {
+    // The start-up check refuses to run in production otherwise.
+    expect(await tablesWithoutRls()).toEqual([]);
+  });
+
   it("the runtime role cannot bypass RLS (not superuser, no BYPASSRLS)", async () => {
     const rows = await getDb()!.execute(sql`select rolsuper, rolbypassrls from pg_roles where rolname = current_user`);
     const r = rows.rows[0] as { rolsuper: boolean; rolbypassrls: boolean };

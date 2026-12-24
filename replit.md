@@ -64,7 +64,7 @@ Backend API server.
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
+- `pnpm --filter @workspace/db run migrate` — apply the database migrations (never `drizzle-kit push`: it would drop the row-level security policies)
 
 See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details.
 

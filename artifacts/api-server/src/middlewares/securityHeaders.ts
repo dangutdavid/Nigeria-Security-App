@@ -36,8 +36,17 @@ function hasForbiddenKey(value: unknown, depth = 0): boolean {
  * smuggle prototype-pollution keys before any handler touches them.
  */
 export function rejectPollutedBodies(req: Request, res: Response, next: NextFunction): void {
-  if (req.body && typeof req.body === "object" && !Buffer.isBuffer(req.body) && hasForbiddenKey(req.body)) {
+  const parsed = req.body && typeof req.body === "object" && !Buffer.isBuffer(req.body);
+  if (parsed && hasForbiddenKey(req.body)) {
     res.status(400).json({ error: "Request body contains forbidden keys.", code: "bad_request_body" });
+    return;
+  }
+  // Postgres cannot hold a NUL character in text: a value carrying one would
+  // make the database fail the query (a 500 and an error log for anyone who
+  // asks). No real value contains it, so refuse it up front, in the address
+  // and query as well as in a JSON body (where JSON.stringify writes \u0000).
+  if (/%00/i.test(req.url) || (parsed && JSON.stringify(req.body).includes("\\u0000"))) {
+    res.status(400).json({ error: "Request contains a NUL character.", code: "bad_request_body" });
     return;
   }
   next();
