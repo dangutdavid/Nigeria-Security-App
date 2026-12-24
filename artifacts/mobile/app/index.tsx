@@ -3,7 +3,6 @@ import * as Haptics from "expo-haptics";
 import { Redirect, useRouter } from "expo-router";
 import React, { useMemo, useState } from "react";
 import {
-  Platform,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -16,7 +15,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { routeForUser, useAuth } from "@/context/AuthContext";
 import { useAgency } from "@/context/AgencyContext";
 import { AgencyEmblem, AgencyEmblemId } from "@/components/AgencyEmblem";
-import { useColors } from "@/hooks/useColors";
 
 // Ordered citizen-first. The two `primary` actions (report, emergency) are
 // drawn as large filled tiles; the rest follow in a two-column grid.
@@ -32,9 +30,9 @@ const PUBLIC_ACTIONS = [
   },
   {
     icon: "life-buoy" as const,
-    label: "Emergency Contacts",
+    label: "Emergency Help",
     route: "/emergency",
-    color: "#D35400",
+    color: "#C0392B",
     primary: true,
   },
   {
@@ -53,7 +51,7 @@ const PUBLIC_ACTIONS = [
   },
   {
     icon: "radio" as const,
-    label: "View Nearby Alerts",
+    label: "Stolen Vehicle Alerts",
     route: "/theft-alerts",
     color: "#8B4513",
     tint: "#E0956A",
@@ -98,7 +96,6 @@ const PUBLIC_ACTIONS = [
 export default function AgencySelectScreen() {
   const { user, isLoading } = useAuth();
   const { agencies, selectAgency } = useAgency();
-  const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const [agencyQuery, setAgencyQuery] = useState("");
@@ -160,14 +157,14 @@ export default function AgencySelectScreen() {
           </View>
           <Text style={styles.appName}>Safety & Security</Text>
           <Text style={styles.appSub}>
-            Integrated Field Operations Platform
+            Report incidents, get emergency help, check alerts
           </Text>
         </View>
 
         {/* Public access first: citizens reporting an emergency are the most
             time-critical users and must not scroll past the agency list. */}
         <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionLabel}>NEED HELP? PUBLIC ACCESS</Text>
+          <Text style={styles.sectionLabel}>FOR THE PUBLIC · NO SIGN-IN NEEDED</Text>
         </View>
         <View style={styles.publicRow}>
           {PUBLIC_ACTIONS.map((a) => "primary" in a ? (
@@ -192,7 +189,7 @@ export default function AgencySelectScreen() {
               <View
                 style={[styles.publicIcon, { backgroundColor: a.color + "22" }]}
               >
-                <Feather name={a.icon} size={16} color={a.tint} />
+                <Feather name={a.icon} size={18} color={a.tint} />
               </View>
               <Text style={[styles.publicLabel, { color: "#e8e8e8" }]}>
                 {a.label}
@@ -211,7 +208,6 @@ export default function AgencySelectScreen() {
         {/* Agency Login */}
         <View style={styles.sectionHeaderRow}>
           <Text style={styles.sectionLabel}>SELECT YOUR AGENCY</Text>
-          <Text style={styles.agencyCount}>{activeAgencies.length} active agencies</Text>
         </View>
         <View style={styles.agencySelector}>
           {/* Search only earns its space once the list is long. */}
@@ -260,7 +256,7 @@ export default function AgencySelectScreen() {
                       <Feather name="check" size={13} color="#fff" />
                     </View>
                   ) : (
-                    <Feather name="chevron-right" size={16} color="rgba(255,255,255,0.35)" />
+                    <View style={styles.unselectedRing} />
                   )}
                 </TouchableOpacity>
               );
@@ -288,7 +284,7 @@ export default function AgencySelectScreen() {
           ) : null}
         </View>
 
-        <Text style={[styles.footer, { color: colors.mutedForeground }]}>
+        <Text style={styles.footer}>
           Official Field Operations System
         </Text>
       </ScrollView>
@@ -329,15 +325,10 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   sectionLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: "Inter_700Bold",
-    color: "rgba(255,255,255,0.45)",
+    color: "rgba(255,255,255,0.7)",
     letterSpacing: 1.5,
-  },
-  agencyCount: {
-    fontSize: 11,
-    fontFamily: "Inter_600SemiBold",
-    color: "rgba(255,255,255,0.45)",
   },
   agencySelector: {
     gap: 12,
@@ -373,10 +364,18 @@ const styles = StyleSheet.create({
   agencyRowText: { flex: 1, minWidth: 0 },
   agencyShort: { fontSize: 17, fontFamily: "Inter_700Bold", color: "#fff" },
   agencyFull: {
-    fontSize: 12,
+    fontSize: 14,
     fontFamily: "Inter_500Medium",
     color: "rgba(255,255,255,0.75)",
     marginTop: 1,
+  },
+  // Same size as the selected tick, so nothing shifts when the choice changes.
+  unselectedRing: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: "rgba(255,255,255,0.45)",
   },
   selectedDot: {
     width: 24,
@@ -403,10 +402,10 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.075)",
   },
   selectedAgencyDesc: {
-    fontSize: 12,
+    fontSize: 14,
     fontFamily: "Inter_500Medium",
     color: "rgba(255,255,255,0.8)",
-    lineHeight: 17,
+    lineHeight: 20,
   },
   agencyLoginBtn: {
     minHeight: 46,
@@ -433,9 +432,9 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.12)",
   },
   dividerText: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: "Inter_600SemiBold",
-    color: "rgba(255,255,255,0.4)",
+    color: "rgba(255,255,255,0.7)",
     letterSpacing: 1,
   },
   // Two tiles a row, so all ten actions fit on one phone screen.
@@ -468,11 +467,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  publicLabel: { flex: 1, fontSize: 13, lineHeight: 17, fontFamily: "Inter_500Medium" },
+  publicLabel: { flex: 1, fontSize: 14, lineHeight: 18, fontFamily: "Inter_500Medium" },
   footer: {
     textAlign: "center",
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: "Inter_400Regular",
-    ...(Platform.OS !== "web" ? {} : {}),
+    color: "rgba(255,255,255,0.7)",
   },
 });

@@ -1,7 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
-import { useRouter } from "expo-router";
 import React, { useMemo, useRef, useState } from "react";
 import {
   ScrollView,
@@ -14,6 +13,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ScreenHeader } from "@/components/ScreenHeader";
 import { useColors } from "@/hooks/useColors";
 import { rememberReportKey } from "@/services/myReportKeys";
 import { submitReportOnline } from "@/services/reportRepository";
@@ -53,10 +53,10 @@ const EMERGENCY_CONTACTS: EmergencyContact[] = [
     agency: "Nigeria Police Force",
     number: "199",
     description:
-      "Escalate active threats, robbery, violence, or suspicious movement to the police desk.",
+      "Call for robbery, violence or a threat happening now.",
     type: "hotline",
     priority: "critical",
-    availability: "24/7 command desk",
+    availability: "Open 24 hours",
   },
   {
     id: "frsc-road",
@@ -67,7 +67,7 @@ const EMERGENCY_CONTACTS: EmergencyContact[] = [
       "Report road crashes, obstructions, trapped victims, or traffic rescue needs.",
     type: "road",
     priority: "high",
-    availability: "24/7 road safety",
+    availability: "Open 24 hours",
   },
   {
     id: "ambulance",
@@ -78,7 +78,7 @@ const EMERGENCY_CONTACTS: EmergencyContact[] = [
       "Request urgent medical evacuation for severe injury, bleeding, unconsciousness, or shock.",
     type: "ambulance",
     priority: "high",
-    availability: "State response line",
+    availability: "Lagos State only",
   },
   {
     id: "nema",
@@ -105,7 +105,7 @@ const TYPE_META: Record<
   { icon: keyof typeof Feather.glyphMap; color: string }
 > = {
   hotline: { icon: "phone-call", color: "#C0392B" },
-  ambulance: { icon: "heart", color: "#D35400" },
+  ambulance: { icon: "heart", color: "#B94A00" },
   road: { icon: "truck", color: "#0B7A3B" },
   disaster: { icon: "alert-octagon", color: "#5B4B8A" },
 };
@@ -113,7 +113,6 @@ const TYPE_META: Record<
 export default function EmergencyScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const router = useRouter();
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const criticalContacts = useMemo(
@@ -214,64 +213,46 @@ export default function EmergencyScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <ScrollView
-        contentContainerStyle={[
-          styles.content,
-          { paddingTop: insets.top + 14, paddingBottom: insets.bottom + 28 },
-        ]}
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.headerRow}>
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back"
-            style={[
-              styles.backButton,
-              { backgroundColor: colors.card, borderColor: colors.border },
-            ]}
-            onPress={() => router.back()}
-            activeOpacity={0.85}
-          >
-            <Feather name="arrow-left" size={20} color={colors.text} />
-          </TouchableOpacity>
+      <ScreenHeader
+        title="Emergency"
+        color="#C0392B"
+        right={
           <TouchableOpacity
-            style={[
-              styles.shareButton,
-              { backgroundColor: colors.card, borderColor: colors.border },
-            ]}
+            accessibilityRole="button"
+            style={styles.shareButton}
             onPress={shareContacts}
             activeOpacity={0.85}
           >
-            <Feather name="share-2" size={17} color={colors.primary} />
-            <Text style={[styles.shareText, { color: colors.primary }]}>
-              Share
-            </Text>
+            <Feather name="share-2" size={17} color="#fff" />
+            <Text style={styles.shareText}>Share</Text>
           </TouchableOpacity>
-        </View>
-
-        <View style={[styles.hero, { backgroundColor: "#C0392B" }]}>
-          <View style={styles.heroIcon}>
-            <Feather name="life-buoy" size={34} color="#fff" />
-          </View>
-          <Text style={styles.heroKicker}>PUBLIC SAFETY</Text>
-          <Text style={styles.heroTitle}>Emergency contacts</Text>
-          <Text style={styles.heroText}>
-            Fast access to verified national response lines for citizens and
-            field officers in urgent situations.
-          </Text>
-          <View style={styles.criticalRow}>
-            {criticalContacts.map((contact) => (
-              <TouchableOpacity
-                key={contact.id}
-                style={styles.criticalPill}
-                onPress={() => callNumber(contact.number)}
-                activeOpacity={0.85}
-              >
-                <Text style={styles.criticalNumber}>{contact.number}</Text>
-                <Text style={styles.criticalLabel}>
-                  {contact.name.replace("National ", "")}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+        }
+      />
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: 16, paddingBottom: insets.bottom + 28 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.criticalRow}>
+          {criticalContacts.map((contact) => (
+            <TouchableOpacity
+              key={contact.id}
+              accessibilityRole="button"
+              style={styles.criticalPill}
+              onPress={() => callNumber(contact.number)}
+              activeOpacity={0.85}
+            >
+              <View style={styles.criticalTop}>
+                <Feather name="phone" size={18} color="#fff" />
+                <Text style={styles.criticalNumber}>Call {contact.number}</Text>
+              </View>
+              <Text style={styles.criticalLabel}>
+                {contact.name.replace("National ", "")}
+              </Text>
+            </TouchableOpacity>
+          ))}
         </View>
 
         <View
@@ -300,7 +281,7 @@ export default function EmergencyScreen() {
               <TextInput
                 value={alertPhone}
                 onChangeText={setAlertPhone}
-                placeholder="Phone number to call you back (optional)"
+                placeholder="Your phone number (optional)"
                 placeholderTextColor={colors.mutedForeground}
                 keyboardType="phone-pad"
                 maxLength={20}
@@ -329,7 +310,7 @@ export default function EmergencyScreen() {
             Call a response desk
           </Text>
           <Text style={[styles.sectionSub, { color: colors.mutedForeground }]}>
-            Tap to dial, or copy for radio/SMS escalation.
+            Tap a number to call it.
           </Text>
         </View>
 
@@ -353,23 +334,9 @@ export default function EmergencyScreen() {
                   <Feather name={meta.icon} size={22} color={meta.color} />
                 </View>
                 <View style={styles.contactBody}>
-                  <View style={styles.contactTopRow}>
-                    <Text style={[styles.contactName, { color: colors.text }]}>
-                      {contact.name}
-                    </Text>
-                    <View
-                      style={[
-                        styles.priorityBadge,
-                        { backgroundColor: meta.color + "14" },
-                      ]}
-                    >
-                      <Text
-                        style={[styles.priorityText, { color: meta.color }]}
-                      >
-                        {contact.priority}
-                      </Text>
-                    </View>
-                  </View>
+                  <Text style={[styles.contactName, { color: colors.text }]}>
+                    {contact.name}
+                  </Text>
                   <Text
                     style={[styles.agency, { color: colors.mutedForeground }]}
                   >
@@ -458,7 +425,7 @@ export default function EmergencyScreen() {
                 </Text>
               </View>
               <Text
-                style={[styles.checkText, { color: colors.mutedForeground }]}
+                style={[styles.checkText, { color: colors.text }]}
               >
                 {item}
               </Text>
@@ -473,53 +440,18 @@ export default function EmergencyScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   content: { paddingHorizontal: 18, gap: 18 },
-  headerRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   shareButton: {
     height: 44,
-    borderRadius: 14,
+    borderRadius: 12,
     borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.6)",
     paddingHorizontal: 14,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
   },
-  shareText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
-  hero: { borderRadius: 24, padding: 20, gap: 8, overflow: "hidden" },
-  heroIcon: {
-    width: 64,
-    height: 64,
-    borderRadius: 20,
-    backgroundColor: "rgba(255,255,255,0.18)",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 4,
-  },
-  heroKicker: {
-    fontSize: 11,
-    fontFamily: "Inter_700Bold",
-    color: "rgba(255,255,255,0.68)",
-    letterSpacing: 1.4,
-  },
-  heroTitle: { fontSize: 28, fontFamily: "Inter_700Bold", color: "#fff" },
-  heroText: {
-    fontSize: 14,
-    fontFamily: "Inter_400Regular",
-    color: "rgba(255,255,255,0.78)",
-    lineHeight: 21,
-  },
-  criticalRow: { flexDirection: "row", gap: 10, marginTop: 12 },
+  shareText: { fontSize: 14, fontFamily: "Inter_600SemiBold", color: "#fff" },
+  criticalRow: { flexDirection: "row", gap: 10 },
   alertCard: { borderRadius: 20, borderWidth: 1, padding: 16, gap: 10 },
   alertInput: {
     borderWidth: 1,
@@ -543,18 +475,17 @@ const styles = StyleSheet.create({
   alertSentText: { flex: 1, fontSize: 14, fontFamily: "Inter_500Medium", lineHeight: 20 },
   criticalPill: {
     flex: 1,
-    backgroundColor: "rgba(255,255,255,0.16)",
+    backgroundColor: "#C0392B",
     borderRadius: 16,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.16)",
+    padding: 14,
   },
+  criticalTop: { flexDirection: "row", alignItems: "center", gap: 8 },
   criticalNumber: { fontSize: 22, fontFamily: "Inter_700Bold", color: "#fff" },
   criticalLabel: {
-    fontSize: 11,
+    fontSize: 13,
     fontFamily: "Inter_500Medium",
-    color: "rgba(255,255,255,0.72)",
-    marginTop: 2,
+    color: "#fff",
+    marginTop: 4,
   },
   sectionHeader: { gap: 3 },
   sectionTitle: { fontSize: 18, fontFamily: "Inter_700Bold" },
@@ -576,33 +507,20 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   contactBody: { flex: 1, gap: 4 },
-  contactTopRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: 8,
-  },
-  contactName: { flex: 1, fontSize: 15, fontFamily: "Inter_700Bold" },
-  priorityBadge: { borderRadius: 99, paddingHorizontal: 8, paddingVertical: 3 },
-  priorityText: {
-    fontSize: 9,
-    fontFamily: "Inter_700Bold",
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-  },
-  agency: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
-  description: { fontSize: 12, fontFamily: "Inter_400Regular", lineHeight: 17 },
+  contactName: { fontSize: 15, fontFamily: "Inter_700Bold" },
+  agency: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  description: { fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 20 },
   availabilityRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
     marginTop: 2,
   },
-  availability: { fontSize: 11, fontFamily: "Inter_500Medium" },
+  availability: { fontSize: 13, fontFamily: "Inter_500Medium" },
   actionRow: { flexDirection: "row", gap: 10, marginTop: 10 },
   callButton: {
     flex: 1,
-    height: 42,
+    height: 44,
     borderRadius: 13,
     flexDirection: "row",
     alignItems: "center",
@@ -611,8 +529,8 @@ const styles = StyleSheet.create({
   },
   callText: { fontSize: 13, fontFamily: "Inter_700Bold", color: "#fff" },
   copyButton: {
-    width: 42,
-    height: 42,
+    width: 44,
+    height: 44,
     borderRadius: 13,
     borderWidth: 1,
     alignItems: "center",

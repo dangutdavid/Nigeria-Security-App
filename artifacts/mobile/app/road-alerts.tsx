@@ -70,7 +70,7 @@ export default function RoadAlertsScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <ScreenHeader title="Road alerts" subtitle="Crashes and hazards near you" />
+      <ScreenHeader title="Road Alerts" subtitle="Crashes and hazards near you" />
       <ScrollView
         contentContainerStyle={[styles.content, { paddingTop: 16, paddingBottom: insets.bottom + 28 }]}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} />}
@@ -92,7 +92,7 @@ export default function RoadAlertsScreen() {
 
         {failed ? (
           <View style={{ gap: 10 }}>
-            <Text style={[styles.sub, { color: "#C0392B" }]}>
+            <Text style={[styles.sub, { color: colors.destructive }]}>
               Road alerts could not be loaded. Check your connection and try again.
             </Text>
             <TouchableOpacity

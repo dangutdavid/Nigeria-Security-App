@@ -58,14 +58,19 @@ export default function ReportOfficerScreen() {
   const [phone, setPhone] = useState("");
   const [sending, setSending] = useState(false);
   const [reference, setReference] = useState<string | null>(null);
+  // What is missing, shown under each field.
+  const [errors, setErrors] = useState<{ agency?: string; place?: string; details?: string }>({});
   // One key per complaint, so sending again after a dropped connection does not file it twice.
   const clientId = useRef(randomId("conduct"));
 
   async function submit() {
     const chosen = options.find((item) => item.id === agency);
-    if (!chosen) return notify("Choose the agency", "Select the agency the officer belongs to.");
-    if (!place.trim()) return notify("Where did it happen?", "Enter the place, road or checkpoint.");
-    if (details.trim().length < 10) return notify("Tell us what happened", "Describe what the officer did or said.");
+    const next: typeof errors = {};
+    if (!chosen) next.agency = "Choose the agency the officer belongs to.";
+    if (!place.trim()) next.place = "Enter the place, road or checkpoint.";
+    if (details.trim().length < 10) next.details = "Describe what the officer did or said.";
+    setErrors(next);
+    if (!chosen || Object.keys(next).length > 0) return;
 
     const lines = [
       `Complaint about an officer of ${chosen.name}.`,
@@ -106,12 +111,12 @@ export default function ReportOfficerScreen() {
       style={[styles.root, { backgroundColor: colors.background }]}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <ScreenHeader title="Report an officer" subtitle="Goes to the oversight desk" />
+      <ScreenHeader title="Report an Officer" subtitle="Goes to the oversight desk" color={ACCENT} />
       <ScrollView
         contentContainerStyle={[styles.content, { paddingTop: 16, paddingBottom: insets.bottom + 28 }]}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={[styles.sub, { color: colors.mutedForeground }]}>
+        <Text style={[styles.sub, { color: colors.text }]}>
           Use this for bribery, extortion, harassment or other misconduct. Your complaint goes to the oversight
           desk. Officers of the agency you name cannot see it.
         </Text>
@@ -132,7 +137,9 @@ export default function ReportOfficerScreen() {
           </View>
         ) : (
           <>
-            <Text style={[styles.label, { color: colors.text }]}>Officer's agency</Text>
+            <Text style={[styles.label, { color: colors.text }]}>
+              Officer's agency<Text style={styles.required}> *</Text>
+            </Text>
             <View style={styles.chips}>
               {options.map((item) => {
                 const active = item.id === agency;
@@ -143,26 +150,36 @@ export default function ReportOfficerScreen() {
                       styles.chip,
                       { borderColor: active ? ACCENT : colors.border, backgroundColor: active ? ACCENT : colors.card },
                     ]}
-                    onPress={() => setAgency(item.id)}
+                    onPress={() => {
+                      setAgency(item.id);
+                      setErrors((prev) => ({ ...prev, agency: undefined }));
+                    }}
                   >
                     <Text style={[styles.chipText, { color: active ? "#fff" : colors.text }]}>{item.name}</Text>
                   </TouchableOpacity>
                 );
               })}
             </View>
+            {errors.agency ? <Text style={styles.errorText}>{errors.agency}</Text> : null}
 
             <Text style={[styles.label, { color: colors.text }]}>Officer's name, badge or vehicle number (if known)</Text>
             <TextInput style={input} value={officer} onChangeText={setOfficer} maxLength={120} />
 
-            <Text style={[styles.label, { color: colors.text }]}>Where it happened</Text>
+            <Text style={[styles.label, { color: colors.text }]}>
+              Where it happened<Text style={styles.required}> *</Text>
+            </Text>
             <TextInput
               style={input}
               value={place}
-              onChangeText={setPlace}
+              onChangeText={(value) => {
+                setPlace(value);
+                if (value.trim()) setErrors((prev) => ({ ...prev, place: undefined }));
+              }}
               placeholder="Road, checkpoint, station or landmark"
               placeholderTextColor={colors.mutedForeground}
               maxLength={200}
             />
+            {errors.place ? <Text style={styles.errorText}>{errors.place}</Text> : null}
 
             <Text style={[styles.label, { color: colors.text }]}>Date and time (if known)</Text>
             <TextInput
@@ -174,15 +191,21 @@ export default function ReportOfficerScreen() {
               maxLength={80}
             />
 
-            <Text style={[styles.label, { color: colors.text }]}>What happened</Text>
+            <Text style={[styles.label, { color: colors.text }]}>
+              What happened<Text style={styles.required}> *</Text>
+            </Text>
             <TextInput
               style={[input, styles.multiline]}
               value={details}
-              onChangeText={setDetails}
+              onChangeText={(value) => {
+                setDetails(value);
+                if (value.trim().length >= 10) setErrors((prev) => ({ ...prev, details: undefined }));
+              }}
               multiline
               maxLength={1500}
               textAlignVertical="top"
             />
+            {errors.details ? <Text style={styles.errorText}>{errors.details}</Text> : null}
 
             <Text style={[styles.label, { color: colors.text }]}>Your phone number (optional)</Text>
             <TextInput
@@ -200,7 +223,7 @@ export default function ReportOfficerScreen() {
               onPress={() => void submit()}
               disabled={sending}
             >
-              <Text style={styles.buttonText}>{sending ? "Sending…" : "Send complaint"}</Text>
+              <Text style={styles.buttonText}>{sending ? "Sending…" : "Send Complaint"}</Text>
             </TouchableOpacity>
           </>
         )}
@@ -223,6 +246,8 @@ const styles = StyleSheet.create({
   title: { fontSize: 24, fontFamily: "Inter_700Bold", marginTop: 6 },
   sub: { fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 20 },
   label: { fontSize: 14, fontFamily: "Inter_600SemiBold", marginTop: 8 },
+  required: { color: "#C0392B" },
+  errorText: { color: "#C0392B", fontFamily: "Inter_600SemiBold", fontSize: 12, lineHeight: 17 },
   input: {
     borderWidth: 1,
     borderRadius: 12,
@@ -233,7 +258,7 @@ const styles = StyleSheet.create({
   },
   multiline: { minHeight: 120 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11 },
+  chip: { minHeight: 44, justifyContent: "center", borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11 },
   chipText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
   card: { borderWidth: 1, borderRadius: 16, padding: 16, gap: 8, marginTop: 8 },
   reference: { fontSize: 20, fontFamily: "Inter_700Bold" },
