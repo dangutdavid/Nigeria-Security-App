@@ -9,6 +9,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   LOGOUT_PENDING_KEY,
   getDeviceToken,
+  getMobileApiToken,
   hasAuthToken,
   mobileApiFetch,
   saveDeviceToken,
@@ -109,38 +110,41 @@ export async function establishApiSession(
 }
 
 /**
- * On startup, if API mode is on and a token is stored, validate it against
- * /api/auth/me. Clears the token only when the server says it is invalid
- * (401/403); a network error / unreachable backend leaves the token in place so
- * the user is not logged out of local mode unnecessarily.
+ * What the server says about the stored session:
+ *  - "valid"   it accepted it (and may have replaced the token).
+ *  - "ended"   it refused it (401/403); the token has been cleared.
+ *  - "unknown" no answer (offline, timed out): ask again later.
+ *  - "none"    there is no session to ask about (API mode off, no token).
  */
-let validating: Promise<boolean> | null = null;
+export type SessionCheck = "valid" | "ended" | "unknown" | "none";
+
+let validating: Promise<SessionCheck> | null = null;
 
 /**
- * Callers that overlap share one check. Each check rotates the token, which
+ * Callers that overlap share one check. A check may rotate the token, which
  * revokes the previous one, so two running at once would leave one of them,
  * and any request it then allowed, holding a revoked token.
  */
-export function validateApiSession(): Promise<boolean> {
+export function validateApiSession(): Promise<SessionCheck> {
   validating ??= runValidateApiSession().finally(() => {
     validating = null;
   });
   return validating;
 }
 
-async function runValidateApiSession(): Promise<boolean> {
-  if (!shouldUseApi()) return false;
-  if (!(await hasAuthToken())) return false;
-  const api = await mobileApiFetch<{ user?: User }>({
-    method: "GET",
-    path: "/auth/me",
-    requireAuth: true,
-    timeoutMs: 4000,
-  });
+const checkSession = () =>
+  mobileApiFetch<{ user?: User }>({ method: "GET", path: "/auth/me", requireAuth: true, timeoutMs: 4000 });
+
+async function runValidateApiSession(): Promise<SessionCheck> {
+  if (!shouldUseApi()) return "none";
+  const token = await getMobileApiToken();
+  if (!token) return "none";
+  const api = await checkSession();
   if (api.ok) {
-    // Rotate the token while it is still valid so an active user is never
-    // forced to re-login when the 12h TTL lapses. Best-effort — a failed
-    // refresh keeps the current (still valid) token.
+    // Rotate the token once it is past half its life, so an active user is
+    // never forced to sign in again when it lapses. Rotating more often only
+    // adds chances to lose the new token on the way back.
+    if (!tokenPastHalfLife(token)) return "valid";
     const refreshed = await mobileApiFetch<{ token?: string }>({
       method: "POST",
       path: "/auth/refresh",
@@ -149,13 +153,44 @@ async function runValidateApiSession(): Promise<boolean> {
     });
     if (refreshed.ok && refreshed.data.token) {
       await setMobileApiToken(refreshed.data.token);
+      return "valid";
     }
-    return true;
+    if (refreshed.status === 401) {
+      await setMobileApiToken(null);
+      return "ended";
+    }
+    if (refreshed.status !== undefined) return "valid";
+    // No answer: the server may have replaced the token all the same, which
+    // ends the one kept here. Ask again with it.
+    const again = await checkSession();
+    if (again.ok) return "valid";
+    if (again.status === 401 || again.status === 403) {
+      await setMobileApiToken(null);
+      return "ended";
+    }
+    return "unknown";
   }
   if (api.status === 401 || api.status === 403) {
     await setMobileApiToken(null);
+    return "ended";
   }
-  return false;
+  return "unknown";
+}
+
+/**
+ * Whether a bearer token has used up half its life (or its age cannot be
+ * read: a browser's cookie session, a token in another format), so that it
+ * is worth replacing.
+ */
+export function tokenPastHalfLife(token: string, now = Date.now()): boolean {
+  try {
+    const payload = token.split(".")[0].replace(/-/g, "+").replace(/_/g, "/");
+    const claims = JSON.parse(atob(payload.padEnd(Math.ceil(payload.length / 4) * 4, "="))) as { iat?: unknown; exp?: unknown };
+    if (typeof claims.iat !== "number" || typeof claims.exp !== "number") return true;
+    return now >= claims.iat + (claims.exp - claims.iat) / 2;
+  } catch {
+    return true;
+  }
 }
 
 /**

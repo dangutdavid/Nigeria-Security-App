@@ -44,6 +44,8 @@ const KEPT_STORAGE_KEYS = {
   "@frsc_pending_otp": "session",
   "@frsc_otp_verified": "session",
   "@security_logout_pending": "session",
+  "@security_mfa_enrollment_required": "session",
+  "@security_last_active_at": "session",
 } as const;
 
 const set = (key: string, value: unknown) => storage.set(key, JSON.stringify(value));

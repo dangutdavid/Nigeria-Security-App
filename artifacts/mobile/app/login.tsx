@@ -51,7 +51,7 @@ export default function LoginScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { allUsers, login } = useAuth();
+  const { allUsers, login, sessionEnded } = useAuth();
   const { selectedAgency, clearAgency } = useAgency();
 
   const [badge, setBadge] = useState("");
@@ -190,7 +190,13 @@ export default function LoginScreen() {
             </View>
           </View>
 
-          {error ? <Text style={styles.errorText}>{error}</Text> : null}
+          {error ? (
+            <Text style={styles.errorText}>{error}</Text>
+          ) : sessionEnded ? (
+            <Text style={[styles.noticeText, { color: colors.text }]}>
+              Your session has ended. Sign in again. Records not yet uploaded are kept on this device.
+            </Text>
+          ) : null}
 
           <TouchableOpacity
             style={[styles.loginBtn, { backgroundColor: primaryColor }, loading && styles.loginBtnDisabled]}
@@ -268,6 +274,7 @@ const styles = StyleSheet.create({
   pinInput: { flex: 1 },
   eyeBtn: { width: 48, borderWidth: 1, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   errorText: { color: "#E53935", fontSize: 13, fontFamily: "Inter_500Medium", marginBottom: 12, textAlign: "center" },
+  noticeText: { fontSize: 13, fontFamily: "Inter_500Medium", marginBottom: 12, textAlign: "center" },
   loginBtn: { paddingVertical: 15, borderRadius: 14, alignItems: "center", marginTop: 4 },
   loginBtnDisabled: { opacity: 0.7 },
   loginBtnText: { color: "#fff", fontSize: 16, fontFamily: "Inter_700Bold" },

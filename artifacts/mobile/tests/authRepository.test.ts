@@ -5,6 +5,7 @@ vi.mock("@/services/apiClient", () => ({
   mobileApiFetch: vi.fn(),
   setMobileApiToken: vi.fn(async () => {}),
   hasAuthToken: vi.fn(async () => false),
+  getMobileApiToken: vi.fn(async () => null),
   getDeviceToken: vi.fn(async () => null),
   saveDeviceToken: vi.fn(async () => {}),
 }));
@@ -26,9 +27,9 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
   default: { getItem: async () => null, setItem: async () => {}, removeItem: async () => {} },
 }));
 
-import { getDeviceToken, mobileApiFetch, saveDeviceToken, setMobileApiToken } from "@/services/apiClient";
+import { getDeviceToken, getMobileApiToken, mobileApiFetch, saveDeviceToken, setMobileApiToken } from "@/services/apiClient";
 import { shouldUseApi } from "@/services/apiConfig";
-import { establishApiSession, login } from "@/services/authRepository";
+import { establishApiSession, login, tokenPastHalfLife, validateApiSession } from "@/services/authRepository";
 import * as authToken from "@/services/authToken";
 
 const fetchMock = vi.mocked(mobileApiFetch);
@@ -192,5 +193,73 @@ describe("known-device token storage", () => {
     phone.platform.OS = "android";
     expect(await authToken.getDeviceToken("NPF-042")).toBeNull();
     expect(await authToken.getDeviceToken("FO-001")).toBe("token-a");
+  });
+});
+
+describe("validateApiSession — checking the saved session at start-up", () => {
+  const HOUR = 60 * 60 * 1000;
+  // A token in the server's format: base64url claims, a dot, a signature.
+  const tokenIssued = (ageMs: number, lifeMs = 12 * HOUR) => {
+    const iat = Date.now() - ageMs;
+    const claims = Buffer.from(JSON.stringify({ sub: "u1", iat, exp: iat + lifeMs })).toString("base64url");
+    return `${claims}.signature`;
+  };
+  const answer = (status: number, data: unknown = {}) =>
+    (status < 400 ? { ok: true, status, fromApi: true, data } : { ok: false, status, error: "no", shouldFallback: true }) as never;
+  const noAnswer = { ok: false, error: "Network request failed", shouldFallback: true } as never;
+  const savedToken = vi.mocked(getMobileApiToken);
+  const paths = () => fetchMock.mock.calls.map((call) => call[0].path);
+
+  it("calls a session the server refuses ended, and clears its token", async () => {
+    savedToken.mockResolvedValue(tokenIssued(HOUR));
+    fetchMock.mockResolvedValue(answer(401));
+    expect(await validateApiSession()).toBe("ended");
+    expect(setMobileApiToken).toHaveBeenCalledWith(null);
+  });
+
+  it("keeps the session when the server cannot be reached, to be checked again", async () => {
+    savedToken.mockResolvedValue(tokenIssued(HOUR));
+    fetchMock.mockResolvedValue(noAnswer);
+    expect(await validateApiSession()).toBe("unknown");
+    expect(setMobileApiToken).not.toHaveBeenCalled();
+  });
+
+  it("has nothing to check without a saved token", async () => {
+    savedToken.mockResolvedValue(null);
+    expect(await validateApiSession()).toBe("none");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("does not replace a token that is still young", async () => {
+    savedToken.mockResolvedValue(tokenIssued(HOUR));
+    fetchMock.mockResolvedValue(answer(200, { user: { id: "u1" } }));
+    expect(await validateApiSession()).toBe("valid");
+    expect(paths()).toEqual(["/auth/me"]);
+  });
+
+  it("replaces a token past half its life", async () => {
+    savedToken.mockResolvedValue(tokenIssued(7 * HOUR));
+    fetchMock.mockResolvedValueOnce(answer(200, { user: { id: "u1" } })).mockResolvedValueOnce(answer(200, { token: "fresh" }));
+    expect(await validateApiSession()).toBe("valid");
+    expect(paths()).toEqual(["/auth/me", "/auth/refresh"]);
+    expect(setMobileApiToken).toHaveBeenCalledWith("fresh");
+  });
+
+  it("asks again when the replacement got no answer, and ends a session the server had already replaced", async () => {
+    savedToken.mockResolvedValue(tokenIssued(7 * HOUR));
+    fetchMock
+      .mockResolvedValueOnce(answer(200, { user: { id: "u1" } }))
+      .mockResolvedValueOnce(noAnswer)
+      .mockResolvedValueOnce(answer(401));
+    expect(await validateApiSession()).toBe("ended");
+    expect(paths()).toEqual(["/auth/me", "/auth/refresh", "/auth/me"]);
+    expect(setMobileApiToken).toHaveBeenCalledWith(null);
+  });
+
+  it("reads a token's age from its claims; a browser's cookie marker is always replaced", () => {
+    expect(tokenPastHalfLife(tokenIssued(HOUR))).toBe(false);
+    expect(tokenPastHalfLife(tokenIssued(HOUR, HOUR + 1))).toBe(true);
+    expect(tokenPastHalfLife("cookie")).toBe(true);
+    expect(tokenPastHalfLife("not.a-token")).toBe(true);
   });
 });

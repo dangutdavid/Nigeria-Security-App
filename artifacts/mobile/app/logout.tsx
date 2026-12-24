@@ -11,7 +11,7 @@ export default function LogoutScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { user, logout } = useAuth();
+  const { user, logout, sessionEnded } = useAuth();
   const { clearAgency } = useAgency();
   // null while signing out; then how many records could not be uploaded
   // (0: signed out, the records on this device are gone).
@@ -90,9 +90,13 @@ export default function LogoutScreen() {
         <View style={[styles.iconWrap, { backgroundColor: "#F3F4F6" }]}>
           <Feather name="log-out" size={28} color="#374151" />
         </View>
-        <Text style={[styles.title, { color: colors.text }]}>You&apos;re signed out</Text>
+        <Text style={[styles.title, { color: colors.text }]}>
+          {sessionEnded ? "Your session has ended" : "You're signed out"}
+        </Text>
         <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
-          Tap below to return to the agency selection screen.
+          {sessionEnded
+            ? "Sign in again to keep working. Records not yet uploaded are kept on this device."
+            : "Tap below to return to the agency selection screen."}
         </Text>
         <Pressable
           onPress={handleGoToLogin}

@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform } from "react-native";
 import { getMobileApiConfig, shouldUseApi } from "@/services/apiConfig";
-import { clearAuthToken, getAuthToken, saveAuthToken } from "@/services/authToken";
+import { clearAuthToken, getAuthToken, reloadAuthToken, saveAuthToken } from "@/services/authToken";
 
 export type ApiMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -47,6 +47,17 @@ export function setMobileAuthTokenGetter(getter: AuthTokenGetter | null) {
 export { saveAuthToken, getAuthToken, clearAuthToken, hasAuthToken } from "@/services/authToken";
 // Known-device tokens live there too: one per badge, kept across sign-outs.
 export { getDeviceToken, saveDeviceToken } from "@/services/authToken";
+
+/**
+ * Told when the server refuses the session a request carried (401): the
+ * session has ended (expired, revoked, account or agency switched off), and
+ * the app must ask the user to sign in again. AuthContext listens.
+ */
+let sessionEndedListener: (() => void) | null = null;
+
+export function setSessionEndedListener(listener: (() => void) | null) {
+  sessionEndedListener = listener;
+}
 
 /** Set when a sign-out could not reach the server; see authRepository.retryPendingLogout. */
 export const LOGOUT_PENDING_KEY = "@security_logout_pending";
@@ -106,6 +117,7 @@ export function sessionFetchOptions(): { credentials?: RequestCredentials } {
 
 export async function mobileApiFetch<TResponse, TBody = unknown>(
   options: ApiRequestOptions<TBody>,
+  retried = false,
 ): Promise<ApiResult<TResponse>> {
   const config = getMobileApiConfig();
   if (!shouldUseApi() || !config.baseUrl) {
@@ -142,6 +154,17 @@ export async function mobileApiFetch<TResponse, TBody = unknown>(
 
     const text = await response.text();
     const data = text ? JSON.parse(text) : null;
+
+    if (response.status === 401 && options.requireAuth && token) {
+      // Another tab may have replaced the token this one still held: try once
+      // more with the stored one before calling the session over.
+      const stored = await reloadAuthToken();
+      if (stored && stored !== token && !retried) {
+        clearTimeout(timeout);
+        return mobileApiFetch<TResponse, TBody>(options, true);
+      }
+      sessionEndedListener?.();
+    }
 
     if (!response.ok) {
       return {
