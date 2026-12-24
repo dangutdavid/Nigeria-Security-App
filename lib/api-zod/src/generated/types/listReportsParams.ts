@@ -6,7 +6,9 @@
  * OpenAPI spec version: 0.2.0
  */
 import type { AgencyQueryParameter } from "./agencyQueryParameter";
+import type { CursorQueryParameter } from "./cursorQueryParameter";
 import type { EmergencyQueryParameter } from "./emergencyQueryParameter";
+import type { LimitQueryParameter } from "./limitQueryParameter";
 import type { SearchQueryParameter } from "./searchQueryParameter";
 import type { SourceQueryParameter } from "./sourceQueryParameter";
 import type { StatusQueryParameter } from "./statusQueryParameter";
@@ -17,4 +19,11 @@ export type ListReportsParams = {
   emergencyLevel?: EmergencyQueryParameter;
   source?: SourceQueryParameter;
   q?: SearchQueryParameter;
+  /**
+   * Most items in one answer (the server caps it).
+   * @minimum 1
+   */
+  limit?: LimitQueryParameter;
+  /** The nextCursor of the previous page, to read the next, older page. */
+  cursor?: CursorQueryParameter;
 };

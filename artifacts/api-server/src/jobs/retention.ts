@@ -39,9 +39,15 @@ export async function runRetention(now = new Date()): Promise<RetentionResult> {
     (r) => r.description !== ANONYMIZED_TEXT,
   );
   for (const report of expired) {
-    const { evidenceDeleted } = await eraseCitizenReport(report, "retention period elapsed");
-    result.reportsAnonymized += 1;
-    result.evidenceDeleted += evidenceDeleted;
+    // One report whose files cannot be deleted right now must not hold up the
+    // rest; it stays unanonymised and is tried again on the next run.
+    try {
+      const { evidenceDeleted } = await eraseCitizenReport(report, "retention period elapsed");
+      result.reportsAnonymized += 1;
+      result.evidenceDeleted += evidenceDeleted;
+    } catch (err) {
+      logger.error({ err, reference: report.reference }, "Retention erasure failed; will retry on the next run");
+    }
   }
 
   // A recovered or false-alarm vehicle no longer needs its reporter contacted.

@@ -1,3 +1,5 @@
+import { chmod } from "node:fs/promises";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import request from "supertest";
 import { app, loginAs, submitReport } from "./helpers";
@@ -83,5 +85,33 @@ describe("evidence attach is bound to the submitter", () => {
       .set("Authorization", `Bearer ${token}`)
       .send({ kind: "statement", uri: "file:///officer-note.pdf" });
     expect(res.status).toBe(201);
+  });
+
+  it("answers an error instead of crashing when a stored file cannot be read", async () => {
+    const clientId = "owner-client-id-unreadable";
+    const { reference } = await submitReport({ clientId });
+    const meta = await request(app)
+      .post(`/api/reports/${reference}/evidence`)
+      .send({ kind: "photo", uri: "file:///unreadable.jpg", clientId });
+    const upload = await request(app)
+      .put(`/api/reports/${reference}/evidence/${meta.body.id}/content`)
+      .set("Content-Type", "image/jpeg")
+      .set("x-report-client-id", clientId)
+      .send(Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from("UNREADABLE-BYTES")]));
+    expect(upload.status).toBe(200);
+    const file = path.resolve(process.env.EVIDENCE_STORAGE_DIR ?? "./.vitest-evidence", upload.body.reportId, upload.body.id);
+    await chmod(file, 0o000);
+    try {
+      const officer = await loginAs("FO-001");
+      const link = await request(app)
+        .get(`/api/reports/${reference}/evidence/${meta.body.id}/download-url`)
+        .set("Authorization", `Bearer ${officer}`);
+      const download = await request(app).get(`/api${link.body.path}`);
+      expect(download.status).toBe(502);
+      // The server is still up.
+      expect((await request(app).get("/api/healthz")).status).toBe(200);
+    } finally {
+      await chmod(file, 0o644);
+    }
   });
 });

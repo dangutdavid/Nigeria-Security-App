@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { and, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt, ne, sql, type SQL } from "drizzle-orm";
 import {
   citizenReports,
   getDb,
@@ -67,14 +67,15 @@ export interface AgencyDashboardMetrics {
  */
 export interface CitizenReportStore {
   /** `assignedAgency` places the new report with a desk other than the one suggested. */
-  create(input: CitizenReportSubmission, assignedAgency?: string): Promise<CitizenReportRecord>;
+  /** A retry with a clientId already held returns that report, marked `replayed`. */
+  create(input: CitizenReportSubmission, assignedAgency?: string): Promise<CitizenReportRecord & { replayed?: boolean }>;
   findByReference(reference: string): Promise<CitizenReportRecord | undefined>;
   findByIdOrReference(idOrReference: string): Promise<CitizenReportRecord | undefined>;
   /** Newest first in the database; `limit` keeps only the most recent. */
-  list(limit?: number): Promise<CitizenReportRecord[]>;
+  list(limit?: number, page?: ReportPage): Promise<CitizenReportRecord[]>;
   /** Road reports (crashes, hazards, obstructions, dangerous driving) submitted since `since`. */
   listRoadReportsSince(since: Date): Promise<CitizenReportRecord[]>;
-  listByAgency(agency: string, limit?: number): Promise<CitizenReportRecord[]>;
+  listByAgency(agency: string, limit?: number, page?: ReportPage): Promise<CitizenReportRecord[]>;
   /** Finished reports (closed, resolved or rejected) submitted before `cutoff`. */
   listFinishedBefore(cutoff: Date): Promise<CitizenReportRecord[]>;
   /** Counts for an agency's dashboard, over all of its reports. */
@@ -84,6 +85,8 @@ export interface CitizenReportStore {
     status: ReportStatus,
     note: string | undefined,
     actorName: string | undefined,
+    /** Change only while the report still has this status (else undefined). */
+    fromStatus?: ReportStatus,
   ): Promise<CitizenReportRecord | undefined>;
   reassign(
     idOrReference: string,
@@ -106,6 +109,32 @@ export interface CitizenReportStore {
 
 const FINISHED_STATUSES: ReportStatus[] = ["closed", "resolved", "rejected"];
 
+/** Optional narrowing of a report list: some statuses only, and/or the page after a cursor. */
+export interface ReportPage {
+  statuses?: ReportStatus[];
+  after?: { submittedAt: string; id: string };
+}
+
+/** The cursor that continues a list after this report. */
+export function reportCursor(report: Pick<CitizenReportRecord, "submittedAt" | "id">): string {
+  return `${new Date(report.submittedAt).toISOString()}_${report.id}`;
+}
+
+export function parseReportCursor(value: unknown): ReportPage["after"] {
+  if (typeof value !== "string") return undefined;
+  const match = value.match(/^(\d{4}-\d{2}-\d{2}T[\d:.]+Z)_([0-9a-f-]{36})$/i);
+  return match ? { submittedAt: match[1]!, id: match[2]!.toLowerCase() } : undefined;
+}
+
+function pageInMemory(reports: CitizenReportRecord[], page: ReportPage = {}): CitizenReportRecord[] {
+  const at = (r: CitizenReportRecord) => new Date(r.submittedAt).toISOString();
+  const after = page.after;
+  return reports
+    .filter((r) => !page.statuses?.length || page.statuses.includes(r.status))
+    .sort((a, b) => at(b).localeCompare(at(a)) || b.id.localeCompare(a.id))
+    .filter((r) => !after || at(r) < after.submittedAt || (at(r) === after.submittedAt && r.id < after.id));
+}
+
 export const ANONYMIZED_TEXT = "[Removed under data-protection request or retention policy]";
 
 /** Pure transform shared by both stores. */
@@ -122,7 +151,7 @@ export function anonymizedFields(record: Pick<CitizenReportRecord, "timeline">, 
     photoUri: undefined,
     clientId: undefined,
     timeline: [
-      ...record.timeline.map((e) => ({ id: e.id, action: e.action.length > 60 ? "Update" : e.action, by: "redacted", timestamp: e.timestamp })),
+      ...record.timeline.map(redactedEntry),
       { id: randomUUID(), action: `Personal data removed (${reason})`, by: "system", timestamp: at },
     ] as CitizenReportTimelineEntry[],
   };
@@ -213,9 +242,31 @@ export function toPublicReportPayload(report: CitizenReportRecord) {
 }
 
 export function publicTimeline(report: CitizenReportRecord): CitizenReportTimelineEntry[] {
-  return report.timeline.map((entry) =>
-    entry.by === "Citizen" || !entry.by ? entry : { ...entry, by: "Agency", action: entry.action.split(entry.by).join("The agency") },
-  );
+  return report.timeline.map((entry) => {
+    if (entry.by === "Citizen" || entry.by === "system" || !entry.by) return entry;
+    // Entries of reports erased before names were stripped on erasure still
+    // carry the officer's name in the text; reduce them the same way.
+    if (entry.by === "redacted") return redactedEntry(entry);
+    return { ...entry, by: "Agency", action: entry.action.split(entry.by).join("The agency") };
+  });
+}
+
+/**
+ * A timeline entry with nothing personal left: the citizen's own submission
+ * and system entries are kept, a status change or reassignment keeps only what
+ * happened (no officer, no note), and any other entry, such as a free-text
+ * note, becomes a plain "Update".
+ */
+function redactedEntry(entry: CitizenReportTimelineEntry): CitizenReportTimelineEntry {
+  const base = { id: entry.id, timestamp: entry.timestamp };
+  if (entry.by === "Citizen" && entry.action === "Citizen report submitted") return { ...base, action: entry.action, by: "Citizen" };
+  if (entry.by === "system") return { ...base, action: entry.action, by: "system" };
+  // The labels of STATUS_LABELS.
+  const status = entry.action.match(/^.*? marked report (Submitted|Triaged|Assigned|In Progress|Resolved|Closed|Rejected)(?::.*)?$/s);
+  if (status) return { ...base, action: `The agency marked report ${status[1]}`, by: "Agency" };
+  const moved = entry.action.match(/^.*? reassigned report from ([A-Za-z0-9_ -]{1,40}) to ([A-Za-z0-9_ -]{1,40})$/);
+  if (moved) return { ...base, action: `The agency reassigned report from ${moved[1]} to ${moved[2]}`, by: "Agency" };
+  return { ...base, action: "Update", by: "Agency" };
 }
 
 export function agencyDashboardMetrics(reports: CitizenReportRecord[]): AgencyDashboardMetrics {
@@ -314,11 +365,11 @@ function reassignTimelineEntry(
 class InMemoryCitizenReportStore implements CitizenReportStore {
   private reports: CitizenReportRecord[] = [];
 
-  async create(input: CitizenReportSubmission, assignedAgency?: string): Promise<CitizenReportRecord> {
+  async create(input: CitizenReportSubmission, assignedAgency?: string): Promise<CitizenReportRecord & { replayed?: boolean }> {
     // Idempotency: a retry carrying the same clientId returns the original.
     if (input.clientId) {
       const existing = this.reports.find((r) => r.clientId === input.clientId);
-      if (existing) return existing;
+      if (existing) return { ...existing, replayed: true };
     }
     const submittedAt = nowIso();
     const record: CitizenReportRecord = {
@@ -360,8 +411,9 @@ class InMemoryCitizenReportStore implements CitizenReportStore {
     );
   }
 
-  async list(limit?: number): Promise<CitizenReportRecord[]> {
-    return limit ? this.reports.slice(0, limit) : [...this.reports];
+  async list(limit?: number, page?: ReportPage): Promise<CitizenReportRecord[]> {
+    const rows = pageInMemory(this.reports, page);
+    return limit ? rows.slice(0, limit) : rows;
   }
 
   async listRoadReportsSince(since: Date): Promise<CitizenReportRecord[]> {
@@ -370,9 +422,12 @@ class InMemoryCitizenReportStore implements CitizenReportStore {
     );
   }
 
-  async listByAgency(agency: string, limit?: number): Promise<CitizenReportRecord[]> {
+  async listByAgency(agency: string, limit?: number, page?: ReportPage): Promise<CitizenReportRecord[]> {
     const target = agency.trim().toLowerCase();
-    const matching = this.reports.filter((report) => currentAgency(report).toLowerCase() === target);
+    const matching = pageInMemory(
+      this.reports.filter((report) => currentAgency(report).toLowerCase() === target),
+      page,
+    );
     return limit ? matching.slice(0, limit) : matching;
   }
 
@@ -391,9 +446,11 @@ class InMemoryCitizenReportStore implements CitizenReportStore {
     status: ReportStatus,
     note: string | undefined,
     actorName: string | undefined,
+    /** Change only while the report still has this status (else undefined). */
+    fromStatus?: ReportStatus,
   ): Promise<CitizenReportRecord | undefined> {
     const report = await this.findByIdOrReference(idOrReference);
-    if (!report) return undefined;
+    if (!report || (fromStatus && report.status !== fromStatus)) return undefined;
     report.timeline.push(statusTimelineEntry(report, status, note, actorName));
     report.status = status;
     return report;
@@ -456,22 +513,41 @@ function mapRow(row: typeof citizenReports.$inferSelect): CitizenReportRecord {
   };
 }
 
+// Newest first, at the millisecond precision a cursor carries, id breaking ties.
+const SUBMITTED_MS = sql`date_trunc('milliseconds', ${citizenReports.submittedAt})`;
+const PAGE_ORDER = [desc(SUBMITTED_MS), desc(citizenReports.id)];
+
+function pageConditions(page: ReportPage = {}): SQL[] {
+  const conditions: SQL[] = [];
+  if (page.statuses?.length) conditions.push(inArray(citizenReports.status, page.statuses));
+  if (page.after) {
+    const at = sql`${page.after.submittedAt}::timestamptz`;
+    conditions.push(sql`(${SUBMITTED_MS} < ${at} or (${SUBMITTED_MS} = ${at} and ${citizenReports.id} < ${page.after.id}::uuid))`);
+  }
+  return conditions;
+}
+
 class DrizzleCitizenReportStore implements CitizenReportStore {
   constructor(private readonly db: Database) {}
 
-  async create(input: CitizenReportSubmission, assignedAgency?: string): Promise<CitizenReportRecord> {
+  private async findByClientId(clientId: string): Promise<CitizenReportRecord | undefined> {
+    const [existing] = await this.db
+      .select()
+      .from(citizenReports)
+      .where(eq(citizenReports.clientId, clientId))
+      .limit(1);
+    return existing ? mapRow(existing) : undefined;
+  }
+
+  async create(input: CitizenReportSubmission, assignedAgency?: string): Promise<CitizenReportRecord & { replayed?: boolean }> {
     // Idempotency: a retry carrying the same clientId returns the original
     // report instead of creating a duplicate (unique index on client_id).
     if (input.clientId) {
       // RLS: an anonymous submitter may see only the report bearing its own
       // offline clientId.
       await setScopedLookup("client_id", input.clientId);
-      const [existing] = await this.db
-        .select()
-        .from(citizenReports)
-        .where(eq(citizenReports.clientId, input.clientId))
-        .limit(1);
-      if (existing) return mapRow(existing);
+      const existing = await this.findByClientId(input.clientId);
+      if (existing) return { ...existing, replayed: true };
     }
     const submittedAt = new Date();
     // Random references collide with ~1e-9 probability per attempt; the unique
@@ -509,6 +585,11 @@ class DrizzleCitizenReportStore implements CitizenReportStore {
         return mapRow(row);
       } catch (err) {
         const message = err instanceof Error ? `${err.message} ${String((err as { cause?: unknown }).cause ?? "")}` : "";
+        // The same clientId sent twice at once: the other request saved it.
+        if (input.clientId && message.includes("citizen_reports_client_id_idx")) {
+          const saved = await this.findByClientId(input.clientId);
+          if (saved) return { ...saved, replayed: true };
+        }
         const isReferenceCollision = message.includes("citizen_reports_reference_idx");
         if (!isReferenceCollision || attempt >= 2) throw err;
         logger.warn("Citizen report reference collision — regenerating");
@@ -541,8 +622,12 @@ class DrizzleCitizenReportStore implements CitizenReportStore {
     return undefined;
   }
 
-  async list(limit?: number): Promise<CitizenReportRecord[]> {
-    const query = this.db.select().from(citizenReports).orderBy(desc(citizenReports.submittedAt));
+  async list(limit?: number, page?: ReportPage): Promise<CitizenReportRecord[]> {
+    const query = this.db
+      .select()
+      .from(citizenReports)
+      .where(and(...pageConditions(page)))
+      .orderBy(...PAGE_ORDER);
     const rows = await (limit ? query.limit(limit) : query);
     return rows.map(mapRow);
   }
@@ -555,14 +640,17 @@ class DrizzleCitizenReportStore implements CitizenReportStore {
     return rows.map(mapRow);
   }
 
-  async listByAgency(agency: string, limit?: number): Promise<CitizenReportRecord[]> {
+  async listByAgency(agency: string, limit?: number, page?: ReportPage): Promise<CitizenReportRecord[]> {
     const query = this.db
       .select()
       .from(citizenReports)
       .where(
-        sql`lower(coalesce(${citizenReports.assignedAgency}, ${citizenReports.suggestedAgency})) = lower(${agency})`,
+        and(
+          sql`lower(coalesce(${citizenReports.assignedAgency}, ${citizenReports.suggestedAgency})) = lower(${agency})`,
+          ...pageConditions(page),
+        ),
       )
-      .orderBy(desc(citizenReports.submittedAt));
+      .orderBy(...PAGE_ORDER);
     const rows = await (limit ? query.limit(limit) : query);
     return rows.map(mapRow);
   }
@@ -601,21 +689,47 @@ class DrizzleCitizenReportStore implements CitizenReportStore {
     return metrics;
   }
 
+  /**
+   * Add one entry to the timeline in the database itself, so two changes made
+   * at the same moment both keep their entry (a read-modify-write of the whole
+   * array would let the later write drop the earlier one). An erased report
+   * takes no new entries: that would put names back into its history.
+   */
+  private async appendEntry(
+    reportId: string,
+    entry: CitizenReportTimelineEntry,
+    changes: Partial<typeof citizenReports.$inferInsert> = {},
+    fromStatus?: ReportStatus,
+  ): Promise<CitizenReportRecord | undefined> {
+    const [row] = await this.db
+      .update(citizenReports)
+      .set({
+        ...changes,
+        timeline: sql`coalesce(${citizenReports.timeline}, '[]'::jsonb) || ${JSON.stringify([entry])}::jsonb`,
+        updatedAt: sql`now()`,
+      })
+      .where(
+        and(
+          eq(citizenReports.id, reportId),
+          ne(citizenReports.description, ANONYMIZED_TEXT),
+          fromStatus ? eq(citizenReports.status, fromStatus) : undefined,
+        ),
+      )
+      .returning();
+    return row ? mapRow(row) : undefined;
+  }
+
   async updateStatus(
     idOrReference: string,
     status: ReportStatus,
     note: string | undefined,
     actorName: string | undefined,
+    /** Change only while the report still has this status (else undefined). */
+    fromStatus?: ReportStatus,
   ): Promise<CitizenReportRecord | undefined> {
     const report = await this.findByIdOrReference(idOrReference);
     if (!report) return undefined;
-    const timeline = [...report.timeline, statusTimelineEntry(report, status, note, actorName)];
-    const [row] = await this.db
-      .update(citizenReports)
-      .set({ status, timeline, updatedAt: sql`now()` })
-      .where(eq(citizenReports.id, report.id))
-      .returning();
-    return row ? mapRow(row) : undefined;
+    return this.appendEntry(report.id, statusTimelineEntry(report, status, note, actorName), { status }, fromStatus);
   }
 
   async reassign(
@@ -625,13 +739,9 @@ class DrizzleCitizenReportStore implements CitizenReportStore {
   ): Promise<CitizenReportRecord | undefined> {
     const report = await this.findByIdOrReference(idOrReference);
     if (!report) return undefined;
-    const timeline = [...report.timeline, reassignTimelineEntry(report, targetAgency, actorName)];
-    const [row] = await this.db
-      .update(citizenReports)
-      .set({ assignedAgency: targetAgency, timeline, updatedAt: sql`now()` })
-      .where(eq(citizenReports.id, report.id))
-      .returning();
-    return row ? mapRow(row) : undefined;
+    return this.appendEntry(report.id, reassignTimelineEntry(report, targetAgency, actorName), {
+      assignedAgency: targetAgency,
+    });
   }
 
   async appendTimeline(
@@ -641,39 +751,34 @@ class DrizzleCitizenReportStore implements CitizenReportStore {
   ): Promise<CitizenReportRecord | undefined> {
     const report = await this.findByIdOrReference(idOrReference);
     if (!report) return undefined;
-    const timeline = [
-      ...report.timeline,
-      { id: randomUUID(), action, by: actorName ?? "Agency", timestamp: nowIso() },
-    ];
-    const [row] = await this.db
-      .update(citizenReports)
-      .set({ timeline, updatedAt: sql`now()` })
-      .where(eq(citizenReports.id, report.id))
-      .returning();
-    return row ? mapRow(row) : undefined;
+    return this.appendEntry(report.id, { id: randomUUID(), action, by: actorName ?? "Agency", timestamp: nowIso() });
   }
 
   async anonymize(id: string, reason: string): Promise<CitizenReportRecord | undefined> {
-    const [row] = await this.db.select().from(citizenReports).where(eq(citizenReports.id, id)).limit(1);
-    if (!row) return undefined;
-    const f = anonymizedFields(mapRow(row), reason);
-    await this.db
-      .update(citizenReports)
-      .set({
-        description: f.description,
-        location: f.location,
-        address: null,
-        latitude: null,
-        longitude: null,
-        accuracy: null,
-        vehicleRegistration: null,
-        photoUri: null,
-        clientId: null,
-        timeline: f.timeline,
-        updatedAt: new Date(),
-      })
-      .where(eq(citizenReports.id, id));
-    return { ...mapRow(row), ...f };
+    // Lock the row while the redacted timeline is built from it, so an entry
+    // added at the same moment cannot be lost or written back unredacted.
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx.select().from(citizenReports).where(eq(citizenReports.id, id)).limit(1).for("update");
+      if (!row) return undefined;
+      const f = anonymizedFields(mapRow(row), reason);
+      await tx
+        .update(citizenReports)
+        .set({
+          description: f.description,
+          location: f.location,
+          address: null,
+          latitude: null,
+          longitude: null,
+          accuracy: null,
+          vehicleRegistration: null,
+          photoUri: null,
+          clientId: null,
+          timeline: f.timeline,
+          updatedAt: new Date(),
+        })
+        .where(eq(citizenReports.id, id));
+      return { ...mapRow(row), ...f };
+    });
   }
 }
 

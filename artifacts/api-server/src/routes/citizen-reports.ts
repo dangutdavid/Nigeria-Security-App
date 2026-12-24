@@ -52,8 +52,10 @@ router.post("/citizen-reports", submitLimiter, async (req, res) => {
     // officers of the agency complained about cannot read it.
     const heldBy = result.data.incidentType === "officer_conduct" ? "admin" : undefined;
     const report = await citizenReportStore.create({ ...result.data, suggestedAgency }, heldBy);
-    await notifyReportSubmitted(report);
-    res.status(201).json({
+    // A retry of a submission already received: same answer, no second round
+    // of notifications and pushes; 200 rather than 201 tells it apart.
+    if (!report.replayed) await notifyReportSubmitted(report);
+    res.status(report.replayed ? 200 : 201).json({
       report: toReportPayload(report),
       reference: report.reference,
       routedAgency: currentAgency(report),

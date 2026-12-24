@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, lt, sql, type SQL } from "drizzle-orm";
 import { getDb, isDbConfigured, auditEvents } from "@workspace/db";
 import { logger } from "./logger";
 
@@ -37,6 +37,12 @@ export interface AuditFilter {
   agency?: string;
   /** Only events performed by this user (data-subject access export). */
   actorUserId?: string;
+  /** ISO time: events from this moment on (inclusive). */
+  from?: string;
+  /** ISO time: events before this moment (exclusive). */
+  to?: string;
+  /** Paging cursor from a previous page (auditCursor): events after it, newest first. */
+  after?: { createdAt: string; id: string };
   limit?: number;
 }
 
@@ -50,6 +56,17 @@ export interface AuditStore {
 }
 
 const DEFAULT_LIMIT = 200;
+
+/** The cursor that continues a list after this event. */
+export function auditCursor(record: Pick<AuditEventRecord, "createdAt" | "id">): string {
+  return `${record.createdAt}_${record.id}`;
+}
+
+export function parseAuditCursor(value: unknown): { createdAt: string; id: string } | undefined {
+  if (typeof value !== "string") return undefined;
+  const match = value.match(/^(\d{4}-\d{2}-\d{2}T[\d:.]+Z)_([0-9a-f-]{36})$/i);
+  return match ? { createdAt: match[1]!, id: match[2]!.toLowerCase() } : undefined;
+}
 
 class InMemoryAuditStore implements AuditStore {
   private readonly records: AuditEventRecord[] = [];
@@ -72,7 +89,16 @@ class InMemoryAuditStore implements AuditStore {
           (!filter?.type || r.type === filter.type) &&
           (!filter?.severity || r.severity === filter.severity) &&
           (!filter?.agency || r.actorAgency === filter.agency) &&
-          (!filter?.actorUserId || r.actorUserId === filter.actorUserId),
+          (!filter?.actorUserId || r.actorUserId === filter.actorUserId) &&
+          (!filter?.from || r.createdAt >= filter.from) &&
+          (!filter?.to || r.createdAt < filter.to),
+      )
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
+      .filter(
+        (r) =>
+          !filter?.after ||
+          r.createdAt < filter.after.createdAt ||
+          (r.createdAt === filter.after.createdAt && r.id < filter.after.id),
       )
       .slice(0, filter?.limit ?? DEFAULT_LIMIT);
   }
@@ -125,11 +151,19 @@ class DbAuditStore implements AuditStore {
     if (filter?.severity) conditions.push(eq(auditEvents.severity, filter.severity));
     if (filter?.agency) conditions.push(eq(auditEvents.actorAgency, filter.agency));
     if (filter?.actorUserId) conditions.push(eq(auditEvents.actorUserId, filter.actorUserId));
+    if (filter?.from) conditions.push(gte(auditEvents.createdAt, new Date(filter.from)));
+    if (filter?.to) conditions.push(lt(auditEvents.createdAt, new Date(filter.to)));
+    if (filter?.after) {
+      // Compare at the millisecond precision the cursor carries.
+      const at = sql`date_trunc('milliseconds', ${auditEvents.createdAt})`;
+      const cursorAt = sql`${filter.after.createdAt}::timestamptz`;
+      conditions.push(sql`(${at} < ${cursorAt} or (${at} = ${cursorAt} and ${auditEvents.id} < ${filter.after.id}::uuid))`);
+    }
     const rows = await this.db
       .select()
       .from(auditEvents)
       .where(conditions.length ? and(...conditions) : undefined)
-      .orderBy(desc(auditEvents.createdAt))
+      .orderBy(desc(sql`date_trunc('milliseconds', ${auditEvents.createdAt})`), desc(auditEvents.id))
       .limit(filter?.limit ?? DEFAULT_LIMIT);
     return rows.map(rowToRecord);
   }

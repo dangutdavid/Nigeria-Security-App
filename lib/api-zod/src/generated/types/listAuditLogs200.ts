@@ -9,4 +9,5 @@ import type { AuditLog } from "./auditLog";
 
 export type ListAuditLogs200 = {
   auditLogs: AuditLog[];
+  nextCursor?: string;
 };

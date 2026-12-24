@@ -1,3 +1,5 @@
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
 import request from "supertest";
 import { app, loginAs } from "./helpers";
@@ -132,10 +134,9 @@ describe("agency records (officer-filed records shared across devices)", () => {
     expect((await request(app).get(`/api${String(link.body.path).replace(/sig=.{4}/, "sig=0000")}`)).status).toBe(403);
     expect((await request(app).get(`/api${String(link.body.path).replace(/exp=\d+/, "exp=1")}`)).status).toBe(403);
 
-    // Police asking for the same name get a link into their own (empty) space.
+    // Police asking for the same name look in their own (empty) space: no such photo.
     const theirs = await request(app).get(`/api/agency-records/incident/${id}/files/ev_1.jpg/url`).set(bearer(police));
-    expect(theirs.body.path).toContain("/agency-record-files/police/");
-    expect((await request(app).get(`/api${theirs.body.path}`)).status).toBe(404);
+    expect(theirs.status).toBe(404);
     const reach = await request(app).get(`/api/agency-records/incident/${id}/files/ev_1.jpg/url?agency=frsc`).set(bearer(police));
     expect(reach.status).toBe(403);
 
@@ -207,5 +208,85 @@ describe("referrals between agencies", () => {
     await save(frsc, id).expect(200);
     expect((await save(police, id, { fromAgency: "police", toAgency: "frsc" })).status).toBe(400);
     expect((await save(frsc, id, { toAgency: "admin" })).status).toBe(400);
+  });
+
+  it("turns an anonymous photo upload away before reading its body", async () => {
+    // Announce a 15 MB photo but send only a few bytes: the answer must come
+    // without waiting for the rest.
+    const { port } = app.address() as AddressInfo;
+    const status = await new Promise<number>((resolve, reject) => {
+      const upload = http.request({
+        host: "127.0.0.1",
+        port,
+        method: "PUT",
+        path: `/api/agency-records/incident/${uid()}/files/ev_1`,
+        headers: { "content-type": "image/jpeg", "content-length": 15 * 1024 * 1024 },
+      });
+      upload.on("response", (res) => {
+        resolve(res.statusCode ?? 0);
+        upload.destroy();
+      });
+      upload.on("error", reject);
+      upload.write(Buffer.alloc(10));
+    });
+    expect(status).toBe(401);
+  });
+
+  it("refuses a save based on an older copy, and keeps a save without a base working", async () => {
+    const officer = await loginAs("FO-001");
+    const id = uid();
+    const put = (body: Record<string, unknown>) => request(app).put(`/api/agency-records/incident/${id}`).set(bearer(officer)).send(body);
+    const first = await put({ payload: { id, status: "submitted" } });
+    expect(first.status).toBe(200);
+    const base = first.body.record.updatedAt as string;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const second = await put({ payload: { id, status: "assigned" }, baseUpdatedAt: base });
+    expect(second.status).toBe(200);
+    // Another device still holds the first copy.
+    const stale = await put({ payload: { id, status: "closed" }, baseUpdatedAt: base });
+    expect(stale.status).toBe(409);
+    expect(stale.body.record.payload.status).toBe("assigned");
+    expect((await put({ payload: { id, status: "closed" } })).status).toBe(200);
+  });
+
+  it("does not let an officer's save erase photos of a record filed by someone else", async () => {
+    const officer = await loginAs("FO-001");
+    const supervisor = await loginAs("SV-042");
+    const id = uid();
+    const upload = await request(app)
+      .put(`/api/agency-records/incident/${id}/files/ev_1`)
+      .set(bearer(supervisor))
+      .set("Content-Type", "image/jpeg")
+      .send(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 9, 9]));
+    await request(app)
+      .put(`/api/agency-records/incident/${id}`)
+      .set(bearer(supervisor))
+      .send({ payload: { id, evidence: [{ id: "ev_1", uri: "", remote: upload.body.remote }] } })
+      .expect(200);
+    await request(app).put(`/api/agency-records/incident/${id}`).set(bearer(officer)).send({ payload: { id } }).expect(200);
+    const link = await request(app).get(`/api/agency-records/incident/${id}/files/ev_1.jpg/url`).set(bearer(supervisor));
+    expect((await request(app).get(`/api${link.body.path}`)).status).toBe(200);
+    // Nor replace the photo with other bytes under the same name.
+    const swap = await request(app)
+      .put(`/api/agency-records/incident/${id}/files/ev_1`)
+      .set(bearer(officer))
+      .set("Content-Type", "image/jpeg")
+      .send(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 7, 7]));
+    expect(swap.status).toBe(409);
+  });
+
+  it("lets only the sending agency delete a referral", async () => {
+    const frsc = await loginAs("FO-001");
+    const police = await loginAs("NPF-001");
+    const id = `REF-T${Math.random().toString(36).slice(2, 10)}`;
+    await request(app)
+      .put(`/api/agency-records/referral/${id}`)
+      .set(bearer(frsc))
+      .send({ payload: { id, fromAgency: "frsc", toAgency: "police", status: "pending" } })
+      .expect(200);
+    expect((await request(app).delete(`/api/agency-records/referral/${id}`).set(bearer(police))).status).toBe(403);
+    const theirs = await listIds(police, "referral");
+    expect(theirs.filter((r) => r.id === id)).toHaveLength(1);
+    expect(theirs.find((r) => r.id === id)?.deleted).toBe(false);
   });
 });

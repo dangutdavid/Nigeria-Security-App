@@ -26,7 +26,8 @@ export async function submitReport(overrides: Record<string, unknown> = {}) {
       suggestedAgency: "frsc",
       ...overrides,
     });
-  if (res.status !== 201) {
+  // 201 for a new report, 200 when the same clientId was already received.
+  if (res.status !== 201 && res.status !== 200) {
     throw new Error(`Report submission failed: ${res.status} ${JSON.stringify(res.body)}`);
   }
   return res.body as { report: { id: string; reference: string }; reference: string };

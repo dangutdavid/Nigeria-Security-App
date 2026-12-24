@@ -5,7 +5,9 @@
  * Backend API contract for the Nigeria Security mobile app.
  * OpenAPI spec version: 0.2.0
  */
+import type { CursorQueryParameter } from "./cursorQueryParameter";
 import type { EmergencyQueryParameter } from "./emergencyQueryParameter";
+import type { LimitQueryParameter } from "./limitQueryParameter";
 import type { SourceQueryParameter } from "./sourceQueryParameter";
 import type { StatusQueryParameter } from "./statusQueryParameter";
 
@@ -13,4 +15,11 @@ export type ListAgencyReportsParams = {
   status?: StatusQueryParameter;
   emergencyLevel?: EmergencyQueryParameter;
   source?: SourceQueryParameter;
+  /**
+   * Most items in one answer (the server caps it).
+   * @minimum 1
+   */
+  limit?: LimitQueryParameter;
+  /** The nextCursor of the previous page, to read the next, older page. */
+  cursor?: CursorQueryParameter;
 };

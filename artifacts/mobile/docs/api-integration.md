@@ -262,7 +262,7 @@ export DATABASE_URL="postgresql://user:pass@localhost:5432/nsa"
 
 # 2. Create/sync tables (Node 22 + pnpm)
 nvm use 22
-pnpm --filter @workspace/db run push          # or push-force (non-interactive)
+pnpm --filter @workspace/db run migrate       # applies the migrations, row-level security included
 
 # 3. Start the API server with the same DATABASE_URL
 pnpm --filter @workspace/api-server run dev
@@ -521,7 +521,7 @@ request schemas). Wiring them is the next phase; the helpers and table are ready
 export DATABASE_URL="postgresql://localhost:5432/nsa"
 export AUTH_SECRET="<a strong secret>"   # required in production
 nvm use 22
-pnpm --filter @workspace/db run push-force   # creates auth_users (+ other tables)
+pnpm --filter @workspace/db run migrate      # creates auth_users (+ other tables)
 pnpm --filter @workspace/api-server run dev   # logs "Auth repository: PostgreSQL (Drizzle)"
 ```
 

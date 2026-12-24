@@ -18,6 +18,7 @@ import { getAuth, requireAgencyAccess } from "../middlewares/authMiddleware";
 import { isAdminRole } from "../lib/auth";
 import { envInt, rateLimit } from "../lib/rateLimit";
 import { logger } from "../lib/logger";
+import { dbContextAfterBody, releaseRequestDb } from "../middlewares/dbContext";
 
 const router: IRouter = Router();
 
@@ -178,14 +179,29 @@ router.post("/reports/:reportId/evidence", uploadLimiter, async (req, res) => {
 router.put(
   "/reports/:reportId/evidence/:evidenceId/content",
   uploadLimiter,
+  // Refuse what the headers alone already rule out before reading up to 15 MB:
+  // a type we never store, or a caller with neither a session nor the
+  // submitter's clientId (who could never be allowed to attach).
+  (req, res, next) => {
+    const mimeType = req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
+    if (!mimeType || !ALLOWED_UPLOAD_MIME.has(mimeType)) {
+      res.status(415).json({ error: `Unsupported evidence content type: ${mimeType ?? "unknown"}` });
+      return;
+    }
+    if (!getAuth(req) && !req.header("x-report-client-id")?.trim()) {
+      res.status(403).json({
+        error: "Evidence can only be uploaded by the report's submitter (matching clientId) or the agency handling it.",
+      });
+      return;
+    }
+    next();
+  },
   express.raw({ type: () => true, limit: MAX_UPLOAD_BYTES }),
+  // The database connection is taken only now that the whole body is here.
+  dbContextAfterBody,
   async (req, res) => {
     try {
-      const mimeType = req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
-      if (!mimeType || !ALLOWED_UPLOAD_MIME.has(mimeType)) {
-        res.status(415).json({ error: `Unsupported evidence content type: ${mimeType ?? "unknown"}` });
-        return;
-      }
+      const mimeType = req.header("content-type")!.split(";")[0]!.trim().toLowerCase();
       const body = req.body as Buffer;
       if (!Buffer.isBuffer(body) || body.length === 0) {
         res.status(400).json({ error: "Empty upload body." });
@@ -224,12 +240,19 @@ router.put(
       }
       const storageKey = `${record.reportId}/${record.id}`;
       await evidenceStorage.put(storageKey, body);
-      const updated = await evidenceStore.attachBinary(record.id, {
-        storageKey,
-        mimeType,
-        sizeBytes: body.length,
-        checksum,
-      });
+      let updated: EvidenceRecord | undefined;
+      try {
+        updated = await evidenceStore.attachBinary(record.id, {
+          storageKey,
+          mimeType,
+          sizeBytes: body.length,
+          checksum,
+        });
+      } catch (error) {
+        // No row points at the file, so it must not stay behind.
+        await evidenceStorage.delete(storageKey).catch(() => undefined);
+        throw error;
+      }
       const auth = getAuth(req);
       recordAuditEvent({
         type: "evidence",
@@ -319,6 +342,9 @@ router.get("/evidence-files/:evidenceId", async (req, res) => {
       res.status(404).json({ error: "Evidence binary not found in storage." });
       return;
     }
+    // No more queries from here on: give the connection back now rather than
+    // holding it for as long as a slow reader takes to drain the file.
+    releaseRequestDb(res);
     res.setHeader("Content-Type", record.mimeType ?? "application/octet-stream");
     // Always a download, never rendered in the page that linked to it. The
     // name is reduced to plain characters for the header, with the original
@@ -328,6 +354,19 @@ router.get("/evidence-files/:evidenceId", async (req, res) => {
       "Content-Disposition",
       `attachment; filename="${name.replace(/[^\x20-\x7e]|["\\]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(name)}`,
     );
+    // A read error must not crash the server: before any byte has gone out
+    // the caller still gets a proper error, after that the response is cut.
+    // When the reader goes away, close the file or object-store stream too.
+    stream.on("error", (err) => {
+      logger.error({ err, evidenceId: record.id }, "Evidence download failed while streaming");
+      if (!res.headersSent) {
+        res.removeHeader("Content-Disposition");
+        res.status(502).json({ error: "The evidence file could not be read." });
+      } else {
+        res.destroy();
+      }
+    });
+    res.once("close", () => stream.destroy());
     stream.pipe(res);
   } catch (error) {
     fail(res, error);

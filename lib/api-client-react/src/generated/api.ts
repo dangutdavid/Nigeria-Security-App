@@ -1620,7 +1620,7 @@ export const getUpdateReportStatusMutationKey = () =>
   ["updateReportStatus"] as const;
 
 export const getUpdateReportStatusMutationOptions = <
-  TError = ErrorType<ForbiddenResponse>,
+  TError = ErrorType<ForbiddenResponse | void>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -1662,7 +1662,8 @@ export type UpdateReportStatusMutationResult = NonNullable<
 >;
 export type UpdateReportStatusMutationBody =
   BodyType<ReportStatusUpdateRequest>;
-export type UpdateReportStatusMutationError = ErrorType<ForbiddenResponse>;
+export type UpdateReportStatusMutationError =
+  ErrorType<ForbiddenResponse | void>;
 export type UpdateReportStatusMutationVariables = {
   reportId: string;
   data: BodyType<ReportStatusUpdateRequest>;
@@ -1670,7 +1671,7 @@ export type UpdateReportStatusMutationVariables = {
 
 /** @summary Update report status */
 export const useUpdateReportStatus = <
-  TError = ErrorType<ForbiddenResponse>,
+  TError = ErrorType<ForbiddenResponse | void>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<

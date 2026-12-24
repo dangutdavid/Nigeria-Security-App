@@ -1,6 +1,11 @@
 import express, { Router, type IRouter, type Request, type Response } from "express";
 import { z } from "zod";
-import { AGENCY_RECORD_KINDS, agencyRecordStore, type AgencyRecordKey } from "../lib/agencyRecordStore";
+import {
+  AGENCY_RECORD_KINDS,
+  AgencyRecordConflictError,
+  agencyRecordStore,
+  type AgencyRecordKey,
+} from "../lib/agencyRecordStore";
 import { agencyStore } from "../lib/agencyStore";
 import { recordAuditEvent } from "../lib/auditStore";
 import { notificationStore } from "../lib/notificationStore";
@@ -23,7 +28,11 @@ const ParamsSchema = z.object({
   kind: z.enum(AGENCY_RECORD_KINDS),
   id: z.string().min(1).max(80).regex(/^[\w.:-]+$/),
 });
-const SaveSchema = z.object({ payload: z.record(z.string(), z.unknown()) });
+const SaveSchema = z.object({
+  payload: z.record(z.string(), z.unknown()),
+  /** The server's updatedAt of the copy this edit started from (optional). */
+  baseUpdatedAt: z.string().datetime({ offset: true }).optional(),
+});
 
 function fail(res: Response, error: unknown) {
   logger.error({ err: error }, "Agency record request failed");
@@ -94,8 +103,9 @@ router.put("/agency-records/:kind/:id", async (req, res) => {
       return;
     }
     const { key, sharedWith } = target;
-    const before = uploadedFileNames(key, (await agencyRecordStore.get(key))?.payload);
-    const record = await agencyRecordStore.save(key, body.data.payload, auth.sub, sharedWith);
+    const stored = await agencyRecordStore.get(key);
+    const before = uploadedFileNames(key, stored?.payload);
+    const record = await agencyRecordStore.save(key, body.data.payload, auth.sub, sharedWith, body.data.baseUpdatedAt);
     if (sharedWith) {
       // A new referral: tell the receiving agency and record who sent it.
       await notificationStore.create({
@@ -116,13 +126,30 @@ router.put("/agency-records/:kind/:id", async (req, res) => {
         targetId: key.id,
       });
     }
-    // Erase photos the record no longer refers to (removed or replaced).
+    // Photos the record no longer refers to (removed or replaced). Only
+    // someone who could delete the record may erase them; for anyone else
+    // the files stay in storage, so a mistaken save cannot destroy evidence.
     const kept = new Set(uploadedFileNames(key, record.payload));
-    for (const name of before) {
-      if (!record.deleted && !kept.has(name)) await evidenceStorage.delete(fileKey(key, name));
+    const dropped = record.deleted ? [] : before.filter((name) => !kept.has(name));
+    if (dropped.length > 0) {
+      const mayErase = hasCapability(auth.role, "record:delete") || stored?.createdBy === auth.sub;
+      if (mayErase) for (const name of dropped) await evidenceStorage.delete(fileKey(key, name));
+      recordAuditEvent({
+        type: "agency_record",
+        title: mayErase ? "Record photos removed" : "Record photos unlinked",
+        detail: `${key.kind} ${key.id}: ${dropped.join(", ")}${mayErase ? " erased" : " no longer listed (files kept)"}`,
+        severity: "warning",
+        actorUserId: auth.sub,
+        actorAgency: auth.agency,
+        targetId: key.id,
+      });
     }
     res.json({ record });
   } catch (error) {
+    if (error instanceof AgencyRecordConflictError) {
+      res.status(409).json({ error: error.message, code: "conflict", record: error.current });
+      return;
+    }
     fail(res, error);
   }
 });
@@ -133,6 +160,15 @@ router.delete("/agency-records/:kind/:id", async (req, res) => {
   const key = ownKey(req, res, auth);
   if (!key) return;
   try {
+    // A referral can be withdrawn only by the agency that sent it; the
+    // receiver holds a shared copy, not a record of its own to delete.
+    if (key.kind === "referral") {
+      const owner = await agencyRecordStore.locate("referral", key.id, key.agency);
+      if (owner && owner.agency !== key.agency) {
+        res.status(403).json({ error: "Only the agency that sent a referral can delete it.", code: "forbidden" });
+        return;
+      }
+    }
     // Supervisors and above may delete; otherwise only whoever first saved the record.
     if (!hasCapability(auth.role, "record:delete")) {
       const existing = await agencyRecordStore.get(key);
@@ -212,6 +248,14 @@ function fileSignature(key: AgencyRecordKey, name: string, exp: number): string 
 router.put(
   "/agency-records/:kind/:id/files/:fileId",
   fileUploadLimiter,
+  // Check the caller and the address before reading up to 15 MB of body, so
+  // an anonymous sender is turned away without the server holding its file.
+  // This route never queries the database, so it holds no connection either.
+  (req, res, next) => {
+    const auth = requireCapability(req, res, "record:write");
+    if (!auth || !ownKey(req, res, auth)) return;
+    next();
+  },
   express.raw({ type: () => true, limit: MAX_FILE_BYTES }),
   async (req, res) => {
     const auth = requireCapability(req, res, "record:write");
@@ -231,7 +275,28 @@ router.put(
     }
     try {
       const name = `${fileId.data}.${extension}`;
-      await evidenceStorage.put(fileKey(key, name), body);
+      // A photo is written once: the same bytes again is a harmless retry,
+      // different bytes under a name already held are refused, so a photo
+      // cannot be swapped unnoticed.
+      const existing = await evidenceStorage.createReadStream(fileKey(key, name));
+      if (existing) {
+        const chunks: Buffer[] = [];
+        for await (const chunk of existing) chunks.push(Buffer.from(chunk as Buffer));
+        if (!Buffer.concat(chunks).equals(body)) {
+          res.status(409).json({ error: "This photo already exists. Attach a new photo instead of replacing it." });
+          return;
+        }
+      } else {
+        await evidenceStorage.put(fileKey(key, name), body);
+        recordAuditEvent({
+          type: "agency_record",
+          title: "Record photo stored",
+          detail: `${key.kind} ${key.id}: ${name}, ${body.length} bytes`,
+          actorUserId: auth.sub,
+          actorAgency: auth.agency,
+          targetId: key.id,
+        });
+      }
       res.json({ remote: `${key.kind}/${key.id}/${name}` });
     } catch (error) {
       fail(res, error);
@@ -240,7 +305,7 @@ router.put(
 );
 
 // Mint a signed link for one photo (own agency; admins may name an agency).
-router.get("/agency-records/:kind/:id/files/:name/url", (req, res) => {
+router.get("/agency-records/:kind/:id/files/:name/url", async (req, res) => {
   const requested = typeof req.query.agency === "string" ? req.query.agency : undefined;
   const auth = requireCapability(req, res, "record:view_agency", { agency: requested });
   if (!auth) return;
@@ -252,6 +317,17 @@ router.get("/agency-records/:kind/:id/files/:name/url", (req, res) => {
     return;
   }
   const key = { ...own, agency: (isAdminRole(auth.role) && requested ? requested : auth.agency).toLowerCase() };
+  // Links (and their audit entries) only for photos that exist: otherwise
+  // anyone could flood the audit trail with opens of made-up files.
+  try {
+    if (!(await evidenceStorage.exists(fileKey(key, name.data)))) {
+      res.status(404).json({ error: "No such photo for this record." });
+      return;
+    }
+  } catch (error) {
+    fail(res, error);
+    return;
+  }
   const exp = Date.now() + FILE_LINK_TTL_MS;
   const location = [key.agency, key.kind, key.id, name.data].map(encodeURIComponent).join("/");
   // Evidence access is recorded: who opened which photo, and when.

@@ -6,8 +6,16 @@
  * OpenAPI spec version: 0.2.0
  */
 import type { AgencyQueryParameter } from "./agencyQueryParameter";
+import type { LimitQueryParameter } from "./limitQueryParameter";
 
 export type ListNotificationsParams = {
   unreadOnly?: boolean;
   agency?: AgencyQueryParameter;
+  /**
+   * Most items in one answer (the server caps it).
+   * @minimum 1
+   */
+  limit?: LimitQueryParameter;
+  /** The nextBefore of the previous page, to read older notifications. */
+  before?: Date;
 };
