@@ -6,6 +6,7 @@ import { Platform, StyleSheet, View, useColorScheme } from "react-native";
 
 import { useAgencyBrand } from "@/context/AgencyContext";
 import { routeAwayFrom, useAuth } from "@/context/AuthContext";
+import { useBrandText } from "@/hooks/useBrandText";
 import { useColors } from "@/hooks/useColors";
 import { isAdminRole } from "@/lib/permissions";
 
@@ -18,6 +19,7 @@ export default function AdminLayout() {
   const screen = (useSegments() as string[])[1];
   const colors = useColors();
   const { primary: PRIMARY } = useAgencyBrand("admin", { primary: FALLBACK_PRIMARY });
+  const brandText = useBrandText(PRIMARY);
   const scheme = useColorScheme();
   const isIOS = Platform.OS === "ios";
   const isWeb = Platform.OS === "web";
@@ -32,7 +34,7 @@ export default function AdminLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: PRIMARY,
+        tabBarActiveTintColor: brandText,
         tabBarInactiveTintColor: colors.mutedForeground,
         tabBarStyle: {
           position: "absolute",
@@ -43,7 +45,7 @@ export default function AdminLayout() {
           ...(isWeb ? { height: 84 } : {}),
         },
         tabBarBackground: () => isIOS ? <BlurView intensity={100} tint={scheme === "dark" ? "dark" : "light"} style={StyleSheet.absoluteFill} /> : isWeb ? <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.card }]} /> : null,
-        tabBarLabelStyle: { fontSize: 10, fontFamily: "Inter_600SemiBold", marginBottom: 2 },
+        tabBarLabelStyle: { fontSize: 12, fontFamily: "Inter_600SemiBold", marginBottom: 2 },
       }}
     >
       <Tabs.Screen name="index" options={{ title: "Home", tabBarIcon: ({ color }) => <Feather name="grid" size={22} color={color} /> }} />

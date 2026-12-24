@@ -15,6 +15,7 @@ import { useAgencyBrand } from "@/context/AgencyContext";
 import { useAuth } from "@/context/AuthContext";
 import { useCrimeReports, CRIME_TYPE_LABELS, CrimeType } from "@/context/CrimeReportContext";
 import { useTheftReports } from "@/context/TheftReportContext";
+import { useBrandText } from "@/hooks/useBrandText";
 import { useColors } from "@/hooks/useColors";
 import { NotificationAccessCard } from "@/components/NotificationAccessCard";
 import {
@@ -69,6 +70,7 @@ export default function PoliceHome() {
   const { user } = useAuth();
   const { can } = usePermissions();
   const { primary: PRIMARY } = useAgencyBrand("police", { primary: FALLBACK_PRIMARY });
+  const BRAND_TEXT = useBrandText(PRIMARY);
   const { reports } = useCrimeReports();
   const { reports: theftReports } = useTheftReports();
   const [citizenReports, setCitizenReports] = useState<CitizenIncidentReceipt[]>([]);
@@ -102,7 +104,7 @@ export default function PoliceHome() {
   );
 
   const quickActions = [
-    { icon: "file-text" as const, label: "New Crime Report", color: PRIMARY, route: "/crime-reports" },
+    { icon: "file-text" as const, label: "New Crime Report", color: PRIMARY, route: "/crime-reports?new=1" },
     { icon: "truck" as const, label: "Vehicle Check", color: "#37474F", route: "/vehicle-check" },
     { icon: "alert-triangle" as const, label: "Stolen Vehicles", color: "#C0392B", route: "/stolen-alerts" },
     { icon: "users" as const, label: "Manage Officers", color: "#5C6BC0", route: "/users", supervisorOnly: true },
@@ -121,9 +123,6 @@ export default function PoliceHome() {
               <Text style={styles.heroGreeting}>Nigeria Police Force</Text>
               <Text style={styles.heroName}>{user?.name ?? "Officer"}</Text>
               <Text style={styles.heroBadge}>{user?.badgeNumber} · {user?.station}</Text>
-            </View>
-            <View style={[styles.shieldBadge, { backgroundColor: "rgba(255,255,255,0.15)" }]}>
-              <Feather name="star" size={28} color="#fff" />
             </View>
           </View>
           <View style={styles.heroStats}>
@@ -149,24 +148,31 @@ export default function PoliceHome() {
           </View>
         </View>
 
-        <NotificationAccessCard accentColor={PRIMARY} />
+        <View style={{ paddingHorizontal: 16, paddingTop: 14 }}>
+          <NotificationAccessCard accentColor={PRIMARY} />
+        </View>
 
         {/* Critical alert */}
         {stats.critical > 0 && (
-          <View style={[styles.criticalBanner, { backgroundColor: "#880E4F18", borderColor: "#880E4F30" }]}>
-            <Feather name="alert-octagon" size={16} color="#880E4F" />
-            <Text style={[styles.criticalText, { color: "#880E4F" }]}>
-              {stats.critical} critical case{stats.critical !== 1 ? "s" : ""} requiring immediate attention
+          <TouchableOpacity
+            style={[styles.criticalBanner, { backgroundColor: colors.fatalLight, borderColor: colors.fatal + "30" }]}
+            onPress={() => router.push("/(police)/crime-reports" as any)}
+            activeOpacity={0.85}
+          >
+            <Feather name="alert-octagon" size={16} color={colors.fatal} />
+            <Text style={[styles.criticalText, { color: colors.fatal }]}>
+              {stats.critical} open case{stats.critical !== 1 ? "s are" : " is"} critical or high priority
             </Text>
-          </View>
+            <Feather name="chevron-right" size={16} color={colors.fatal} />
+          </TouchableOpacity>
         )}
 
         {stats.citizen > 0 && (
           <View style={styles.section}>
             <View style={styles.sectionRow}>
               <Text style={[styles.sectionTitle, { color: colors.text }]}>Citizen Reports</Text>
-              <TouchableOpacity onPress={() => router.push("/(police)/crime-reports" as any)}>
-                <Text style={[styles.seeAll, { color: PRIMARY }]}>Review</Text>
+              <TouchableOpacity hitSlop={12} onPress={() => router.push("/(police)/crime-reports" as any)}>
+                <Text style={[styles.seeAll, { color: BRAND_TEXT }]}>Review</Text>
               </TouchableOpacity>
             </View>
             <View style={{ gap: 10 }}>
@@ -187,7 +193,7 @@ export default function PoliceHome() {
                       Citizen Report · {formatIncidentType(report.incidentType)} · {report.location}
                     </Text>
                     <View style={[styles.statusBadge, { backgroundColor: (CITIZEN_STATUS_COLORS[report.status] ?? PRIMARY) + "22" }]}>
-                      <Text style={[styles.statusText, { color: CITIZEN_STATUS_COLORS[report.status] ?? PRIMARY }]}>
+                      <Text style={[styles.statusText, { color: colors.text }]}>
                         {formatCitizenIncidentStatus(report.status)}
                       </Text>
                     </View>
@@ -227,8 +233,8 @@ export default function PoliceHome() {
         <View style={styles.section}>
           <View style={styles.sectionRow}>
             <Text style={[styles.sectionTitle, { color: colors.text }]}>Recent Reports</Text>
-            <TouchableOpacity onPress={() => router.push("/(police)/crime-reports" as any)}>
-              <Text style={[styles.seeAll, { color: PRIMARY }]}>See all</Text>
+            <TouchableOpacity hitSlop={12} onPress={() => router.push("/(police)/crime-reports" as any)}>
+              <Text style={[styles.seeAll, { color: BRAND_TEXT }]}>See All</Text>
             </TouchableOpacity>
           </View>
           {recent.length === 0 ? (
@@ -255,7 +261,7 @@ export default function PoliceHome() {
                       {CRIME_TYPE_LABELS[r.crimeType as CrimeType]} · {r.location}
                     </Text>
                     <View style={[styles.statusBadge, { backgroundColor: STATUS_COLORS[r.status] + "22" }]}>
-                      <Text style={[styles.statusText, { color: STATUS_COLORS[r.status] }]}>
+                      <Text style={[styles.statusText, { color: colors.text }]}>
                         {r.status.charAt(0).toUpperCase() + r.status.slice(1)}
                       </Text>
                     </View>
@@ -274,13 +280,13 @@ export default function PoliceHome() {
             activeOpacity={0.85}
           >
             <View style={[styles.stolenIcon, { backgroundColor: "#C0392B22" }]}>
-              <Feather name="radio" size={18} color="#C0392B" />
+              <Feather name="radio" size={18} color={colors.fatal} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.stolenTitle}>{stats.stolen} Active Stolen Vehicle Report{stats.stolen !== 1 ? "s" : ""}</Text>
-              <Text style={styles.stolenSub}>Tap to view broadcast alerts & location data</Text>
+              <Text style={[styles.stolenTitle, { color: colors.fatal }]}>{stats.stolen} Active Stolen Vehicle Report{stats.stolen !== 1 ? "s" : ""}</Text>
+              <Text style={[styles.stolenSub, { color: colors.text }]}>Tap to view broadcast alerts & location data</Text>
             </View>
-            <Feather name="chevron-right" size={16} color="#C0392B" />
+            <Feather name="chevron-right" size={16} color={colors.fatal} />
           </TouchableOpacity>
         )}
       </ScrollView>
@@ -296,11 +302,10 @@ const styles = StyleSheet.create({
   heroGreeting: { fontSize: 12, fontFamily: "Inter_500Medium", color: "rgba(255,255,255,0.65)", marginBottom: 4 },
   heroName: { fontSize: 22, fontFamily: "Inter_700Bold", color: "#fff" },
   heroBadge: { fontSize: 12, fontFamily: "Inter_400Regular", color: "rgba(255,255,255,0.65)", marginTop: 3 },
-  shieldBadge: { width: 56, height: 56, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   heroStats: { flexDirection: "row", backgroundColor: "rgba(255,255,255,0.1)", borderRadius: 16, padding: 14, gap: 0 },
   heroStat: { flex: 1, alignItems: "center" },
   heroStatNum: { fontSize: 22, fontFamily: "Inter_700Bold", color: "#fff" },
-  heroStatLabel: { fontSize: 10, fontFamily: "Inter_400Regular", color: "rgba(255,255,255,0.65)", marginTop: 2, textAlign: "center" },
+  heroStatLabel: { fontSize: 12, fontFamily: "Inter_400Regular", color: "rgba(255,255,255,0.85)", marginTop: 2, textAlign: "center" },
   heroStatDivider: { width: 1, marginVertical: 4 },
   criticalBanner: { flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 16, marginTop: 14, borderRadius: 12, borderWidth: 1, padding: 12 },
   criticalText: { fontSize: 13, fontFamily: "Inter_600SemiBold", flex: 1 },
@@ -324,6 +329,6 @@ const styles = StyleSheet.create({
   statusText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
   stolenBanner: { flexDirection: "row", alignItems: "center", gap: 12, marginHorizontal: 16, marginTop: 8, marginBottom: 4, borderRadius: 14, borderWidth: 1, padding: 14 },
   stolenIcon: { width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center" },
-  stolenTitle: { fontSize: 13, fontFamily: "Inter_700Bold", color: "#C0392B" },
-  stolenSub: { fontSize: 11, fontFamily: "Inter_400Regular", color: "#8B0000", marginTop: 2 },
+  stolenTitle: { fontSize: 13, fontFamily: "Inter_700Bold" },
+  stolenSub: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
 });

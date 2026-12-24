@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AgencyType, routeForUser, useAuth } from "@/context/AuthContext";
 import { useAgency } from "@/context/AgencyContext";
 import { AgencyEmblem, AgencyEmblemId } from "@/components/AgencyEmblem";
+import { useBrandText } from "@/hooks/useBrandText";
 import { useColors } from "@/hooks/useColors";
 import { demoAccountsEnabled } from "@/services/apiConfig";
 
@@ -62,6 +63,7 @@ export default function LoginScreen() {
 
   const agencyId = selectedAgency?.id ?? "frsc";
   const primaryColor = selectedAgency?.primaryColor ?? "#1B5E3B";
+  const brandText = useBrandText(primaryColor);
   const hints = useMemo(() => {
     const dynamicHints = allUsers
       .filter((candidate) => candidate.agency === agencyId && candidate.status === "active")
@@ -141,7 +143,7 @@ export default function LoginScreen() {
       >
         {/* Back */}
         <TouchableOpacity style={styles.backBtn} onPress={handleBack}>
-          <Feather name="chevron-left" size={20} color="rgba(255,255,255,0.7)" />
+          <Feather name="chevron-left" size={20} color="rgba(255,255,255,0.9)" />
           <Text style={styles.backText}>All Agencies</Text>
         </TouchableOpacity>
 
@@ -180,7 +182,7 @@ export default function LoginScreen() {
                 style={[styles.input, styles.pinInput, { backgroundColor: colors.muted, color: colors.text, borderColor: colors.border }]}
                 value={pin}
                 onChangeText={(t) => { setPin(t); setError(""); }}
-                placeholder="••••"
+                placeholder="Enter your PIN"
                 placeholderTextColor={colors.mutedForeground}
                 keyboardType="numeric"
                 secureTextEntry={!showPin}
@@ -194,13 +196,14 @@ export default function LoginScreen() {
             </View>
           </View>
 
-          {error ? (
-            <Text style={styles.errorText}>{error}</Text>
-          ) : sessionEnded ? (
+          {/* Always rendered, so the Sign In button does not move when an error appears. */}
+          {!error && sessionEnded ? (
             <Text style={[styles.noticeText, { color: colors.text }]}>
               Your session has ended. Sign in again. Records not yet uploaded are kept on this device.
             </Text>
-          ) : null}
+          ) : (
+            <Text style={[styles.errorText, { color: colors.fatal }]}>{error}</Text>
+          )}
 
           <TouchableOpacity
             style={[styles.loginBtn, { backgroundColor: primaryColor }, loading && styles.loginBtnDisabled]}
@@ -215,7 +218,7 @@ export default function LoginScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity onPress={() => router.push("/forgot-pin")} style={styles.forgotBtn}>
-            <Text style={[styles.forgotText, { color: primaryColor }]}>Forgot PIN?</Text>
+            <Text style={[styles.forgotText, { color: brandText }]}>Forgot PIN?</Text>
           </TouchableOpacity>
         </View>
 
@@ -262,12 +265,12 @@ function labelForRole(role: string) {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   scroll: { paddingHorizontal: 20 },
-  backBtn: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 16 },
-  backText: { fontSize: 14, fontFamily: "Inter_500Medium", color: "rgba(255,255,255,0.7)" },
+  backBtn: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 6, minHeight: 44, marginTop: -10, marginBottom: 6 },
+  backText: { fontSize: 14, fontFamily: "Inter_500Medium", color: "rgba(255,255,255,0.9)" },
   logoArea: { alignItems: "center", marginBottom: 28 },
   agencyName: { fontSize: 28, fontFamily: "Inter_700Bold", color: "#fff", marginTop: 12 },
-  agencyFull: { fontSize: 13, fontFamily: "Inter_500Medium", color: "rgba(255,255,255,0.7)", marginTop: 2, textAlign: "center" },
-  appSub2: { fontSize: 11, fontFamily: "Inter_400Regular", color: "rgba(255,255,255,0.5)", marginTop: 4 },
+  agencyFull: { fontSize: 13, fontFamily: "Inter_500Medium", color: "rgba(255,255,255,0.85)", marginTop: 2, textAlign: "center" },
+  appSub2: { fontSize: 12, fontFamily: "Inter_400Regular", color: "rgba(255,255,255,0.8)", marginTop: 4 },
   card: { borderRadius: 20, padding: 22, marginBottom: 20 },
   cardTitle: { fontSize: 20, fontFamily: "Inter_700Bold", marginBottom: 4 },
   cardSub: { fontSize: 14, fontFamily: "Inter_400Regular", marginBottom: 20 },
@@ -277,17 +280,17 @@ const styles = StyleSheet.create({
   pinRow: { flexDirection: "row", gap: 10 },
   pinInput: { flex: 1 },
   eyeBtn: { width: 48, borderWidth: 1, borderRadius: 12, alignItems: "center", justifyContent: "center" },
-  errorText: { color: "#E53935", fontSize: 13, fontFamily: "Inter_500Medium", marginBottom: 12, textAlign: "center" },
+  errorText: { fontSize: 13, fontFamily: "Inter_500Medium", marginBottom: 12, minHeight: 18 },
   noticeText: { fontSize: 13, fontFamily: "Inter_500Medium", marginBottom: 12, textAlign: "center" },
   loginBtn: { paddingVertical: 15, borderRadius: 14, alignItems: "center", marginTop: 4 },
   loginBtnDisabled: { opacity: 0.7 },
   loginBtnText: { color: "#fff", fontSize: 16, fontFamily: "Inter_700Bold" },
-  forgotBtn: { alignItems: "center", marginTop: 14 },
+  forgotBtn: { alignItems: "center", alignSelf: "center", justifyContent: "center", minHeight: 44, paddingHorizontal: 12, marginTop: 4 },
   forgotText: { fontSize: 13, fontFamily: "Inter_500Medium" },
   demoBox: { borderRadius: 16, padding: 16, gap: 10 },
-  demoTitle: { fontSize: 12, fontFamily: "Inter_600SemiBold", color: "rgba(255,255,255,0.7)", marginBottom: 4 },
-  demoRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  demoTitle: { fontSize: 12, fontFamily: "Inter_600SemiBold", color: "rgba(255,255,255,0.85)", marginBottom: 4 },
+  demoRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44 },
   demoIcon: { width: 26, height: 26, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   demoText: { fontSize: 13, fontFamily: "Inter_700Bold", color: "#fff", flex: 1 },
-  demoRole: { fontSize: 12, fontFamily: "Inter_400Regular", color: "rgba(255,255,255,0.65)" },
+  demoRole: { fontSize: 12, fontFamily: "Inter_400Regular", color: "rgba(255,255,255,0.85)" },
 });

@@ -1,10 +1,12 @@
 import { Feather } from "@expo/vector-icons";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { ToolBackHeader } from "@/components/ToolBackHeader";
+import { ScreenHeader } from "@/components/ScreenHeader";
+import { useAgencyBrand } from "@/context/AgencyContext";
+import { useBrandText } from "@/hooks/useBrandText";
 import { useColors } from "@/hooks/useColors";
 import {
   AuditEvent,
@@ -18,15 +20,18 @@ type AgencyFilter = "all" | "frsc" | "police" | "vio" | "civil_defence" | "admin
 
 const SEVERITIES: SeverityFilter[] = ["all", "critical", "warning", "info"];
 const AGENCIES: AgencyFilter[] = ["all", "frsc", "police", "vio", "civil_defence", "admin"];
-const SEVERITY_COLORS: Record<AuditSeverity, string> = {
-  info: "#344054",
-  warning: "#C8960C",
-  critical: "#C0392B",
-};
+/** Severity colour for the icon and the word, readable in both themes. */
+function severityColor(severity: AuditSeverity, colors: ReturnType<typeof useColors>, infoColor: string) {
+  if (severity === "critical") return colors.fatal;
+  if (severity === "warning") return colors.secondaryText;
+  return infoColor;
+}
 
 export default function AdminAuditScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const { primary: ADMIN } = useAgencyBrand("admin", { primary: "#344054" });
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [metrics, setMetrics] = useState({ total: 0, last24h: 0, warnings: 0, critical: 0 });
   const [severity, setSeverity] = useState<SeverityFilter>("all");
@@ -59,18 +64,19 @@ export default function AdminAuditScreen() {
   const visibleEvents = useMemo(() => events.slice(0, 120), [events]);
 
   return (
-    <ScrollView style={[styles.root, { backgroundColor: colors.background }]} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 110 }}>
-      <ToolBackHeader title="Admin Tools" />
-      <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.text }]}>Audit Activity</Text>
-        <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>Security-sensitive actions, report changes, and admin operations.</Text>
-      </View>
-
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
+    <ScreenHeader
+      title="Audit Log"
+      subtitle="Sign-ins, report changes and admin actions."
+      color={ADMIN}
+      onBack={() => (router.canGoBack() ? router.back() : router.replace("/(admin)/profile" as any))}
+    />
+    <ScrollView style={styles.root} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: insets.bottom + 110 }}>
       <View style={styles.metrics}>
-        <Metric label="Total" value={metrics.total} color="#344054" />
-        <Metric label="24h" value={metrics.last24h} color="#0F4C81" />
-        <Metric label="Warnings" value={metrics.warnings} color="#C8960C" />
-        <Metric label="Critical" value={metrics.critical} color="#C0392B" />
+        <Metric label="Total" value={metrics.total} color={colors.text} />
+        <Metric label="Last 24 Hours" value={metrics.last24h} color={colors.text} />
+        <Metric label="Warnings" value={metrics.warnings} color={colors.secondaryText} />
+        <Metric label="Critical" value={metrics.critical} color={colors.fatal} />
       </View>
 
       <View style={[styles.searchBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -101,6 +107,7 @@ export default function AdminAuditScreen() {
         </View>
       ) : null}
     </ScrollView>
+    </View>
   );
 }
 
@@ -126,12 +133,15 @@ function FilterRow<T extends string>({
   label: (value: T) => string;
 }) {
   const colors = useColors();
+  const { primary: ADMIN } = useAgencyBrand("admin", { primary: "#344054" });
+  // The outline marks the selected filter on the dark theme too.
+  const adminText = useBrandText(ADMIN);
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
       {values.map((value) => {
         const selected = active === value;
         return (
-          <TouchableOpacity key={value} onPress={() => setActive(value)} style={[styles.filter, { backgroundColor: selected ? "#344054" : colors.card, borderColor: selected ? "#344054" : colors.border }]}>
+          <TouchableOpacity key={value} onPress={() => setActive(value)} style={[styles.filter, { backgroundColor: selected ? ADMIN : colors.card, borderColor: selected ? adminText : colors.border }]}>
             <Text style={[styles.filterText, { color: selected ? "#fff" : colors.text }]}>{label(value)}</Text>
           </TouchableOpacity>
         );
@@ -142,23 +152,27 @@ function FilterRow<T extends string>({
 
 function AuditCard({ event }: { event: AuditEvent }) {
   const colors = useColors();
-  const severityColor = SEVERITY_COLORS[event.severity];
+  const { primary: ADMIN } = useAgencyBrand("admin", { primary: "#344054" });
+  const adminText = useBrandText(ADMIN);
+  const sevColor = severityColor(event.severity, colors, adminText);
   return (
     <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <View style={[styles.icon, { backgroundColor: severityColor + "16" }]}>
-        <Feather name={iconForType(event.type)} size={17} color={severityColor} />
+      <View style={[styles.icon, { backgroundColor: sevColor + "16" }]}>
+        <Feather name={iconForType(event.type)} size={17} color={sevColor} />
       </View>
       <View style={{ flex: 1 }}>
         <View style={styles.cardTop}>
           <Text style={[styles.eventTitle, { color: colors.text }]}>{event.title}</Text>
-          <Text style={[styles.severity, { color: severityColor }]}>{event.severity.toUpperCase()}</Text>
+          <Text style={[styles.severity, { color: event.severity === "info" ? colors.mutedForeground : sevColor }]}>
+            {event.severity.charAt(0).toUpperCase() + event.severity.slice(1)}
+          </Text>
         </View>
         <Text style={[styles.eventText, { color: colors.mutedForeground }]}>{event.detail}</Text>
         <Text style={[styles.eventMeta, { color: colors.mutedForeground }]}>
           {event.actor.name}
           {event.actor.agency ? ` · ${agencyLabel(event.actor.agency as AgencyFilter)}` : ""}
           {event.reportReference ? ` · ${event.reportReference}` : ""}
-          {` · ${new Date(event.createdAt).toLocaleString()}`}
+          {` · ${new Date(event.createdAt).toLocaleString("en-NG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" })}`}
         </Text>
       </View>
     </View>
@@ -166,7 +180,7 @@ function AuditCard({ event }: { event: AuditEvent }) {
 }
 
 function severityLabel(value: SeverityFilter) {
-  return value === "all" ? "All Severity" : value.charAt(0).toUpperCase() + value.slice(1);
+  return value === "all" ? "All Levels" : value.charAt(0).toUpperCase() + value.slice(1);
 }
 
 function agencyLabel(value: AgencyFilter | string) {
@@ -192,17 +206,14 @@ function iconForType(type: AuditEvent["type"]): keyof typeof Feather.glyphMap {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  header: { marginBottom: 14 },
-  title: { fontSize: 24, fontFamily: "Inter_700Bold" },
-  subtitle: { fontSize: 13, fontFamily: "Inter_500Medium", lineHeight: 19, marginTop: 4 },
   metrics: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 12 },
   metric: { width: "48.5%", borderWidth: 1, borderRadius: 14, padding: 12 },
   metricValue: { fontSize: 22, fontFamily: "Inter_700Bold" },
-  metricLabel: { fontSize: 11, fontFamily: "Inter_600SemiBold", marginTop: 2 },
+  metricLabel: { fontSize: 12, fontFamily: "Inter_600SemiBold", marginTop: 2 },
   searchBox: { minHeight: 48, borderWidth: 1, borderRadius: 14, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, marginBottom: 8 },
   searchInput: { flex: 1, fontSize: 14, fontFamily: "Inter_500Medium" },
   filters: { gap: 8, paddingVertical: 4 },
-  filter: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
+  filter: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, minHeight: 44, justifyContent: "center" },
   filterText: { fontSize: 12, fontFamily: "Inter_700Bold" },
   listHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 12, marginBottom: 10 },
   listTitle: { fontSize: 16, fontFamily: "Inter_700Bold" },
@@ -211,9 +222,9 @@ const styles = StyleSheet.create({
   icon: { width: 38, height: 38, borderRadius: 13, alignItems: "center", justifyContent: "center" },
   cardTop: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
   eventTitle: { flex: 1, fontSize: 14, fontFamily: "Inter_700Bold" },
-  severity: { fontSize: 10, fontFamily: "Inter_700Bold" },
+  severity: { fontSize: 12, fontFamily: "Inter_700Bold" },
   eventText: { fontSize: 12, fontFamily: "Inter_500Medium", marginTop: 4, lineHeight: 17 },
-  eventMeta: { fontSize: 11, fontFamily: "Inter_600SemiBold", marginTop: 8, lineHeight: 16 },
+  eventMeta: { fontSize: 12, fontFamily: "Inter_600SemiBold", marginTop: 8, lineHeight: 16 },
   empty: { borderWidth: 1, borderRadius: 16, padding: 22, alignItems: "center", gap: 9 },
   emptyText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
 });

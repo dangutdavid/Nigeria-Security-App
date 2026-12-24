@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAgencyBrand } from "@/context/AgencyContext";
 import { useAuth } from "@/context/AuthContext";
+import { useBrandText } from "@/hooks/useBrandText";
 import { useColors } from "@/hooks/useColors";
 import { usePermissions } from "@/lib/permissions";
 
@@ -16,11 +17,12 @@ export default function CivilDefenceProfileScreen() {
   const { user } = useAuth();
   const { roleLabel, canCustomizeOwnAgency } = usePermissions();
   const { primary: PRIMARY } = useAgencyBrand("civil_defence", { primary: "#234E2A" });
+  const BRAND_TEXT = useBrandText(PRIMARY);
 
   return (
     <ScrollView style={[styles.root, { backgroundColor: colors.background }]} contentContainerStyle={{ paddingBottom: insets.bottom + 110 }}>
       <View style={[styles.hero, { backgroundColor: PRIMARY }]}>
-        <View style={styles.avatar}><Feather name="shield" size={30} color={PRIMARY} /></View>
+        <View style={styles.avatar}><Feather name="shield" size={30} color={BRAND_TEXT} /></View>
         <Text style={styles.name}>{user?.name}</Text>
         <Text style={styles.role}>{roleLabel}</Text>
       </View>
@@ -31,7 +33,7 @@ export default function CivilDefenceProfileScreen() {
         <Info label="Phone" value={user?.phone ?? "-"} />
       </View>
       <TouchableOpacity style={[styles.notificationBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => router.push("/notifications" as any)}>
-        <Feather name="bell" size={17} color={PRIMARY} />
+        <Feather name="bell" size={17} color={BRAND_TEXT} />
         <View style={{ flex: 1 }}>
           <Text style={[styles.notificationTitle, { color: colors.text }]}>Notifications</Text>
           <Text style={[styles.notificationSub, { color: colors.mutedForeground }]}>Alerts and local preferences</Text>
@@ -39,7 +41,7 @@ export default function CivilDefenceProfileScreen() {
         <Feather name="chevron-right" size={17} color={colors.mutedForeground} />
       </TouchableOpacity>
       <TouchableOpacity style={[styles.notificationBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => router.push("/security" as any)}>
-        <Feather name="shield" size={17} color={PRIMARY} />
+        <Feather name="shield" size={17} color={BRAND_TEXT} />
         <View style={{ flex: 1 }}>
           <Text style={[styles.notificationTitle, { color: colors.text }]}>Two-step verification</Text>
           <Text style={[styles.notificationSub, { color: colors.mutedForeground }]}>Authenticator app or SMS codes</Text>
@@ -48,7 +50,7 @@ export default function CivilDefenceProfileScreen() {
       </TouchableOpacity>
       {canCustomizeOwnAgency ? (
         <TouchableOpacity style={[styles.notificationBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => router.push("/agency-customize" as any)}>
-          <Feather name="edit-2" size={17} color={PRIMARY} />
+          <Feather name="edit-2" size={17} color={BRAND_TEXT} />
           <View style={{ flex: 1 }}>
             <Text style={[styles.notificationTitle, { color: colors.text }]}>Customise Agency</Text>
             <Text style={[styles.notificationSub, { color: colors.mutedForeground }]}>Theme colours and logo</Text>

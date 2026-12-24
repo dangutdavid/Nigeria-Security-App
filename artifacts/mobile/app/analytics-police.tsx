@@ -1,8 +1,6 @@
 import { Feather } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
 import React, { useMemo } from "react";
 import {
-  Dimensions,
   Platform,
   ScrollView,
   StyleSheet,
@@ -12,12 +10,11 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCrimeReports } from "@/context/CrimeReportContext";
+import { ScreenHeader } from "@/components/ScreenHeader";
+import { useBrandText } from "@/hooks/useBrandText";
 import { useColors } from "@/hooks/useColors";
 
 const PRIMARY = "#1A3A6C";
-// Matches the phone-width column the app keeps in a desktop browser (app/_layout.tsx).
-const width = Math.min(Dimensions.get("window").width, 520);
-const BAR_MAX_WIDTH = width - 120;
 const TREND_HEIGHT = 80;
 
 const titleCase = (s: string) => s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
@@ -32,14 +29,15 @@ const SEVERITY_COLORS: Record<string, string> = {
 const STATUS_COLORS: Record<string, string> = {
   open: "#C0392B",
   investigating: "#E67E22",
-  arrested: "#2C7BE5",
-  closed: "#27AE60",
+  // Same colours as the case list in (police)/crime-reports.tsx.
+  arrested: "#388E3C",
+  closed: "#9E9E9E",
 };
 
 function Section({ title, children, colors }: { title: string; children: React.ReactNode; colors: ReturnType<typeof useColors> }) {
   return (
     <View style={{ marginTop: 18 }}>
-      <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>{title}</Text>
+      <Text style={[styles.sectionTitle, { color: colors.text }]}>{title}</Text>
       <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>{children}</View>
     </View>
   );
@@ -51,7 +49,7 @@ function HorizontalBar({ value, max, color, label, colors }: { value: number; ma
     <View style={styles.barRow}>
       <Text style={[styles.barLabel, { color: colors.text }]} numberOfLines={1}>{label}</Text>
       <View style={[styles.barTrack, { backgroundColor: colors.muted }]}>
-        <View style={[styles.barFill, { width: (BAR_MAX_WIDTH * pct) / 100, backgroundColor: color }]} />
+        <View style={[styles.barFill, { width: `${pct}%`, backgroundColor: color }]} />
       </View>
       <Text style={[styles.barValue, { color: colors.mutedForeground }]}>{value}</Text>
     </View>
@@ -73,7 +71,7 @@ function SummaryCard({ label, value, icon, color, colors, onPress }: { label: st
 export default function PoliceAnalyticsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const router = useRouter();
+  const BRAND_TEXT = useBrandText(PRIMARY);
   const { reports } = useCrimeReports();
 
   const stats = useMemo(() => {
@@ -106,7 +104,7 @@ export default function PoliceAnalyticsScreen() {
       d.setDate(d.getDate() - i);
       const dayStr = d.toDateString();
       result.push({
-        label: d.toLocaleDateString("en-US", { weekday: "narrow" }),
+        label: d.toLocaleDateString("en-US", { weekday: "short" }),
         count: reports.filter((r) => new Date(r.reportedAt).toDateString() === dayStr).length,
         isToday: i === 0,
       });
@@ -133,38 +131,28 @@ export default function PoliceAnalyticsScreen() {
   const open = (stats.byStatus["open"] || 0) + (stats.byStatus["investigating"] || 0);
   const clearanceRate = reports.length > 0 ? Math.round((((stats.byStatus["arrested"] || 0) + (stats.byStatus["closed"] || 0)) / reports.length) * 100) : 0;
 
-  const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
   const bottomPad = insets.bottom + (Platform.OS === "web" ? 34 : 20);
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { backgroundColor: PRIMARY, paddingTop: topPad + 12 }]}>
-        <View style={styles.headerRow}>
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" onPress={() => router.back()}>
-            <Feather name="arrow-left" size={22} color="#fff" />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Crime Analytics</Text>
-          <View style={{ width: 22 }} />
-        </View>
-        <Text style={styles.headerSub}>{reports.length} reports · Command overview</Text>
-      </View>
+      <ScreenHeader title="Crime Analytics" subtitle={`${reports.length} reports · Command overview`} color={PRIMARY} />
 
       <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: bottomPad }} showsVerticalScrollIndicator={false}>
         <View style={styles.summaryRow}>
-          <SummaryCard colors={colors} label="Total Reports" value={reports.length} icon="file-text" color={PRIMARY} />
+          <SummaryCard colors={colors} label="Total Reports" value={reports.length} icon="file-text" color={BRAND_TEXT} />
           <View style={{ width: 10 }} />
           <SummaryCard colors={colors} label="Open / Active" value={open} icon="alert-circle" color="#E67E22" />
         </View>
         <View style={[styles.summaryRow, { marginTop: 10 }]}>
-          <SummaryCard colors={colors} label="Arrests Made" value={stats.byStatus["arrested"] || 0} icon="user-check" color="#2C7BE5" />
+          <SummaryCard colors={colors} label="Arrests Made" value={stats.byStatus["arrested"] || 0} icon="user-check" color="#388E3C" />
           <View style={{ width: 10 }} />
-          <SummaryCard colors={colors} label="Closed Cases" value={stats.byStatus["closed"] || 0} icon="check-circle" color="#27AE60" />
+          <SummaryCard colors={colors} label="Closed Cases" value={stats.byStatus["closed"] || 0} icon="check-circle" color={colors.mutedForeground} />
         </View>
 
         {reports.length > 0 && (
           <View style={[styles.clearanceCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={[styles.clearanceArc, { borderColor: clearanceRate >= 60 ? "#27AE60" : clearanceRate >= 30 ? "#E67E22" : "#C0392B" }]}>
-              <Text style={[styles.clearancePct, { color: clearanceRate >= 60 ? "#27AE60" : clearanceRate >= 30 ? "#E67E22" : "#C0392B" }]}>{clearanceRate}%</Text>
+              <Text style={[styles.clearancePct, { color: clearanceRate >= 60 ? colors.successText : clearanceRate >= 30 ? colors.warningText : colors.fatal }]}>{clearanceRate}%</Text>
               <Text style={[styles.clearanceSub, { color: colors.mutedForeground }]}>cleared</Text>
             </View>
             <View style={[styles.clearanceDivider, { backgroundColor: colors.border }]} />
@@ -175,47 +163,47 @@ export default function PoliceAnalyticsScreen() {
               </View>
               <View style={[styles.clearanceMetricDivider, { backgroundColor: colors.border }]} />
               <View style={styles.clearanceMetric}>
-                <Text style={[styles.clearanceVal, { color: "#C0392B" }]}>{stats.suspectsAtLarge}</Text>
+                <Text style={[styles.clearanceVal, { color: colors.fatal }]}>{stats.suspectsAtLarge}</Text>
                 <Text style={[styles.clearanceLabel, { color: colors.mutedForeground }]}>at large</Text>
               </View>
               <View style={[styles.clearanceMetricDivider, { backgroundColor: colors.border }]} />
               <View style={styles.clearanceMetric}>
-                <Text style={[styles.clearanceVal, { color: "#2C7BE5" }]}>{stats.suspectsArrested}</Text>
+                <Text style={[styles.clearanceVal, { color: colors.successText }]}>{stats.suspectsArrested}</Text>
                 <Text style={[styles.clearanceLabel, { color: colors.mutedForeground }]}>arrested</Text>
               </View>
             </View>
           </View>
         )}
 
-        <Section title="7-DAY TREND" colors={colors}>
+        <Section title="Last 7 Days" colors={colors}>
           <Text style={[styles.trendMeta, { color: colors.mutedForeground }]}>{weekTotal} reports this week</Text>
           <View style={styles.trendChart}>
             {days.map((day, idx) => (
               <View key={idx} style={styles.trendCol}>
-                <Text style={[styles.trendCount, { color: day.isToday ? PRIMARY : colors.mutedForeground }]}>{day.count > 0 ? day.count : " "}</Text>
+                <Text style={[styles.trendCount, { color: day.isToday ? BRAND_TEXT : colors.mutedForeground }]}>{day.count > 0 ? day.count : " "}</Text>
                 <View style={[styles.trendBarTrack, { height: TREND_HEIGHT, backgroundColor: colors.muted }]}>
-                  <View style={{ width: "100%", height: Math.round((day.count / maxDay) * TREND_HEIGHT), backgroundColor: day.isToday ? PRIMARY : colors.secondary, opacity: day.isToday ? 1 : 0.6, borderRadius: 6 }} />
+                  <View style={{ width: "100%", height: Math.round((day.count / maxDay) * TREND_HEIGHT), backgroundColor: day.isToday ? BRAND_TEXT : colors.secondary, opacity: day.isToday ? 1 : 0.6, borderRadius: 6 }} />
                 </View>
-                <Text style={[styles.trendDay, { color: day.isToday ? PRIMARY : colors.mutedForeground }]}>{day.label}</Text>
+                <Text style={[styles.trendDay, { color: day.isToday ? BRAND_TEXT : colors.mutedForeground }]}>{day.label}</Text>
               </View>
             ))}
           </View>
         </Section>
 
         {Object.keys(stats.byType).length > 0 && (
-          <Section title="BY CRIME TYPE" colors={colors}>
+          <Section title="By Crime Type" colors={colors}>
             {Object.entries(stats.byType).sort((a, b) => b[1] - a[1]).map(([type, count]) => (
-              <HorizontalBar key={type} colors={colors} label={titleCase(type)} value={count} max={maxType} color={PRIMARY} />
+              <HorizontalBar key={type} colors={colors} label={titleCase(type)} value={count} max={maxType} color={BRAND_TEXT} />
             ))}
           </Section>
         )}
 
         {Object.keys(stats.bySeverity).length > 0 && (
-          <Section title="BY SEVERITY" colors={colors}>
+          <Section title="By Severity" colors={colors}>
             <View style={styles.sevGrid}>
-              {Object.entries(stats.bySeverity).map(([sev, count]) => (
-                <View key={sev} style={[styles.sevCard, { backgroundColor: (SEVERITY_COLORS[sev] || PRIMARY) + "14", borderColor: (SEVERITY_COLORS[sev] || PRIMARY) + "30" }]}>
-                  <Text style={[styles.sevValue, { color: SEVERITY_COLORS[sev] || colors.text }]}>{count}</Text>
+              {(["critical", "serious", "moderate", "minor"] as const).filter((s) => stats.bySeverity[s]).map((sev) => [sev, stats.bySeverity[sev]] as const).map(([sev, count]) => (
+                <View key={sev} style={[styles.sevCard, { backgroundColor: (SEVERITY_COLORS[sev] || PRIMARY) + "1F" }]}>
+                  <Text style={[styles.sevValue, { color: colors.text }]}>{count}</Text>
                   <Text style={[styles.sevLabel, { color: colors.mutedForeground }]}>{titleCase(sev)}</Text>
                 </View>
               ))}
@@ -224,7 +212,7 @@ export default function PoliceAnalyticsScreen() {
         )}
 
         {Object.keys(stats.byStatus).length > 0 && (
-          <Section title="BY STATUS" colors={colors}>
+          <Section title="By Status" colors={colors}>
             {(["open", "investigating", "arrested", "closed"] as const).filter((s) => stats.byStatus[s]).map((status) => {
               const count = stats.byStatus[status] || 0;
               const pct = reports.length > 0 ? Math.round((count / reports.length) * 100) : 0;
@@ -242,31 +230,33 @@ export default function PoliceAnalyticsScreen() {
         )}
 
         {topStates.length > 0 && (
-          <Section title="HOTSPOT STATES" colors={colors}>
+          <Section title="Hotspot States" colors={colors}>
             {topStates.map(([state, count], idx) => (
               <View key={state} style={styles.hotspotRow}>
                 <View style={[styles.hotspotRank, { backgroundColor: idx === 0 ? PRIMARY : colors.muted }]}>
                   <Text style={[styles.hotspotRankText, { color: idx === 0 ? "#fff" : colors.mutedForeground }]}>{idx + 1}</Text>
                 </View>
-                <HorizontalBar colors={colors} label={state} value={count} max={maxState} color={PRIMARY} />
+                <View style={{ flex: 1 }}>
+                  <HorizontalBar colors={colors} label={state} value={count} max={maxState} color={BRAND_TEXT} />
+                </View>
               </View>
             ))}
           </Section>
         )}
 
-        <Section title="OPERATIONAL INSIGHTS" colors={colors}>
+        <Section title="Operational Insights" colors={colors}>
           {topOfficer && (
             <View style={[styles.insightRow, { borderBottomColor: colors.border }]}>
-              <Feather name="award" size={16} color={PRIMARY} />
+              <Feather name="award" size={16} color={BRAND_TEXT} />
               <Text style={[styles.insightText, { color: colors.text }]}>{topOfficer.name} filed the most reports ({topOfficer.count}).</Text>
             </View>
           )}
           <View style={[styles.insightRow, { borderBottomColor: colors.border }]}>
-            <Feather name="trending-up" size={16} color={PRIMARY} />
+            <Feather name="trending-up" size={16} color={BRAND_TEXT} />
             <Text style={[styles.insightText, { color: colors.text }]}>Clearance rate (arrested + closed) is {clearanceRate}%.</Text>
           </View>
           <View style={[styles.insightRow, { borderBottomWidth: 0 }]}>
-            <Feather name="alert-triangle" size={16} color="#C0392B" />
+            <Feather name="alert-triangle" size={16} color={colors.fatal} />
             <Text style={[styles.insightText, { color: colors.text }]}>{stats.suspectsAtLarge} suspect{stats.suspectsAtLarge !== 1 ? "s" : ""} still at large across open cases.</Text>
           </View>
         </Section>
@@ -277,11 +267,7 @@ export default function PoliceAnalyticsScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  header: { paddingHorizontal: 16, paddingBottom: 16 },
-  headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  headerTitle: { color: "#fff", fontSize: 18, fontFamily: "Inter_700Bold" },
-  headerSub: { color: "rgba(255,255,255,0.8)", fontSize: 12, fontFamily: "Inter_500Medium", marginTop: 6, textAlign: "center" },
-  sectionTitle: { fontSize: 11, fontFamily: "Inter_700Bold", letterSpacing: 0.8, marginBottom: 8 },
+  sectionTitle: { fontSize: 13, fontFamily: "Inter_700Bold", marginBottom: 8 },
   card: { borderRadius: 14, borderWidth: 1, padding: 14 },
   summaryRow: { flexDirection: "row" },
   summaryCard: { flex: 1, borderRadius: 14, borderWidth: 1, padding: 14, gap: 6 },
@@ -289,7 +275,7 @@ const styles = StyleSheet.create({
   summaryValue: { fontSize: 24, fontFamily: "Inter_700Bold" },
   summaryLabel: { fontSize: 12, fontFamily: "Inter_500Medium" },
   barRow: { flexDirection: "row", alignItems: "center", marginBottom: 10, gap: 8 },
-  barLabel: { width: 90, fontSize: 12, fontFamily: "Inter_500Medium" },
+  barLabel: { width: 120, fontSize: 12, fontFamily: "Inter_500Medium" },
   barTrack: { flex: 1, height: 10, borderRadius: 5, overflow: "hidden" },
   barFill: { height: 10, borderRadius: 5 },
   barValue: { width: 28, fontSize: 12, fontFamily: "Inter_600SemiBold", textAlign: "right" },
@@ -300,11 +286,11 @@ const styles = StyleSheet.create({
   trendBarTrack: { width: "100%", justifyContent: "flex-end", borderRadius: 6, overflow: "hidden" },
   trendDay: { fontSize: 11, marginTop: 2, fontFamily: "Inter_500Medium" },
   sevGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  sevCard: { width: "47%", borderRadius: 12, borderWidth: 1, padding: 12, alignItems: "center", gap: 2 },
+  sevCard: { width: "47%", borderRadius: 12, padding: 12, alignItems: "center", gap: 2 },
   sevValue: { fontSize: 22, fontFamily: "Inter_700Bold" },
   sevLabel: { fontSize: 12, fontFamily: "Inter_500Medium" },
   statusRow: { flexDirection: "row", alignItems: "center", marginBottom: 10, gap: 8 },
-  statusLabel: { width: 90, fontSize: 12, fontFamily: "Inter_500Medium" },
+  statusLabel: { width: 120, fontSize: 12, fontFamily: "Inter_500Medium" },
   statusTrack: { flex: 1, height: 8, borderRadius: 4, overflow: "hidden" },
   statusPct: { width: 28, fontSize: 12, fontFamily: "Inter_600SemiBold", textAlign: "right" },
   hotspotRow: { flexDirection: "row", alignItems: "center", marginBottom: 6, gap: 8 },
@@ -315,11 +301,11 @@ const styles = StyleSheet.create({
   clearanceCard: { flexDirection: "row", borderRadius: 18, borderWidth: 1, marginTop: 14, overflow: "hidden", alignItems: "center" },
   clearanceArc: { width: 72, height: 72, borderRadius: 36, borderWidth: 4, alignItems: "center", justifyContent: "center", margin: 16 },
   clearancePct: { fontSize: 20, fontFamily: "Inter_700Bold", lineHeight: 22 },
-  clearanceSub: { fontSize: 10, fontFamily: "Inter_500Medium" },
+  clearanceSub: { fontSize: 11, fontFamily: "Inter_500Medium" },
   clearanceDivider: { width: 1, marginVertical: 16 },
   clearanceRight: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-around", paddingHorizontal: 8 },
   clearanceMetric: { alignItems: "center", gap: 4 },
   clearanceVal: { fontSize: 18, fontFamily: "Inter_700Bold" },
-  clearanceLabel: { fontSize: 10, fontFamily: "Inter_500Medium" },
+  clearanceLabel: { fontSize: 11, fontFamily: "Inter_500Medium" },
   clearanceMetricDivider: { width: 1, height: 30 },
 });

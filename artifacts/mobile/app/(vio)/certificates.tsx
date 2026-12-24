@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { InspectionReport, useInspections } from "@/context/InspectionContext";
+import { useBrandText } from "@/hooks/useBrandText";
 import { useColors } from "@/hooks/useColors";
 
 const PRIMARY = "#7B3F00";
@@ -22,6 +23,7 @@ function daysUntil(dateStr: string) {
 
 export default function CertificatesScreen() {
   const colors = useColors();
+  const BRAND_TEXT = useBrandText(PRIMARY);
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { inspections } = useInspections();
@@ -69,7 +71,7 @@ export default function CertificatesScreen() {
         <Text style={[styles.vehicleText, { color: colors.text }]}>{r.year} {r.color} {r.make} {r.model}</Text>
         <Text style={[styles.ownerText, { color: colors.mutedForeground }]}>{r.ownerName || "Owner not recorded"}</Text>
         <View style={styles.certRow}>
-          <Text style={[styles.certNum, { color: PRIMARY }]}>{r.certNumber}</Text>
+          <Text style={[styles.certNum, { color: BRAND_TEXT }]}>{r.certNumber}</Text>
           <Text style={[styles.expiryText, { color: statusColor }]}>
             {expired
               ? `Expired ${Math.abs(days)}d ago`
