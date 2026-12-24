@@ -7,7 +7,6 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Linking,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -17,7 +16,9 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { QrCode } from "@/components/QrCode";
+import { useAgency } from "@/context/AgencyContext";
 import { routeForUser, useAuth } from "@/context/AuthContext";
+import { useBrandText } from "@/hooks/useBrandText";
 import { useColors } from "@/hooks/useColors";
 import { shouldUseApi } from "@/services/apiConfig";
 import {
@@ -48,6 +49,10 @@ export default function SecurityScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user, mfaEnrollmentRequired, markMfaEnrolled } = useAuth();
+  const { getAgencyById } = useAgency();
+  // The signed-in agency's colour: fills use it, text and outlines use brandText.
+  const brand = getAgencyById(user?.agency ?? "")?.primaryColor ?? colors.primary;
+  const brandText = useBrandText(brand);
 
   const [status, setStatus] = useState<MfaStatus | null>(null);
   const [loading, setLoading] = useState(true);
@@ -190,7 +195,7 @@ export default function SecurityScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-    <ScreenHeader title="Two-step verification" subtitle="A second step after your PIN" showBack={!mfaEnrollmentRequired} />
+    <ScreenHeader title="Two-Step Verification" subtitle="A second step after your PIN" color={brand} showBack={!mfaEnrollmentRequired} />
     <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.scroll, { paddingTop: 16 }]} keyboardShouldPersistTaps="handled">
       <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
         Protect your account with a second step after your PIN: a code from an authenticator app or a text message.
@@ -211,21 +216,21 @@ export default function SecurityScreen() {
         </View>
       )}
 
-      {loading && <ActivityIndicator style={{ marginTop: 24 }} color={colors.primary} />}
+      {loading && <ActivityIndicator style={{ marginTop: 24 }} color={brandText} />}
 
       {online && !loading && !status && (
         <View style={card}>
-          <Text style={[styles.cardTitle, { color: colors.text }]}>Could not load your settings</Text>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>Could Not Load Your Settings</Text>
           <Text style={[styles.body, { color: colors.mutedForeground }]}>{error || "Check your connection and try again."}</Text>
-          <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: colors.primary }]} onPress={() => void refresh()}>
-            <Text style={styles.primaryText}>Try again</Text>
+          <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: brand }]} onPress={() => void refresh()}>
+            <Text style={styles.primaryText}>Try Again</Text>
           </TouchableOpacity>
         </View>
       )}
 
       {recoveryCodes && (
         <View style={[...card, { borderColor: colors.warning }]}>
-          <Text style={[styles.cardTitle, { color: colors.text }]}>Save your recovery codes</Text>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>Save Your Recovery Codes</Text>
           <Text style={[styles.body, { color: colors.mutedForeground }]}>
             Each code signs you in once if you lose your phone. Store them somewhere safe and offline. They won't be shown again.
           </Text>
@@ -237,17 +242,17 @@ export default function SecurityScreen() {
             ))}
           </View>
           <View style={styles.row}>
-            <TouchableOpacity style={[styles.secondaryBtn, { borderColor: colors.primary }]} onPress={() => Clipboard.setStringAsync(recoveryCodes.join("\n"))}>
-              <Text style={[styles.secondaryText, { color: colors.primary }]}>Copy codes</Text>
+            <TouchableOpacity style={[styles.secondaryBtn, { borderColor: brandText }]} onPress={() => Clipboard.setStringAsync(recoveryCodes.join("\n"))}>
+              <Text style={[styles.secondaryText, { color: brandText }]}>Copy Codes</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={[styles.primaryBtn, { backgroundColor: colors.primary, flex: 1 }]}
+              style={[styles.primaryBtn, { backgroundColor: brand, flex: 1 }]}
               onPress={() => {
                 setRecoveryCodes(null);
                 if (finishingRequiredSetup) goHome();
               }}
             >
-              <Text style={styles.primaryText}>I've saved them</Text>
+              <Text style={styles.primaryText}>I've Saved Them</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -258,9 +263,9 @@ export default function SecurityScreen() {
           {/* Authenticator app */}
           <View style={card}>
             <View style={styles.methodHeader}>
-              <Feather name="smartphone" size={20} color={colors.primary} />
-              <Text style={[styles.cardTitle, { color: colors.text, flex: 1 }]}>Authenticator app</Text>
-              <Text style={[styles.badge, { color: status.totpEnabled ? colors.success : colors.mutedForeground }]}>{status.totpEnabled ? "On" : "Off"}</Text>
+              <Feather name="smartphone" size={20} color={brandText} />
+              <Text style={[styles.cardTitle, { color: colors.text, flex: 1 }]}>Authenticator App</Text>
+              <Text style={[styles.badge, { color: status.totpEnabled ? colors.successText : colors.mutedForeground }]}>{status.totpEnabled ? "On" : "Off"}</Text>
             </View>
             <Text style={[styles.body, { color: colors.mutedForeground }]}>
               Recommended. Works without mobile signal. Use Google Authenticator, Microsoft Authenticator, Authy or similar.
@@ -273,11 +278,11 @@ export default function SecurityScreen() {
                   <QrCode value={flow.uri} size={200} />
                 </View>
                 <View style={styles.row}>
-                  <TouchableOpacity style={[styles.secondaryBtn, { borderColor: colors.primary, flex: 1 }]} onPress={() => Linking.openURL(flow.uri).catch(() => notify("No authenticator app", "Install an authenticator app, or enter the key manually."))}>
-                    <Text style={[styles.secondaryText, { color: colors.primary }]}>Open in app</Text>
+                  <TouchableOpacity style={[styles.secondaryBtn, { borderColor: brandText, flex: 1 }]} onPress={() => Linking.openURL(flow.uri).catch(() => notify("No authenticator app", "Install an authenticator app, or enter the key manually."))}>
+                    <Text style={[styles.secondaryText, { color: brandText }]}>Open in App</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={[styles.secondaryBtn, { borderColor: colors.primary, flex: 1 }]} onPress={() => Clipboard.setStringAsync(flow.secret)}>
-                    <Text style={[styles.secondaryText, { color: colors.primary }]}>Copy key</Text>
+                  <TouchableOpacity style={[styles.secondaryBtn, { borderColor: brandText, flex: 1 }]} onPress={() => Clipboard.setStringAsync(flow.secret)}>
+                    <Text style={[styles.secondaryText, { color: brandText }]}>Copy Key</Text>
                   </TouchableOpacity>
                 </View>
                 <Text style={[styles.key, { color: colors.mutedForeground }]} selectable>
@@ -288,24 +293,24 @@ export default function SecurityScreen() {
                 {error !== "" && <Text style={[styles.error, { color: colors.fatal }]}>{error}</Text>}
                 <View style={styles.row}>
                   <TouchableOpacity style={[styles.secondaryBtn, { borderColor: colors.border }]} onPress={resetFlow}>
-                    <Text style={[styles.secondaryText, { color: colors.mutedForeground }]}>Cancel</Text>
+                    <Text style={[styles.secondaryText, { color: colors.text }]}>Cancel</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: colors.primary, flex: 1 }]} onPress={confirmTotp} disabled={busy}>
-                    {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>Turn on</Text>}
+                  <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: brand, flex: 1 }]} onPress={confirmTotp} disabled={busy}>
+                    {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>Turn On</Text>}
                   </TouchableOpacity>
                 </View>
               </View>
             ) : flow.kind === "disable" && flow.method === "totp" ? (
-              <DisableForm colors={colors} code={code} setCode={setCode} proofMethod={proofMethod} setProofMethod={setProofMethod} error={error} busy={busy} onCancel={resetFlow} onConfirm={() => confirmDisable("totp")} />
+              <DisableForm brand={brand} brandText={brandText} colors={colors} code={code} setCode={setCode} proofMethod={proofMethod} setProofMethod={setProofMethod} error={error} busy={busy} onCancel={resetFlow} onConfirm={() => confirmDisable("totp")} />
             ) : flow.kind === "prove" && flow.next === "totp" ? (
-              <DisableForm purpose="continue" colors={colors} code={code} setCode={setCode} proofMethod={proofMethod} setProofMethod={setProofMethod} error={error} busy={busy} onCancel={resetFlow} onConfirm={() => proved("totp")} />
+              <DisableForm brand={brand} brandText={brandText} purpose="continue" colors={colors} code={code} setCode={setCode} proofMethod={proofMethod} setProofMethod={setProofMethod} error={error} busy={busy} onCancel={resetFlow} onConfirm={() => proved("totp")} />
             ) : (
               <TouchableOpacity
-                style={[status.totpEnabled ? styles.secondaryBtn : styles.primaryBtn, status.totpEnabled ? { borderColor: colors.fatal } : { backgroundColor: colors.primary }]}
+                style={[status.totpEnabled ? styles.secondaryBtn : styles.primaryBtn, status.totpEnabled ? { borderColor: colors.fatal } : { backgroundColor: brand }]}
                 onPress={() => (status.totpEnabled ? setFlow({ kind: "disable", method: "totp" }) : begin("totp"))}
                 disabled={busy || flow.kind !== "none"}
               >
-                <Text style={status.totpEnabled ? [styles.secondaryText, { color: colors.fatal }] : styles.primaryText}>{status.totpEnabled ? "Remove" : "Set up authenticator"}</Text>
+                <Text style={status.totpEnabled ? [styles.secondaryText, { color: colors.fatal }] : styles.primaryText}>{status.totpEnabled ? "Remove" : "Set Up Authenticator"}</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -313,9 +318,9 @@ export default function SecurityScreen() {
           {/* SMS */}
           <View style={card}>
             <View style={styles.methodHeader}>
-              <Feather name="message-square" size={20} color={colors.primary} />
-              <Text style={[styles.cardTitle, { color: colors.text, flex: 1 }]}>Text message (SMS)</Text>
-              <Text style={[styles.badge, { color: status.smsEnabled ? colors.success : colors.mutedForeground }]}>{status.smsEnabled ? "On" : "Off"}</Text>
+              <Feather name="message-square" size={20} color={brandText} />
+              <Text style={[styles.cardTitle, { color: colors.text, flex: 1 }]}>Text Message (SMS)</Text>
+              <Text style={[styles.badge, { color: status.smsEnabled ? colors.successText : colors.mutedForeground }]}>{status.smsEnabled ? "On" : "Off"}</Text>
             </View>
             <Text style={[styles.body, { color: colors.mutedForeground }]}>
               {status.smsEnabled ? `Codes go to ${status.smsMaskedPhone}.` : "Receive a one-time code by SMS. Needs mobile signal."}
@@ -326,10 +331,10 @@ export default function SecurityScreen() {
                 {error !== "" && <Text style={[styles.error, { color: colors.fatal }]}>{error}</Text>}
                 <View style={styles.row}>
                   <TouchableOpacity style={[styles.secondaryBtn, { borderColor: colors.border }]} onPress={resetFlow}>
-                    <Text style={[styles.secondaryText, { color: colors.mutedForeground }]}>Cancel</Text>
+                    <Text style={[styles.secondaryText, { color: colors.text }]}>Cancel</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: colors.primary, flex: 1 }]} onPress={sendSmsCode} disabled={busy}>
-                    {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>Send code</Text>}
+                  <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: brand, flex: 1 }]} onPress={sendSmsCode} disabled={busy}>
+                    {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>Send Code</Text>}
                   </TouchableOpacity>
                 </View>
               </View>
@@ -342,24 +347,31 @@ export default function SecurityScreen() {
                 {error !== "" && <Text style={[styles.error, { color: colors.fatal }]}>{error}</Text>}
                 <View style={styles.row}>
                   <TouchableOpacity style={[styles.secondaryBtn, { borderColor: colors.border }]} onPress={resetFlow}>
-                    <Text style={[styles.secondaryText, { color: colors.mutedForeground }]}>Cancel</Text>
+                    <Text style={[styles.secondaryText, { color: colors.text }]}>Cancel</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: colors.primary, flex: 1 }]} onPress={confirmSms} disabled={busy}>
-                    {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>Turn on</Text>}
+                  <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: brand, flex: 1 }]} onPress={confirmSms} disabled={busy}>
+                    {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>Turn On</Text>}
                   </TouchableOpacity>
                 </View>
               </View>
             ) : flow.kind === "disable" && flow.method === "sms" ? (
-              <DisableForm colors={colors} code={code} setCode={setCode} proofMethod={proofMethod} setProofMethod={setProofMethod} error={error} busy={busy} onCancel={resetFlow} onConfirm={() => confirmDisable("sms")} />
+              <DisableForm brand={brand} brandText={brandText} colors={colors} code={code} setCode={setCode} proofMethod={proofMethod} setProofMethod={setProofMethod} error={error} busy={busy} onCancel={resetFlow} onConfirm={() => confirmDisable("sms")} />
             ) : flow.kind === "prove" && flow.next === "sms" ? (
-              <DisableForm purpose="continue" colors={colors} code={code} setCode={setCode} proofMethod={proofMethod} setProofMethod={setProofMethod} error={error} busy={busy} onCancel={resetFlow} onConfirm={() => proved("sms")} />
+              <DisableForm brand={brand} brandText={brandText} purpose="continue" colors={colors} code={code} setCode={setCode} proofMethod={proofMethod} setProofMethod={setProofMethod} error={error} busy={busy} onCancel={resetFlow} onConfirm={() => proved("sms")} />
             ) : (
               <TouchableOpacity
-                style={[status.smsEnabled ? styles.secondaryBtn : styles.primaryBtn, status.smsEnabled ? { borderColor: colors.fatal } : { backgroundColor: colors.primary }]}
+                style={
+                  status.smsEnabled
+                    ? [styles.secondaryBtn, { borderColor: colors.fatal }]
+                    : !status.totpEnabled
+                      ? // Neither method is on: only the recommended authenticator is filled.
+                        [styles.secondaryBtn, { borderColor: brandText }]
+                      : [styles.primaryBtn, { backgroundColor: brand }]
+                }
                 onPress={() => (status.smsEnabled ? setFlow({ kind: "disable", method: "sms" }) : begin("sms"))}
                 disabled={busy || flow.kind !== "none"}
               >
-                <Text style={status.smsEnabled ? [styles.secondaryText, { color: colors.fatal }] : styles.primaryText}>{status.smsEnabled ? "Remove" : "Set up SMS"}</Text>
+                <Text style={status.smsEnabled ? [styles.secondaryText, { color: colors.fatal }] : !status.totpEnabled ? [styles.secondaryText, { color: brandText }] : styles.primaryText}>{status.smsEnabled ? "Remove" : "Set Up SMS"}</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -367,16 +379,16 @@ export default function SecurityScreen() {
           {status.enrolled && (
             <View style={card}>
               <View style={styles.methodHeader}>
-                <Feather name="key" size={20} color={colors.primary} />
-                <Text style={[styles.cardTitle, { color: colors.text, flex: 1 }]}>Recovery codes</Text>
+                <Feather name="key" size={20} color={brandText} />
+                <Text style={[styles.cardTitle, { color: colors.text, flex: 1 }]}>Recovery Codes</Text>
                 <Text style={[styles.badge, { color: colors.mutedForeground }]}>{status.recoveryCodesRemaining} left</Text>
               </View>
               <Text style={[styles.body, { color: colors.mutedForeground }]}>Single-use codes for when you can't reach your phone.</Text>
               {flow.kind === "prove" && flow.next === "codes" ? (
-                <DisableForm purpose="continue" colors={colors} code={code} setCode={setCode} proofMethod={proofMethod} setProofMethod={setProofMethod} error={error} busy={busy} onCancel={resetFlow} onConfirm={() => proved("codes")} />
+                <DisableForm brand={brand} brandText={brandText} purpose="continue" colors={colors} code={code} setCode={setCode} proofMethod={proofMethod} setProofMethod={setProofMethod} error={error} busy={busy} onCancel={resetFlow} onConfirm={() => proved("codes")} />
               ) : (
-                <TouchableOpacity style={[styles.secondaryBtn, { borderColor: colors.primary }]} onPress={() => begin("codes")} disabled={busy || flow.kind !== "none"}>
-                  <Text style={[styles.secondaryText, { color: colors.primary }]}>Generate new codes</Text>
+                <TouchableOpacity style={[styles.secondaryBtn, { borderColor: brandText }]} onPress={() => begin("codes")} disabled={busy || flow.kind !== "none"}>
+                  <Text style={[styles.secondaryText, { color: brandText }]}>Generate New Codes</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -387,7 +399,7 @@ export default function SecurityScreen() {
       {/* No way back into the app until setup is done, so leaving means signing out. */}
       {mfaEnrollmentRequired && (
         <TouchableOpacity style={[styles.secondaryBtn, { borderColor: colors.border }]} onPress={() => router.replace("/logout" as never)}>
-          <Text style={[styles.secondaryText, { color: colors.mutedForeground }]}>Sign out</Text>
+          <Text style={[styles.secondaryText, { color: colors.text }]}>Sign Out</Text>
         </TouchableOpacity>
       )}
     </ScrollView>
@@ -399,6 +411,9 @@ function DisableForm(props: {
   /** "remove" (default) takes the method away; "continue" confirms before a change. */
   purpose?: "remove" | "continue";
   colors: ReturnType<typeof useColors>;
+  /** The agency colour for fills, and the matching colour for text and outlines. */
+  brand: string;
+  brandText: string;
   code: string;
   setCode: (v: string) => void;
   proofMethod: "totp" | "recovery";
@@ -408,7 +423,7 @@ function DisableForm(props: {
   onCancel: () => void;
   onConfirm: () => void;
 }) {
-  const { colors } = props;
+  const { colors, brand, brandText } = props;
   return (
     <View style={{ gap: 12 }}>
       <Text style={[styles.step, { color: colors.text }]}>
@@ -416,8 +431,8 @@ function DisableForm(props: {
       </Text>
       <View style={styles.row}>
         {(["totp", "recovery"] as const).map((m) => (
-          <TouchableOpacity key={m} onPress={() => props.setProofMethod(m)} style={[styles.secondaryBtn, { flex: 1, borderColor: props.proofMethod === m ? colors.primary : colors.border }]}>
-            <Text style={[styles.secondaryText, { color: props.proofMethod === m ? colors.primary : colors.mutedForeground }]}>{m === "totp" ? "Authenticator" : "Recovery code"}</Text>
+          <TouchableOpacity key={m} onPress={() => props.setProofMethod(m)} style={[styles.secondaryBtn, { flex: 1, borderColor: props.proofMethod === m ? brandText : colors.border }]}>
+            <Text style={[styles.secondaryText, { color: props.proofMethod === m ? brandText : colors.mutedForeground }]}>{m === "totp" ? "Authenticator" : "Recovery Code"}</Text>
           </TouchableOpacity>
         ))}
       </View>
@@ -433,9 +448,9 @@ function DisableForm(props: {
       {props.error !== "" && <Text style={[styles.error, { color: colors.fatal }]}>{props.error}</Text>}
       <View style={styles.row}>
         <TouchableOpacity style={[styles.secondaryBtn, { borderColor: colors.border }]} onPress={props.onCancel}>
-          <Text style={[styles.secondaryText, { color: colors.mutedForeground }]}>Cancel</Text>
+          <Text style={[styles.secondaryText, { color: colors.text }]}>Cancel</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: props.purpose === "continue" ? colors.primary : colors.fatal, flex: 1 }]} onPress={props.onConfirm} disabled={props.busy}>
+        <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: props.purpose === "continue" ? brand : colors.destructive, flex: 1 }]} onPress={props.onConfirm} disabled={props.busy}>
           {props.busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>{props.purpose === "continue" ? "Continue" : "Remove"}</Text>}
         </TouchableOpacity>
       </View>
@@ -457,15 +472,15 @@ const styles = StyleSheet.create({
   badge: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   body: { fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 20 },
   step: { fontSize: 14, fontFamily: "Inter_500Medium", lineHeight: 20 },
-  key: { fontSize: 13, fontFamily: Platform.select({ ios: "Menlo", default: "monospace" }), textAlign: "center" },
+  key: { fontSize: 13, fontFamily: "Inter_600SemiBold", letterSpacing: 0.5, textAlign: "center" },
   input: { borderWidth: 1, borderRadius: 10, paddingVertical: 12, paddingHorizontal: 14, fontSize: 20, letterSpacing: 4, textAlign: "center", fontFamily: "Inter_600SemiBold" },
   phoneInput: { fontSize: 16, letterSpacing: 0 },
   error: { fontSize: 13, fontFamily: "Inter_500Medium" },
   row: { flexDirection: "row", gap: 10 },
-  primaryBtn: { borderRadius: 10, paddingVertical: 13, paddingHorizontal: 16, alignItems: "center", justifyContent: "center" },
+  primaryBtn: { borderRadius: 10, paddingVertical: 13, paddingHorizontal: 16, minHeight: 44, alignItems: "center", justifyContent: "center" },
   primaryText: { color: "#fff", fontSize: 15, fontFamily: "Inter_600SemiBold" },
-  secondaryBtn: { borderRadius: 10, paddingVertical: 12, paddingHorizontal: 16, alignItems: "center", justifyContent: "center", borderWidth: 1 },
+  secondaryBtn: { borderRadius: 10, paddingVertical: 12, paddingHorizontal: 16, minHeight: 44, alignItems: "center", justifyContent: "center", borderWidth: 1 },
   secondaryText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
   codes: { flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "center" },
-  code: { width: "46%", textAlign: "center", paddingVertical: 8, borderWidth: 1, borderRadius: 8, fontSize: 15, fontFamily: Platform.select({ ios: "Menlo", default: "monospace" }) },
+  code: { width: "46%", textAlign: "center", paddingVertical: 8, borderWidth: 1, borderRadius: 8, fontSize: 15, fontFamily: "Inter_600SemiBold", letterSpacing: 1 },
 });

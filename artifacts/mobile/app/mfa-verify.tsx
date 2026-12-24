@@ -92,14 +92,14 @@ export default function MfaVerifyScreen() {
       <ScrollView contentContainerStyle={[styles.scroll, { paddingTop: insets.top + (Platform.OS === "web" ? 16 : 24) }]} keyboardShouldPersistTaps="handled">
         <TouchableOpacity onPress={back} style={styles.back} accessibilityRole="button">
           <Feather name="arrow-left" size={20} color={colors.text} />
-          <Text style={[styles.backText, { color: colors.text }]}>Back to sign in</Text>
+          <Text style={[styles.backText, { color: colors.text }]}>Back to Sign In</Text>
         </TouchableOpacity>
 
         <View style={[styles.iconWrap, { backgroundColor: colors.muted }]}>
-          <Feather name="shield" size={30} color={colors.primary} />
+          <Feather name="shield" size={30} color={colors.tint} />
         </View>
-        <Text style={[styles.title, { color: colors.text }]}>Two-step verification</Text>
-        <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
+        <Text style={[styles.title, { color: colors.text }]}>Two-Step Verification</Text>
+        <Text style={[styles.subtitle, { color: colors.text }]}>
           Your PIN was accepted. Confirm it's you to finish signing in as {pendingMfa?.badgeNumber}.
         </Text>
 
@@ -113,12 +113,12 @@ export default function MfaVerifyScreen() {
                   setCode("");
                   setError("");
                 }}
-                style={[styles.tab, { borderColor: method === m ? colors.primary : colors.border, backgroundColor: method === m ? colors.muted : colors.card }]}
+                style={[styles.tab, { borderColor: method === m ? colors.tint : colors.border, backgroundColor: method === m ? colors.muted : colors.card }]}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: method === m }}
               >
-                <Feather name={LABELS[m].icon} size={16} color={method === m ? colors.primary : colors.mutedForeground} />
-                <Text style={[styles.tabText, { color: method === m ? colors.primary : colors.mutedForeground }]}>{LABELS[m].title}</Text>
+                <Feather name={LABELS[m].icon} size={16} color={method === m ? colors.tint : colors.mutedForeground} />
+                <Text style={[styles.tabText, { color: method === m ? colors.tint : colors.mutedForeground }]}>{LABELS[m].title}</Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -133,12 +133,12 @@ export default function MfaVerifyScreen() {
             <TouchableOpacity
               onPress={sendSms}
               disabled={busy || cooldown > 0}
-              style={[styles.secondaryBtn, { borderColor: colors.primary, opacity: busy || cooldown > 0 ? 0.5 : 1 }]}
+              style={[styles.secondaryBtn, { borderColor: colors.tint, opacity: busy || cooldown > 0 ? 0.5 : 1 }]}
             >
-              <Text style={[styles.secondaryText, { color: colors.primary }]}>{cooldown > 0 ? `Resend in ${cooldown}s` : smsInfo ? "Resend code" : "Send code"}</Text>
+              <Text style={[styles.secondaryText, { color: colors.tint }]}>{cooldown > 0 ? `Resend in ${cooldown}s` : smsInfo ? "Resend Code" : "Send Code"}</Text>
             </TouchableOpacity>
           )}
-          {smsInfo !== "" && method === "sms" && <Text style={[styles.info, { color: colors.success }]}>{smsInfo}</Text>}
+          {smsInfo !== "" && method === "sms" && <Text style={[styles.info, { color: colors.successText }]}>{smsInfo}</Text>}
 
           <TextInput
             value={code}
@@ -155,10 +155,11 @@ export default function MfaVerifyScreen() {
             onSubmitEditing={submit}
           />
 
-          {error !== "" && <Text style={[styles.error, { color: colors.fatal }]}>{error}</Text>}
+          {/* Always rendered so the button does not move when an error appears. */}
+          <Text style={[styles.error, { color: colors.fatal }]}>{error}</Text>
 
           <TouchableOpacity onPress={submit} disabled={busy} style={[styles.primaryBtn, { backgroundColor: colors.primary, opacity: busy ? 0.7 : 1 }]}>
-            {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>Verify and sign in</Text>}
+            {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>Verify and Sign In</Text>}
           </TouchableOpacity>
         </View>
 
@@ -172,22 +173,22 @@ export default function MfaVerifyScreen() {
 
 const styles = StyleSheet.create({
   scroll: { paddingHorizontal: 20, paddingBottom: 40 },
-  back: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 24 },
+  back: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 8, minHeight: 44, marginBottom: 14 },
   backText: { fontSize: 15, fontFamily: "Inter_500Medium" },
   iconWrap: { width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", alignSelf: "center", marginBottom: 16 },
   title: { fontSize: 22, fontFamily: "Inter_700Bold", textAlign: "center" },
   subtitle: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center", marginTop: 8, marginBottom: 20, lineHeight: 20 },
   tabs: { flexDirection: "row", gap: 8, marginBottom: 16, flexWrap: "wrap" },
-  tab: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1 },
+  tab: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1 },
   tabText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   card: { borderRadius: 14, borderWidth: 1, padding: 16, gap: 12 },
   hint: { fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 20 },
   info: { fontSize: 13, fontFamily: "Inter_500Medium" },
   input: { borderWidth: 1, borderRadius: 10, paddingVertical: 14, paddingHorizontal: 14, fontSize: 22, letterSpacing: 6, textAlign: "center", fontFamily: "Inter_600SemiBold" },
-  error: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  error: { minHeight: 18, fontSize: 13, fontFamily: "Inter_500Medium" },
   primaryBtn: { borderRadius: 10, paddingVertical: 14, alignItems: "center" },
   primaryText: { color: "#fff", fontSize: 16, fontFamily: "Inter_600SemiBold" },
-  secondaryBtn: { borderRadius: 10, paddingVertical: 10, alignItems: "center", borderWidth: 1 },
+  secondaryBtn: { borderRadius: 10, paddingVertical: 10, minHeight: 44, alignItems: "center", justifyContent: "center", borderWidth: 1 },
   secondaryText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
   footer: { fontSize: 12, fontFamily: "Inter_400Regular", textAlign: "center", marginTop: 20, lineHeight: 18 },
 });

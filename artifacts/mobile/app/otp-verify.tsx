@@ -11,14 +11,13 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
+import { ScreenHeader } from "@/components/ScreenHeader";
 import { useColors } from "@/hooks/useColors";
 import { notify } from "@/utils/confirm";
 
 export default function OtpVerifyScreen() {
   const colors = useColors();
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { badge, email } = useLocalSearchParams<{ badge: string; email: string }>();
   const { verifyOtp, requestOtp } = useAuth();
@@ -29,7 +28,6 @@ export default function OtpVerifyScreen() {
   const [resendCooldown, setResendCooldown] = useState(0);
   const inputRefs = useRef<(TextInput | null)[]>([]);
 
-  const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -122,35 +120,20 @@ export default function OtpVerifyScreen() {
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <View style={[styles.root, { backgroundColor: colors.background }]}>
-        {/* Header */}
-        <View
-          style={[
-            styles.header,
-            { backgroundColor: colors.primary, paddingTop: topPad + 12 },
-          ]}
-        >
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back"
-            onPress={() => router.back()}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            <Feather name="arrow-left" size={22} color="#fff" />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Enter OTP</Text>
-          <View style={{ width: 22 }} />
-        </View>
+        <ScreenHeader title="Enter Code" color={colors.primary} />
 
         <View style={styles.body}>
           {/* Icon */}
           <View style={[styles.iconWrap, { backgroundColor: colors.muted }]}>
-            <Feather name="message-square" size={36} color={colors.primary} />
+            <Feather name="message-square" size={36} color={colors.tint} />
           </View>
 
           <Text style={[styles.title, { color: colors.text }]}>
             Verify Your Identity
           </Text>
-          <Text style={[styles.desc, { color: colors.mutedForeground }]}>
+          <Text style={[styles.desc, { color: colors.text }]}>
             Enter the 6-digit code for badge{"\n"}
-            <Text style={{ color: colors.primary, fontFamily: "Inter_600SemiBold" }}>
+            <Text style={{ color: colors.tint, fontFamily: "Inter_600SemiBold" }}>
               {badge}
             </Text>
           </Text>
@@ -166,7 +149,7 @@ export default function OtpVerifyScreen() {
                 style={[
                   styles.otpBox,
                   {
-                    borderColor: d ? colors.primary : colors.border,
+                    borderColor: error ? colors.fatal : d ? colors.tint : colors.border,
                     backgroundColor: colors.card,
                     color: colors.text,
                   },
@@ -185,23 +168,8 @@ export default function OtpVerifyScreen() {
             ))}
           </View>
 
-          {/* Error */}
-          {error ? (
-            <View
-              style={[
-                styles.errorBox,
-                {
-                  backgroundColor: colors.fatalLight,
-                  borderColor: colors.fatal,
-                },
-              ]}
-            >
-              <Feather name="alert-circle" size={14} color={colors.fatal} />
-              <Text style={[styles.errorText, { color: colors.fatal }]}>
-                {error}
-              </Text>
-            </View>
-          ) : null}
+          {/* Under the code boxes; always rendered so the button does not move. */}
+          <Text style={[styles.errorText, { color: colors.fatal }]}>{error}</Text>
 
           <TouchableOpacity
             style={[
@@ -234,7 +202,7 @@ export default function OtpVerifyScreen() {
                   color:
                     resendCooldown > 0
                       ? colors.mutedForeground
-                      : colors.primary,
+                      : colors.tint,
                 },
               ]}
             >
@@ -251,18 +219,6 @@ export default function OtpVerifyScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingBottom: 16,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontFamily: "Inter_700Bold",
-    color: "#fff",
-  },
   body: {
     flex: 1,
     padding: 24,
@@ -291,31 +247,25 @@ const styles = StyleSheet.create({
   },
   otpRow: {
     flexDirection: "row",
-    gap: 10,
+    gap: 8,
     justifyContent: "center",
     marginVertical: 8,
   },
   otpBox: {
-    width: 48,
+    width: 44,
     height: 56,
     borderRadius: 12,
     borderWidth: 2,
     fontSize: 24,
     fontFamily: "Inter_700Bold",
   },
-  errorBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
-    alignSelf: "stretch",
-  },
   errorText: {
-    flex: 1,
+    alignSelf: "stretch",
+    minHeight: 18,
+    marginTop: -8,
     fontSize: 13,
     fontFamily: "Inter_500Medium",
+    textAlign: "center",
   },
   verifyBtn: {
     height: 52,
@@ -332,7 +282,8 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_700Bold",
   },
   resendLink: {
-    paddingVertical: 8,
+    minHeight: 44,
+    justifyContent: "center",
   },
   resendText: {
     fontSize: 14,

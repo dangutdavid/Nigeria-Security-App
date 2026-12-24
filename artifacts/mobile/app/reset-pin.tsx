@@ -11,15 +11,14 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
+import { ScreenHeader } from "@/components/ScreenHeader";
 import { useColors } from "@/hooks/useColors";
 import { newPinProblem } from "@/services/apiConfig";
 import { notify } from "@/utils/confirm";
 
 export default function ResetPinScreen() {
   const colors = useColors();
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { badge } = useLocalSearchParams<{ badge: string }>();
   const { resetPinWithOtp } = useAuth();
@@ -29,26 +28,25 @@ export default function ResetPinScreen() {
   const [showNew, setShowNew] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [saving, setSaving] = useState(false);
-
-  const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
+  // A problem with the new PIN, shown under that field.
+  const [pinError, setPinError] = useState("");
 
   const strength =
     newPin.length >= 8 ? "strong" : newPin.length >= 6 ? "moderate" : "weak";
 
   async function handleReset() {
     if (!newPin) {
-      notify("Required", "Please enter a new PIN.");
+      setPinError("Enter a new PIN.");
       return;
     }
     const problem = newPinProblem(newPin);
     if (problem) {
-      notify("Choose another PIN", problem);
+      setPinError(problem);
       return;
     }
-    if (newPin !== confirmPin) {
-      notify("Mismatch", "PINs do not match.");
-      return;
-    }
+    setPinError("");
+    // The confirm field already says "PINs do not match" under it.
+    if (newPin !== confirmPin) return;
     setSaving(true);
     const result = await resetPinWithOtp(badge, newPin);
     setSaving(false);
@@ -79,17 +77,7 @@ export default function ResetPinScreen() {
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <View style={[styles.root, { backgroundColor: colors.background }]}>
-        {/* Header */}
-        <View
-          style={[
-            styles.header,
-            { backgroundColor: colors.primary, paddingTop: topPad + 12 },
-          ]}
-        >
-          <View style={{ width: 22 }} />
-          <Text style={styles.headerTitle}>Set New PIN</Text>
-          <View style={{ width: 22 }} />
-        </View>
+        <ScreenHeader title="Set New PIN" color={colors.primary} showBack={false} />
 
         <View style={styles.body}>
           <View style={[styles.iconWrap, { backgroundColor: colors.successLight }]}>
@@ -98,9 +86,9 @@ export default function ResetPinScreen() {
           <Text style={[styles.title, { color: colors.text }]}>
             Identity Verified
           </Text>
-          <Text style={[styles.desc, { color: colors.mutedForeground }]}>
+          <Text style={[styles.desc, { color: colors.text }]}>
             Create a new PIN for badge{" "}
-            <Text style={{ color: colors.primary, fontFamily: "Inter_600SemiBold" }}>
+            <Text style={{ color: colors.tint, fontFamily: "Inter_600SemiBold" }}>
               {badge}
             </Text>
             . Use at least 6 digits for a secure PIN.
@@ -108,13 +96,13 @@ export default function ResetPinScreen() {
 
           {/* New PIN */}
           <View style={styles.fieldWrap}>
-            <Text style={[styles.label, { color: colors.mutedForeground }]}>
-              New PIN
+            <Text style={[styles.label, { color: colors.text }]}>
+              New PIN <Text style={{ color: colors.fatal }}>*</Text>
             </Text>
             <View
               style={[
                 styles.inputRow,
-                { borderColor: colors.border, backgroundColor: colors.card },
+                { borderColor: pinError ? colors.fatal : colors.border, backgroundColor: colors.card },
               ]}
             >
               <Feather name="lock" size={18} color={colors.mutedForeground} />
@@ -123,12 +111,16 @@ export default function ResetPinScreen() {
                 placeholder="Enter new PIN"
                 placeholderTextColor={colors.mutedForeground}
                 value={newPin}
-                onChangeText={(v) => setNewPin(v.replace(/[^0-9]/g, ""))}
+                onChangeText={(v) => {
+                  setNewPin(v.replace(/[^0-9]/g, ""));
+                  setPinError("");
+                }}
+                accessibilityLabel="New PIN, required"
                 secureTextEntry={!showNew}
                 keyboardType="number-pad"
                 maxLength={12}
               />
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Show or hide PIN" onPress={() => setShowNew((s) => !s)}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Show or hide PIN" hitSlop={13} onPress={() => setShowNew((s) => !s)}>
                 <Feather
                   name={showNew ? "eye-off" : "eye"}
                   size={18}
@@ -157,9 +149,9 @@ export default function ResetPinScreen() {
                   size={13}
                   color={
                     strength === "strong"
-                      ? colors.success
+                      ? colors.successText
                       : strength === "moderate"
-                      ? colors.warning
+                      ? colors.warningText
                       : colors.fatal
                   }
                 />
@@ -169,9 +161,9 @@ export default function ResetPinScreen() {
                     {
                       color:
                         strength === "strong"
-                          ? colors.success
+                          ? colors.successText
                           : strength === "moderate"
-                          ? colors.warning
+                          ? colors.warningText
                           : colors.fatal,
                     },
                   ]}
@@ -184,12 +176,15 @@ export default function ResetPinScreen() {
                 </Text>
               </View>
             )}
+            {pinError ? (
+              <Text style={[styles.matchError, { color: colors.fatal }]}>{pinError}</Text>
+            ) : null}
           </View>
 
           {/* Confirm PIN */}
           <View style={styles.fieldWrap}>
-            <Text style={[styles.label, { color: colors.mutedForeground }]}>
-              Confirm New PIN
+            <Text style={[styles.label, { color: colors.text }]}>
+              Confirm New PIN <Text style={{ color: colors.fatal }}>*</Text>
             </Text>
             <View
               style={[
@@ -210,11 +205,12 @@ export default function ResetPinScreen() {
                 placeholderTextColor={colors.mutedForeground}
                 value={confirmPin}
                 onChangeText={(v) => setConfirmPin(v.replace(/[^0-9]/g, ""))}
+                accessibilityLabel="Confirm New PIN, required"
                 secureTextEntry={!showConfirm}
                 keyboardType="number-pad"
                 maxLength={12}
               />
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Show or hide PIN" onPress={() => setShowConfirm((s) => !s)}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Show or hide PIN" hitSlop={13} onPress={() => setShowConfirm((s) => !s)}>
                 <Feather
                   name={showConfirm ? "eye-off" : "eye"}
                   size={18}
@@ -222,11 +218,10 @@ export default function ResetPinScreen() {
                 />
               </TouchableOpacity>
             </View>
-            {confirmPin && confirmPin !== newPin && (
-              <Text style={[styles.matchError, { color: colors.fatal }]}>
-                PINs do not match
-              </Text>
-            )}
+            {/* Always rendered so the button does not move while typing. */}
+            <Text style={[styles.matchError, { color: colors.fatal }]}>
+              {confirmPin && confirmPin !== newPin ? "PINs do not match" : ""}
+            </Text>
           </View>
 
           <TouchableOpacity
@@ -254,18 +249,6 @@ export default function ResetPinScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingBottom: 16,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontFamily: "Inter_700Bold",
-    color: "#fff",
-  },
   body: {
     flex: 1,
     padding: 24,
@@ -294,7 +277,7 @@ const styles = StyleSheet.create({
   },
   fieldWrap: { gap: 8 },
   label: {
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: "Inter_600SemiBold",
   },
   inputRow: {
@@ -325,6 +308,7 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_600SemiBold",
   },
   matchError: {
+    minHeight: 16,
     fontSize: 12,
     fontFamily: "Inter_500Medium",
     marginLeft: 4,
