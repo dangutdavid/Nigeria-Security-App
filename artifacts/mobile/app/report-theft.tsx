@@ -25,6 +25,7 @@ import { shouldUseApi } from "@/services/apiConfig";
 import { dial } from "@/utils/dial";
 import { randomId } from "@/utils/randomId";
 import { notify } from "@/utils/confirm";
+import { describePosition } from "@/utils/distance";
 
 const COLORS_LIST = [
   "Black", "White", "Silver", "Grey", "Blue", "Red",
@@ -484,11 +485,11 @@ export default function ReportTheftScreen() {
                       : <Feather name="crosshair" size={16} color="#fff" />}
                   </TouchableOpacity>
                 </View>
-                {latitude != null && (
+                {latitude != null && longitude != null && (
                   <View style={styles.coordRow}>
                     <Feather name="check-circle" size={12} color="#1B5E3B" />
                     <Text style={[styles.coordText, { color: "#1B5E3B" }]}>
-                      GPS captured: {latitude.toFixed(5)}, {longitude?.toFixed(5)}
+                      GPS captured: {describePosition(latitude, longitude)}
                     </Text>
                   </View>
                 )}

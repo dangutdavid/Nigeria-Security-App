@@ -44,6 +44,7 @@ import {
 import { uploadReportPhoto } from "@/services/evidenceRepository";
 import { dial } from "@/utils/dial";
 import { notify } from "@/utils/confirm";
+import { describePosition } from "@/utils/distance";
 
 // Broad, citizen-friendly categories shown first; the detailed type grid is
 // filtered by the chosen category so a stressed reporter never faces all
@@ -582,7 +583,7 @@ export default function CitizenIncidentReportScreen() {
             </View>
             {latitude != null && longitude != null ? (
               <Text style={styles.gpsText}>
-                GPS captured: {latitude.toFixed(5)}, {longitude.toFixed(5)}
+                GPS captured: {describePosition(latitude, longitude)}
                 {accuracy != null ? ` · accuracy ${Math.round(accuracy)}m` : ""}
               </Text>
             ) : null}

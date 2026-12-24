@@ -3,6 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { demoAccountsEnabled } from "@/services/apiConfig";
 import { createAuditEvent } from "@/services/auditLogService";
 import { createNotification, priorityFromEmergency } from "@/services/notificationService";
+import { describePosition } from "@/utils/distance";
 
 export type CitizenIncidentType =
   | "road_crash"
@@ -837,7 +838,7 @@ export function getCitizenReportLocationText(report: CitizenIncidentSubmission):
 
 export function getCitizenReportCoordinatesText(report: CitizenIncidentSubmission): string | null {
   if (!hasCitizenReportCoordinates(report)) return null;
-  return `${report.latitude!.toFixed(5)}, ${report.longitude!.toFixed(5)}`;
+  return describePosition(report.latitude!, report.longitude!);
 }
 
 export function getMapMetrics(reports: CitizenIncidentReceipt[]) {

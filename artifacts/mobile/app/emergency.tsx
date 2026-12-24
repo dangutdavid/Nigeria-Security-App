@@ -19,6 +19,7 @@ import { rememberReportKey } from "@/services/myReportKeys";
 import { submitReportOnline } from "@/services/reportRepository";
 import { confirmAction, notify } from "@/utils/confirm";
 import { readAlertPosition } from "@/utils/alertPosition";
+import { describePosition } from "@/utils/distance";
 import { dial } from "@/utils/dial";
 import { randomId } from "@/utils/randomId";
 
@@ -143,7 +144,7 @@ export default function EmergencyScreen() {
         return;
       }
       const where = position
-        ? `GPS ${position.latitude.toFixed(5)}, ${position.longitude.toFixed(5)}`
+        ? `Phone location ${describePosition(position.latitude, position.longitude)}`
         : "Position unavailable";
       if (!alertKey.current) alertKey.current = randomId("sos");
       const result = await submitReportOnline({
