@@ -21,12 +21,10 @@ const ThemeContext = createContext<ThemeContextValue>({
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const systemScheme = useColorScheme();
   const [override, setOverride] = useState<ThemeMode | null>(null);
-  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     AsyncStorage.getItem(THEME_KEY).then((value) => {
       if (value === "light" || value === "dark") setOverride(value);
-      setLoaded(true);
     });
   }, []);
 
@@ -39,8 +37,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     AsyncStorage.setItem(THEME_KEY, next);
   };
 
-  if (!loaded) return <>{children}</>;
-
+  // Always the same wrapper: swapping it once the saved choice is read would
+  // unmount and mount the whole app a second time.
   return <ThemeContext.Provider value={{ theme, isDark, toggleTheme }}>{children}</ThemeContext.Provider>;
 }
 
