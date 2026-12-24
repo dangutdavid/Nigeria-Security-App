@@ -9,6 +9,7 @@ import {
   establishApiSession,
   requestOtp as requestOtpOnApi,
   resetPin as resetPinOnApi,
+  sessionNeedsMfaSetup,
   validateApiSession,
   verifyOtp as verifyOtpOnApi,
   type MfaMethod,
@@ -450,9 +451,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await endSessionKeepingUnsent(restored, "Session ended", `${restored.name}'s session ended on the server.`);
       return;
     }
+    // The server's word on two-step setup wins over what was saved; offline, the saved state stands.
+    const needsSetup = check === "valid" ? (sessionNeedsMfaSetup() ?? enrolment === "1") : enrolment === "1";
+    if (needsSetup) await AsyncStorage.setItem(MFA_ENROL_KEY, "1");
+    else await AsyncStorage.removeItem(MFA_ENROL_KEY);
     setUser(restored);
     setApiSessionEstablished(check === "valid");
-    setMfaEnrollmentRequired(enrolment === "1");
+    setMfaEnrollmentRequired(needsSetup);
     if (restored.role !== "citizen") void markActive();
   }
 
@@ -706,7 +711,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const recheck = () => {
       void validateApiSession().then((check) => {
         if (stopped) return;
-        if (check === "valid") setApiSessionEstablished(true);
+        if (check === "valid") {
+          setApiSessionEstablished(true);
+          if (sessionNeedsMfaSetup()) {
+            setMfaEnrollmentRequired(true);
+            void AsyncStorage.setItem(MFA_ENROL_KEY, "1").catch(() => undefined);
+          }
+        }
         else if (check === "ended") void sessionLostRef.current();
       });
     };

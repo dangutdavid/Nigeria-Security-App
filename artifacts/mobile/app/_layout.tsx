@@ -40,7 +40,12 @@ const WEB_COLUMN = { flex: 1, width: "100%", maxWidth: 520, alignSelf: "center" 
 
 function RootLayoutNav() {
   const router = useRouter();
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, sessionEnded } = useAuth();
+
+  // The server ended the session: say so, from whatever screen was open.
+  useEffect(() => {
+    if (sessionEnded && !user) router.replace("/logout");
+  }, [sessionEnded, user, router]);
 
   // Route notification taps (foreground, background, and cold start) to the
   // screen carried in the push payload.

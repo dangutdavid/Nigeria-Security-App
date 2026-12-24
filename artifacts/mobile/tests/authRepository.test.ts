@@ -34,6 +34,7 @@ import {
   login,
   requestOtp,
   resetPin,
+  sessionNeedsMfaSetup,
   tokenPastHalfLife,
   validateApiSession,
   verifyOtp,
@@ -257,6 +258,26 @@ describe("validateApiSession — checking the saved session at start-up", () => 
     fetchMock.mockResolvedValue(answer(200, { user: { id: "u1" } }));
     expect(await validateApiSession()).toBe("valid");
     expect(paths()).toEqual(["/auth/me"]);
+  });
+
+  it("passes on what the server says about a session that may only set up two-step verification", async () => {
+    savedToken.mockResolvedValue(tokenIssued(HOUR));
+    fetchMock.mockResolvedValue(answer(200, { user: { id: "u3" }, capabilities: [], mfaEnrollmentRequired: true }));
+    expect(await validateApiSession()).toBe("valid");
+    expect(sessionNeedsMfaSetup()).toBe(true);
+
+    fetchMock.mockResolvedValue(answer(200, { user: { id: "u3" }, mfaEnrollmentRequired: false }));
+    await validateApiSession();
+    expect(sessionNeedsMfaSetup()).toBe(false);
+
+    // Not said: the app keeps what it saved at sign-in.
+    fetchMock.mockResolvedValue(answer(200, { user: { id: "u3" } }));
+    await validateApiSession();
+    expect(sessionNeedsMfaSetup()).toBeUndefined();
+
+    fetchMock.mockResolvedValue(noAnswer);
+    await validateApiSession();
+    expect(sessionNeedsMfaSetup()).toBeUndefined();
   });
 
   it("replaces a token past half its life", async () => {

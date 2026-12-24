@@ -139,14 +139,34 @@ export function validateApiSession(): Promise<SessionCheck> {
 }
 
 const checkSession = () =>
-  mobileApiFetch<{ user?: User }>({ method: "GET", path: "/auth/me", requireAuth: true, timeoutMs: 4000 });
+  mobileApiFetch<{ user?: User; mfaEnrollmentRequired?: boolean }>({
+    method: "GET",
+    path: "/auth/me",
+    requireAuth: true,
+    timeoutMs: 4000,
+  });
+
+// What the last accepted check said about two-step setup (undefined: not known).
+let enrolOnly: boolean | undefined;
+
+/**
+ * Whether the server, at the last check it accepted, called the session one
+ * that may only set up two-step verification. Undefined when it has not said.
+ */
+export function sessionNeedsMfaSetup(): boolean | undefined {
+  return enrolOnly;
+}
 
 async function runValidateApiSession(): Promise<SessionCheck> {
+  enrolOnly = undefined;
   if (!shouldUseApi()) return "none";
   const token = await getMobileApiToken();
   if (!token) return "none";
   const api = await checkSession();
   if (api.ok) {
+    // A server that does not send the field leaves the saved state in charge.
+    const flag = api.data?.mfaEnrollmentRequired;
+    enrolOnly = typeof flag === "boolean" ? flag : undefined;
     // Rotate the token once it is past half its life, so an active user is
     // never forced to sign in again when it lapses. Rotating more often only
     // adds chances to lose the new token on the way back.
