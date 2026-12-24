@@ -37,7 +37,7 @@ export default function VehicleCheckScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { reports } = useCrimeReports();
-  const { reports: theftReports } = useTheftReports();
+  const { reports: theftReports, registryCurrent } = useTheftReports();
   const [plate, setPlate] = useState("");
   const [result, setResult] = useState<CheckResult | null>(null);
   const [searched, setSearched] = useState(false);
@@ -106,7 +106,21 @@ export default function VehicleCheckScreen() {
         {/* Result */}
         {searched && result && (
           <View style={{ gap: 12 }}>
-            {result.crime.length === 0 && result.theft.length === 0 && (
+            {result.crime.length === 0 && result.theft.length === 0 && !registryCurrent && (
+              <View style={[styles.resultCard, { backgroundColor: "#FFF8E1", borderColor: "#FFE082" }]}>
+                <View style={[styles.resultIcon, { backgroundColor: "#F57F1722" }]}>
+                  <Feather name="alert-triangle" size={28} color="#F57F17" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.clearTitle}>Could Not Check</Text>
+                  <Text style={styles.clearSub}>
+                    The stolen vehicle list could not be updated from the server. No match was found in the copy on this device, but it may be out of date. Check your connection or sign in again.
+                  </Text>
+                </View>
+              </View>
+            )}
+
+            {result.crime.length === 0 && result.theft.length === 0 && registryCurrent && (
               <View style={[styles.resultCard, { backgroundColor: "#E8F5E9", borderColor: "#C8E6C9" }]}>
                 <View style={[styles.resultIcon, { backgroundColor: "#388E3C22" }]}>
                   <Feather name="check-circle" size={28} color="#388E3C" />

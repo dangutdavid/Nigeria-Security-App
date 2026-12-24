@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAgency } from "@/context/AgencyContext";
 import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
-import { confirmAction } from "@/utils/confirm";
+import { confirmAction, notifyNotSaved } from "@/utils/confirm";
 import {
   CitizenIncidentReceipt,
   CitizenIncidentStatus,
@@ -66,7 +66,8 @@ export default function AdminIncidentsScreen() {
 
   async function updateStatus(report: CitizenIncidentReceipt, next: CitizenIncidentStatus) {
     const updated = await updateReportStatus({ reference: report.reference, status: next, actorName: user?.name ?? "Admin", actorAgencyLabel: "Admin" });
-    await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    if (updated) await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    else notifyNotSaved();
     await load();
     if (updated) setSelected(updated);
   }
@@ -85,7 +86,8 @@ export default function AdminIncidentsScreen() {
 
   async function doReassign(report: CitizenIncidentReceipt, nextAgency: string) {
     const updated = await reassignReport({ reference: report.reference, agency: nextAgency, actorName: user?.name ?? "Admin" });
-    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (updated) await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    else notifyNotSaved();
     await load();
     if (updated) setSelected(updated);
   }
@@ -93,6 +95,8 @@ export default function AdminIncidentsScreen() {
   async function addNote() {
     if (!selected || !note.trim()) return;
     const updated = await appendTimelineEntry({ reference: selected.reference, action: `Admin note: ${note.trim()}`, actorName: user?.name ?? "Admin" });
+    // Keep the typed note when it was not saved, so it can be sent again.
+    if (!updated) return notifyNotSaved();
     setNote("");
     await load();
     if (updated) setSelected(updated);

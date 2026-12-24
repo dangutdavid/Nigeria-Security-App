@@ -3,7 +3,7 @@ import { randomId } from "@/utils/randomId";
 import * as Location from "expo-location";
 import { submitCitizenReport } from "@/services/reportRepository";
 import { uploadReportPhoto } from "@/services/evidenceRepository";
-import { demoAccountsEnabled } from "@/services/apiConfig";
+import { demoAccountsEnabled, shouldUseApi } from "@/services/apiConfig";
 import {
   fetchStolenVehicles,
   mergeRegistry,
@@ -252,6 +252,8 @@ interface TheftReportContextType {
   confirmReport: (id: string) => Promise<boolean>;
   /** Whether the signed-in user may confirm or close reports (police and admins). */
   canManageReports: boolean;
+  /** False when the last refresh from the server failed, so the list may be out of date. */
+  registryCurrent: boolean;
   requestLocationPermission: () => Promise<boolean>;
 }
 
@@ -264,6 +266,7 @@ const TheftReportContext = createContext<TheftReportContextType>({
   updateReportStatus: async () => false,
   confirmReport: async () => false,
   canManageReports: false,
+  registryCurrent: true,
   requestLocationPermission: async () => false,
 });
 
@@ -292,6 +295,8 @@ export function TheftReportProvider({
   const reportsRef = useRef(reports);
   reportsRef.current = reports;
   const [loaded, setLoaded] = useState(false);
+  /** False while the last refresh of the shared registry failed. */
+  const [registryCurrent, setRegistryCurrent] = useState(true);
 
   /** Replace the list and save it. */
   const store = useCallback((update: (prev: TheftReport[]) => TheftReport[]) => {
@@ -314,11 +319,13 @@ export function TheftReportProvider({
   const refresh = useCallback(async () => {
     const own = reportsRef.current.filter((r) => r.mine);
     for (const report of own.filter((r) => r.pendingUpload)) await upload(report);
-    const remote = await fetchStolenVehicles(own.map((r) => r.id));
+    const staff = !!user && user.role !== "citizen";
+    const remote = await fetchStolenVehicles(own.map((r) => r.id), { staff });
+    setRegistryCurrent(!shouldUseApi() || !!remote);
     if (!remote) return;
     const isSeed = (r: TheftReport) => demoAccountsEnabled() && r.id.startsWith("theft-seed-");
     store((prev) => mergeRegistry(prev, remote, isSeed));
-  }, [store, upload]);
+  }, [store, upload, user]);
 
   // Refresh once the saved list is loaded, whenever the signed-in user changes
   // (staff see more than the public), and then once a minute.
@@ -529,6 +536,7 @@ export function TheftReportProvider({
         updateReportStatus,
         confirmReport,
         canManageReports,
+        registryCurrent,
         requestLocationPermission,
       }}
     >

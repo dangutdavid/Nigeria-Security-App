@@ -70,6 +70,17 @@ describe("registry calls", () => {
     expect(await fetchStolenVehicles([])).toBeNull();
   });
 
+  it("never hands staff the public list that a dead session gets", async () => {
+    api.mockResolvedValueOnce({ ok: true, status: 200, data: { vehicles: [vehicle("a")] } } as never);
+    api.mockResolvedValueOnce({ ok: false, status: 401, error: "Session expired", shouldFallback: true });
+    expect(await fetchStolenVehicles([], { staff: true })).toBeNull();
+    expect(api.mock.calls[1]![0]).toMatchObject({ path: "/auth/me", requireAuth: true });
+
+    api.mockResolvedValueOnce({ ok: true, status: 200, data: { vehicles: [vehicle("a")] } } as never);
+    api.mockResolvedValueOnce({ ok: true, status: 200, data: {} } as never);
+    expect(await fetchStolenVehicles([], { staff: true })).toEqual([vehicle("a")]);
+  });
+
   it("tells a refusal apart from a failure worth retrying", async () => {
     const { status: _s, verified: _v, reportedAt: _r, ...body } = vehicle("theft-1");
     api.mockResolvedValueOnce({ ok: false, status: 400, error: "Validation failed", shouldFallback: true });

@@ -19,6 +19,7 @@ import {
   listReportsByAgency,
   updateReportStatus,
 } from "@/services/reportRepository";
+import { notifyNotSaved } from "@/utils/confirm";
 
 const STATUS_FLOW: Record<CitizenIncidentStatus, CitizenIncidentStatus | null> = {
   submitted: "triaged",
@@ -76,7 +77,8 @@ export default function CivilDefenceIncidentsScreen() {
       actorName: user?.name ?? "NSCDC",
       actorAgencyLabel: "NSCDC",
     });
-    await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    if (updated) await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    else notifyNotSaved();
     await load();
     if (updated) setSelected(updated);
   }
@@ -88,6 +90,8 @@ export default function CivilDefenceIncidentsScreen() {
       action: `NSCDC note: ${note.trim()}`,
       actorName: user?.name ?? "NSCDC",
     });
+    // Keep the typed note when it was not saved, so it can be sent again.
+    if (!updated) return notifyNotSaved();
     setNote("");
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     await load();
