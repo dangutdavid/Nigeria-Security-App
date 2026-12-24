@@ -17,11 +17,24 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAgency } from "@/context/AgencyContext";
 import { useColors } from "@/hooks/useColors";
+import type { BuiltInCitizenAgencyRoute } from "@/services/citizenIncidentApi";
 import { rememberReportKey } from "@/services/myReportKeys";
 import { submitReportOnline } from "@/services/reportRepository";
 import { notify } from "@/utils/confirm";
 
 const ACCENT = "#5B4B8A";
+
+const BUILT_IN_AGENCIES: string[] = ["frsc", "police", "vio", "civil_defence"];
+
+/**
+ * The agency field the server accepts. It takes only the four built-in
+ * agencies; a complaint goes to the oversight desk whichever is given, and the
+ * agency the person chose is named in the complaint's text, so an agency the
+ * administrator added is sent as "police" rather than refused.
+ */
+function complaintAgency(id: string): BuiltInCitizenAgencyRoute {
+  return (BUILT_IN_AGENCIES.includes(id) ? id : "police") as BuiltInCitizenAgencyRoute;
+}
 
 /**
  * A citizen's complaint about an officer's conduct. It is sent to the
@@ -63,19 +76,25 @@ export default function ReportOfficerScreen() {
     ].filter(Boolean);
 
     setSending(true);
-    const receipt = await submitReportOnline({
+    const result = await submitReportOnline({
       clientId: clientId.current,
       incidentType: "officer_conduct",
       description: lines.join("\n"),
       location: place.trim(),
       locationSource: "manual",
       emergencyLevel: "medium",
-      suggestedAgency: chosen.id,
+      suggestedAgency: complaintAgency(chosen.id),
     });
     setSending(false);
-    if (!receipt) {
-      return notify("Complaint not sent", "The complaint could not be sent. Check your connection and try again.");
+    if (!result.ok) {
+      return notify(
+        "Complaint not sent",
+        result.refused
+          ? `The complaint was not accepted (${result.reason}). Check what you typed and send it again.`
+          : `${result.reason} Try again in a moment.`,
+      );
     }
+    const receipt = result.report;
     void rememberReportKey(receipt.reference, clientId.current);
     setReference(receipt.reference);
   }

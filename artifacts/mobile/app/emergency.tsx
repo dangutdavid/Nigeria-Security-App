@@ -147,7 +147,7 @@ export default function EmergencyScreen() {
         ? `GPS ${position.latitude.toFixed(5)}, ${position.longitude.toFixed(5)}`
         : "Position unavailable";
       if (!alertKey.current) alertKey.current = randomId("sos");
-      const receipt = await submitReportOnline({
+      const result = await submitReportOnline({
         clientId: alertKey.current,
         incidentType: "emergency_alert",
         description: `Emergency alert sent from the app.${phone ? ` Callback number: ${phone}` : " No callback number given."}`,
@@ -159,10 +159,11 @@ export default function EmergencyScreen() {
         emergencyLevel: "critical",
         suggestedAgency: "police",
       });
-      if (!receipt) {
+      if (!result.ok) {
         notSent("The alert could not reach the Police.");
         return;
       }
+      const receipt = result.report;
       void rememberReportKey(receipt.reference, alertKey.current);
       alertKey.current = "";
       setAlertReference(receipt.reference);

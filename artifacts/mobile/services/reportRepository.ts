@@ -103,7 +103,10 @@ export type SendResult =
  */
 export async function sendCitizenReport(input: CitizenIncidentSubmission): Promise<SendResult> {
   if (!shouldUseApi()) return { ok: true, report: await submitCitizenIncidentMock(input) };
+  return postCitizenReport(input, "sendCitizenReport");
+}
 
+async function postCitizenReport(input: CitizenIncidentSubmission, method: string): Promise<SendResult> {
   const api = await mobileApiFetch<{ report?: CitizenIncidentReceipt; case?: CitizenIncidentReceipt; reference?: string }, CitizenIncidentSubmission>({
     method: "POST",
     path: "/citizen-reports",
@@ -113,10 +116,10 @@ export async function sendCitizenReport(input: CitizenIncidentSubmission): Promi
   if (api.ok) {
     const report = api.data.report ?? api.data.case;
     if (report?.reference) return { ok: true, report };
-    logFailure("sendCitizenReport", "the answer carried no report");
+    logFailure(method, "the answer carried no report");
     return { ok: false, refused: false, reason: SERVER_NOT_REACHED };
   }
-  logFailure("sendCitizenReport", api.error);
+  logFailure(method, api.error);
   // Same rule as the stolen-vehicle registry: an expired session, a timeout or
   // a rate limit pass with time; any other 4xx is the server saying no.
   const status = api.status ?? 0;
@@ -301,17 +304,8 @@ export async function sendWaitingPhoto(clientId: string, photoUri: string): Prom
  * complaint about an officer. It is never kept on the device, in any mode, so
  * the caller can tell the person plainly when it was not sent.
  */
-export async function submitReportOnline(
-  input: CitizenIncidentSubmission,
-): Promise<CitizenIncidentReceipt | null> {
-  const api = await mobileApiFetch<{ report?: CitizenIncidentReceipt }, CitizenIncidentSubmission>({
-    method: "POST",
-    path: "/citizen-reports",
-    body: input,
-  });
-  if (api.ok && api.data.report) return api.data.report;
-  if (!api.ok) logFailure("submitReportOnline", api.error);
-  return null;
+export async function submitReportOnline(input: CitizenIncidentSubmission): Promise<SendResult> {
+  return postCitizenReport(input, "submitReportOnline");
 }
 
 /**

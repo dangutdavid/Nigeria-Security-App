@@ -1,7 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
-import { ActivityIndicator, Share, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Platform, Share, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { confirmAction, notify } from "@/utils/confirm";
 import { useColors } from "@/hooks/useColors";
 import { shouldUseApi } from "@/services/apiConfig";
@@ -35,7 +35,23 @@ export function MyDataCard({ reference }: { reference: string }) {
     const res = await exportMyReport(key.reference, key.clientId);
     setBusy(null);
     if (!res.ok) return notify("Download failed", res.error);
-    await Share.share({ title: `Report ${key.reference} — my data`, message: JSON.stringify(res.data, null, 2) });
+    const message = JSON.stringify(res.data, null, 2);
+    try {
+      const shared = await Share.share({ title: `Report ${key.reference} — my data`, message });
+      if (shared.action !== Share.dismissedAction) return;
+    } catch (error) {
+      // The person closed the share sheet: nothing more to do.
+      if (error instanceof Error && error.name === "AbortError") return;
+      // Otherwise this browser cannot share. Fall through to a file download.
+    }
+    if (Platform.OS === "web" && typeof document !== "undefined") {
+      // Save the copy as a file, so the data is not lost when sharing is not possible.
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([message], { type: "application/json" }));
+      link.download = `my-data-${key.reference}.json`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    }
   }
 
   function erase() {

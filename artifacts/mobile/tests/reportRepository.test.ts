@@ -226,6 +226,30 @@ describe("reports waiting to be sent", () => {
   });
 });
 
+describe("reports that must reach the server (alert, complaint)", () => {
+  it("returns the server's report", async () => {
+    apiFetch.mockResolvedValueOnce(accepted("CIR-SOS-1"));
+    expect(await repo.submitReportOnline(SUBMISSION)).toMatchObject({ ok: true, report: { reference: "CIR-SOS-1" } });
+  });
+
+  it("tells a refusal and a rate limit apart from no connection", async () => {
+    apiFetch.mockResolvedValueOnce(failed(400, "Invalid option"));
+    expect(await repo.submitReportOnline(SUBMISSION)).toEqual({ ok: false, refused: true, reason: "Invalid option" });
+    apiFetch.mockResolvedValueOnce(failed(429, "Too many reports"));
+    expect(await repo.submitReportOnline(SUBMISSION)).toEqual({ ok: false, refused: false, reason: "Too many reports" });
+    apiFetch.mockResolvedValueOnce(offline);
+    expect(await repo.submitReportOnline(SUBMISSION)).toMatchObject({ ok: false, refused: false });
+  });
+
+  it("is never kept on the device, even without a server", async () => {
+    mocks.useApi.mockReturnValue(false);
+    apiFetch.mockResolvedValueOnce(offline);
+    expect((await repo.submitReportOnline(SUBMISSION)).ok).toBe(false);
+    expect(device.submitCitizenIncidentMock).not.toHaveBeenCalled();
+    expect(await repo.listWaitingReports()).toEqual([]);
+  });
+});
+
 describe("filing a report or keeping it to send later", () => {
   it("returns the server's report when it goes", async () => {
     apiFetch.mockResolvedValueOnce(accepted("CIR-THEFT-1"));

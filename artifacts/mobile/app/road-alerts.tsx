@@ -91,9 +91,19 @@ export default function RoadAlertsScreen() {
         )}
 
         {failed ? (
-          <Text style={[styles.sub, { color: "#C0392B" }]}>
-            Road alerts could not be loaded. Check your connection and pull down to try again.
-          </Text>
+          <View style={{ gap: 10 }}>
+            <Text style={[styles.sub, { color: "#C0392B" }]}>
+              Road alerts could not be loaded. Check your connection and try again.
+            </Text>
+            <TouchableOpacity
+              style={[styles.locate, { borderColor: colors.border, backgroundColor: colors.card }]}
+              onPress={() => void load()}
+              disabled={loading}
+            >
+              <Feather name="refresh-cw" size={16} color={ACCENT} />
+              <Text style={[styles.locateText, { color: colors.text }]}>{loading ? "Loading..." : "Try Again"}</Text>
+            </TouchableOpacity>
+          </View>
         ) : alerts && rows.length === 0 ? (
           <EmptyState
             icon="check-circle"
