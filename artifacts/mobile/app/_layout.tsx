@@ -110,6 +110,7 @@ function RootLayoutNav() {
         <Stack.Screen name="patrol-log" options={{ headerShown: false }} />
         <Stack.Screen name="change-pin" options={{ headerShown: false }} />
         <Stack.Screen name="crime/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="citizen-report/[reference]" options={{ headerShown: false }} />
         <Stack.Screen name="inspection/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="referrals" options={{ headerShown: false }} />
         <Stack.Screen name="analytics-police" options={{ headerShown: false }} />

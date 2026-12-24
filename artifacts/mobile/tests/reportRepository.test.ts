@@ -344,3 +344,48 @@ describe("demonstration mode (no server)", () => {
     expect(apiFetch).not.toHaveBeenCalled();
   });
 });
+
+describe("rejecting a report and adding a staff note", () => {
+  const REJECT = { reference: "CIR-R1", expectedStatus: "triaged" as const, actorName: "Officer A", actorAgencyLabel: "FRSC" };
+
+  it("rejects with the status the screen showed, so someone else's change is not overwritten", async () => {
+    apiFetch.mockResolvedValueOnce({ ok: true, status: 200, fromApi: true, data: { report: { id: "r1", reference: "CIR-R1", status: "rejected" } } });
+    expect(await repo.rejectReport(REJECT)).toMatchObject({ ok: true, report: { status: "rejected" } });
+    expect(apiFetch).toHaveBeenCalledWith(expect.objectContaining({
+      method: "PATCH",
+      path: "/reports/CIR-R1/status",
+      body: { status: "rejected", expectedStatus: "triaged" },
+      requireAuth: true,
+    }));
+  });
+
+  it("passes on the server's words and marks a 409 as a report that moved on", async () => {
+    apiFetch.mockResolvedValueOnce(failed(409, "The report was updated by someone else."));
+    expect(await repo.rejectReport(REJECT)).toEqual({ ok: false, conflict: true, error: "The report was updated by someone else." });
+    apiFetch.mockResolvedValueOnce(failed(403, "You can only update your own agency's reports."));
+    expect(await repo.rejectReport(REJECT)).toEqual({ ok: false, conflict: false, error: "You can only update your own agency's reports." });
+    apiFetch.mockResolvedValueOnce(offline);
+    expect(await repo.addReportNote({ reference: "CIR-R1", text: "Called back", actorName: "A" })).toMatchObject({
+      ok: false,
+      conflict: false,
+      error: expect.stringMatching(/could not reach the server/),
+    });
+  });
+
+  it("saves the note's text to the timeline, and refuses an empty note without asking the server", async () => {
+    apiFetch.mockResolvedValueOnce({ ok: true, status: 200, fromApi: true, data: { report: { id: "r1", reference: "CIR-R1" } } });
+    expect(await repo.addReportNote({ reference: "CIR-R1", text: "  Called the reporter  ", actorName: "A" })).toMatchObject({ ok: true });
+    expect(apiFetch).toHaveBeenCalledWith(expect.objectContaining({ method: "POST", path: "/reports/CIR-R1/timeline", body: { action: "Called the reporter" } }));
+    apiFetch.mockClear();
+    expect(await repo.addReportNote({ reference: "CIR-R1", text: "   ", actorName: "A" })).toMatchObject({ ok: false, conflict: false });
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+
+  it("uses the device store without a server", async () => {
+    mocks.useApi.mockReturnValue(false);
+    expect(await repo.rejectReport(REJECT)).toEqual({ ok: true, report: { id: "local-5" } });
+    expect(device.updateCitizenIncidentStatusMock).toHaveBeenCalledWith(expect.objectContaining({ reference: "CIR-R1", status: "rejected" }));
+    expect(await repo.addReportNote({ reference: "CIR-R1", text: "Note", actorName: "A" })).toEqual({ ok: true, report: { id: "local-7" } });
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+});

@@ -66,6 +66,7 @@ const CITIZEN_STATUS_FLOW: Record<CitizenIncidentStatus, CitizenIncidentStatus |
   in_progress: "resolved",
   resolved: "closed",
   closed: null,
+  rejected: null,
 };
 
 const CITIZEN_STATUS_COLORS: Record<CitizenIncidentStatus, string> = {
@@ -75,6 +76,7 @@ const CITIZEN_STATUS_COLORS: Record<CitizenIncidentStatus, string> = {
   in_progress: "#1565C0",
   resolved: "#388E3C",
   closed: "#9E9E9E",
+  rejected: "#9E9E9E",
 };
 
 const CITIZEN_STATUS_TO_TAB: Record<CitizenIncidentStatus, CrimeStatus> = {
@@ -84,6 +86,7 @@ const CITIZEN_STATUS_TO_TAB: Record<CitizenIncidentStatus, CrimeStatus> = {
   in_progress: "investigating",
   resolved: "closed",
   closed: "closed",
+  rejected: "closed",
 };
 
 function formatIncidentType(type: string) {
@@ -275,7 +278,14 @@ export default function CrimeReportsScreen() {
   function renderCitizenReport(report: CitizenIncidentReceipt) {
     const next = CITIZEN_STATUS_FLOW[report.status];
     return (
-      <View key={report.reference} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      <TouchableOpacity
+        key={report.reference}
+        accessibilityRole="button"
+        accessibilityLabel={`Open citizen report ${report.reference}`}
+        onPress={() => router.push(`/citizen-report/${encodeURIComponent(report.reference)}` as any)}
+        activeOpacity={0.85}
+        style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}
+      >
         <View style={[styles.sevBar, { backgroundColor: CITIZEN_STATUS_COLORS[report.status] }]} />
         <View style={{ flex: 1, gap: 5 }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
@@ -312,7 +322,7 @@ export default function CrimeReportsScreen() {
             </TouchableOpacity>
           )}
         </View>
-      </View>
+      </TouchableOpacity>
     );
   }
 

@@ -432,6 +432,75 @@ export async function appendTimelineEntry(
   return null;
 }
 
+// ── Staff changes that say why they failed ─────────────────────────────────
+// The report detail screen needs more than "not done": a 409 means the report
+// moved on (someone else changed it, or it is already closed), so the screen
+// shows the server's words and loads the report again.
+
+export type StaffChangeResult =
+  | { ok: true; report: CitizenIncidentReceipt }
+  | {
+      ok: false;
+      /** The report has changed since it was shown: load it again. */
+      conflict: boolean;
+      /** Why, in words for the person. */
+      error: string;
+    };
+
+function staffChangeFailure(method: string, api: { status?: number; error: string }): StaffChangeResult {
+  logFailure(method, api.error);
+  return { ok: false, conflict: api.status === 409, error: api.status ? api.error : SERVER_NOT_REACHED };
+}
+
+const NOT_FOUND_ON_DEVICE: StaffChangeResult = { ok: false, conflict: true, error: "This report is no longer on this device." };
+
+/**
+ * Reject a report that is still open. `expectedStatus` is the status the
+ * screen showed: if someone else changed the report meanwhile the server
+ * refuses (409) rather than overwrite what they did.
+ */
+export async function rejectReport(input: {
+  reference: string;
+  expectedStatus: CitizenIncidentStatus;
+  actorName: string;
+  actorAgencyLabel: string;
+}): Promise<StaffChangeResult> {
+  if (!shouldUseApi()) {
+    const report = await updateCitizenIncidentStatusMock({ ...input, status: "rejected" });
+    return report ? { ok: true, report } : NOT_FOUND_ON_DEVICE;
+  }
+  const api = await mobileApiFetch<{ report?: CitizenIncidentReceipt }>({
+    method: "PATCH",
+    path: `/reports/${encodeURIComponent(input.reference)}/status`,
+    body: { status: "rejected", expectedStatus: input.expectedStatus },
+    requireAuth: true,
+  });
+  if (api.ok && api.data.report) return { ok: true, report: api.data.report };
+  return staffChangeFailure("rejectReport", api.ok ? { error: "the answer carried no report" } : api);
+}
+
+/** Add a staff note to a report's timeline. The citizen does not see it. */
+export async function addReportNote(input: {
+  reference: string;
+  text: string;
+  actorName: string;
+}): Promise<StaffChangeResult> {
+  const action = input.text.trim();
+  if (!action) return { ok: false, conflict: false, error: "Write the note first." };
+  if (!shouldUseApi()) {
+    const report = await appendCitizenIncidentTimelineMock({ reference: input.reference, action, actorName: input.actorName });
+    return report ? { ok: true, report } : NOT_FOUND_ON_DEVICE;
+  }
+  const api = await mobileApiFetch<{ report?: CitizenIncidentReceipt }>({
+    method: "POST",
+    path: `/reports/${encodeURIComponent(input.reference)}/timeline`,
+    body: { action },
+    requireAuth: true,
+  });
+  if (api.ok && api.data.report) return { ok: true, report: api.data.report };
+  return staffChangeFailure("addReportNote", api.ok ? { error: "the answer carried no report" } : api);
+}
+
 // Reports left waiting by an earlier visit go out as the app starts: this
 // module is loaded with the app (the incident and theft contexts use it).
 void sendWaitingReports();

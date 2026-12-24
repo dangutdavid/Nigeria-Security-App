@@ -28,6 +28,7 @@ const STATUS_FLOW: Record<CitizenIncidentStatus, CitizenIncidentStatus | null> =
   in_progress: "resolved",
   resolved: "closed",
   closed: null,
+  rejected: null,
 };
 
 type StatusFilter = "all" | CitizenIncidentStatus;

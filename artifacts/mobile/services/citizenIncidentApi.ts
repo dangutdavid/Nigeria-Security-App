@@ -49,7 +49,8 @@ export type CitizenIncidentStatus =
   | "assigned"
   | "in_progress"
   | "resolved"
-  | "closed";
+  | "closed"
+  | "rejected";
 
 export interface CitizenIncidentSubmission {
   incidentType: CitizenIncidentType;
@@ -75,6 +76,8 @@ export interface CitizenIncidentTimelineEntry {
   action: string;
   by: string;
   timestamp: string;
+  /** A staff note: the server keeps it out of what the citizen sees. */
+  internal?: boolean;
 }
 
 export interface CitizenIncidentReceipt extends CitizenIncidentSubmission {
@@ -1024,6 +1027,7 @@ export async function appendCitizenIncidentTimelineMock({
   action: string;
   actorName: string;
 }): Promise<CitizenIncidentReceipt | null> {
+  // Like the server: an entry added here is a staff note.
   const normalized = reference.trim().toUpperCase();
   const reports = await readCitizenIncidentReports();
   const now = new Date().toISOString();
@@ -1040,6 +1044,7 @@ export async function appendCitizenIncidentTimelineMock({
           action,
           by: actorName,
           timestamp: now,
+          internal: true,
         },
       ],
     };
@@ -1058,9 +1063,9 @@ export function formatCitizenIncidentStatus(status: CitizenIncidentStatus): stri
     in_progress: "In Progress",
     resolved: "Resolved",
     closed: "Closed",
+    rejected: "Rejected",
   };
-  // The server can also answer "rejected", which this device never sets itself.
-  return labels[status] ?? (String(status) === "rejected" ? "Rejected" : String(status));
+  return labels[status] ?? String(status);
 }
 
 export function getCitizenStatusMessage(status: CitizenIncidentStatus): string {
@@ -1071,13 +1076,9 @@ export function getCitizenStatusMessage(status: CitizenIncidentStatus): string {
     in_progress: "Responders are currently working on this report.",
     resolved: "This report has been marked as resolved.",
     closed: "This report has been closed. Thank you for helping improve community safety.",
+    rejected: "Your report was reviewed and could not be actioned.",
   };
-  return (
-    messages[status] ??
-    (String(status) === "rejected"
-      ? "Your report was reviewed and could not be actioned."
-      : "Your report is being processed.")
-  );
+  return messages[status] ?? "Your report is being processed.";
 }
 
 export function formatCitizenAgencyLabel(agency: string): string {

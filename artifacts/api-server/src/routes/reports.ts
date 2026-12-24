@@ -242,7 +242,8 @@ router.post("/reports/:id/reassign", async (req, res) => {
   }
 });
 
-// PART 6 — Append a timeline entry: admins, or agency users of the report's agency.
+// PART 6 — Append a staff note to the timeline: admins, or agency users of the
+// report's agency. Notes are for staff; the citizen's tracking leaves them out.
 router.post("/reports/:id/timeline", async (req, res) => {
   const auth = requireCapability(req, res, "report:update_status");
   if (!auth) return;

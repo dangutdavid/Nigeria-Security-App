@@ -114,3 +114,78 @@ export async function uploadReportPhoto(
     clearTimeout(timer);
   }
 }
+
+// ── Viewing a report's photos (staff) ──────────────────────────────────────
+// Staff of the agency handling a report list its evidence and are given a
+// short-lived signed link for each file. The link needs no session, so the
+// same address works for an image on the web and on the phone.
+
+export interface ReportPhoto {
+  id: string;
+  /** Set when the photo is already at hand (the offline demonstration build). */
+  localUri?: string;
+}
+
+export type ReportPhotoList = { ok: true; photos: ReportPhoto[] } | { ok: false; error: string };
+
+interface EvidencePayload {
+  id?: string;
+  kind?: string;
+  mimeType?: string;
+  hasBinary?: boolean;
+}
+
+const SERVER_NOT_REACHED = "The app could not reach the server. Check your connection.";
+
+/** A photo that has its file on the server and that an image view can draw. */
+function isViewablePhoto(item: EvidencePayload): item is EvidencePayload & { id: string } {
+  if (!item.id || !item.hasBinary) return false;
+  if (item.mimeType) return item.mimeType.startsWith("image/");
+  return item.kind === "photo";
+}
+
+/**
+ * The photos attached to a report. Without a server, the photo the report
+ * itself carries (on this device) is the only one there is.
+ */
+export async function listReportPhotos(reference: string, devicePhotoUri?: string): Promise<ReportPhotoList> {
+  if (!shouldUseApi()) {
+    return { ok: true, photos: devicePhotoUri ? [{ id: "device-photo", localUri: devicePhotoUri }] : [] };
+  }
+  const api = await mobileApiFetch<{ evidence?: EvidencePayload[] }>({
+    method: "GET",
+    path: `/reports/${encodeURIComponent(reference)}/evidence`,
+    requireAuth: true,
+  });
+  if (!api.ok) return { ok: false, error: api.status ? api.error : SERVER_NOT_REACHED };
+  const photos = (api.data.evidence ?? []).filter(isViewablePhoto).map((item) => ({ id: item.id }));
+  return { ok: true, photos };
+}
+
+const photoLinks = new Map<string, { url: string; expiresAt: number }>();
+
+/**
+ * The address to load one photo from: a signed link, reused until a minute
+ * before it runs out. `fresh` asks for a new one (after a failed load). Null
+ * when no link could be had.
+ */
+export async function reportPhotoUrl(reference: string, photo: ReportPhoto, fresh = false): Promise<string | null> {
+  if (photo.localUri) return photo.localUri;
+  const key = `${reference}/${photo.id}`;
+  const cached = photoLinks.get(key);
+  if (!fresh && cached && cached.expiresAt - 60000 > Date.now()) return cached.url;
+  const { baseUrl } = getMobileApiConfig();
+  if (!baseUrl) return null;
+  const api = await mobileApiFetch<{ path?: string; expiresAt?: string }>({
+    method: "GET",
+    path: `/reports/${encodeURIComponent(reference)}/evidence/${encodeURIComponent(photo.id)}/download-url`,
+    requireAuth: true,
+  });
+  if (!api.ok || !api.data.path || !api.data.expiresAt) {
+    photoLinks.delete(key);
+    return null;
+  }
+  const url = `${baseUrl}${api.data.path}`;
+  photoLinks.set(key, { url, expiresAt: Date.parse(api.data.expiresAt) });
+  return url;
+}
