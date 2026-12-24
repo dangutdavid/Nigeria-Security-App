@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 
 import { createAuditEvent } from "@/services/auditLogService";
 import {
@@ -678,6 +678,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setSessionEndedListener(() => void sessionLostRef.current());
     return () => setSessionEndedListener(null);
   }, []);
+
+  // A phone that was set up for push notifications is registered again for
+  // whoever now holds the session, so alerts and PIN-reset codes stop going
+  // to the officer who used it before.
+  useEffect(() => {
+    if (!user || !apiSessionEstablished || mfaEnrollmentRequired || Platform.OS === "web") return;
+    // Loaded here, not at the top, to keep the notification modules out of
+    // everything that only needs the sign-in helpers.
+    void (async () => {
+      const [{ getSavedPushToken }, { savePushToken }] = await Promise.all([
+        import("@/services/pushNotificationService"),
+        import("@/services/notificationRepository"),
+      ]);
+      const token = await getSavedPushToken();
+      if (token) await savePushToken(token);
+    })().catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, apiSessionEstablished, mfaEnrollmentRequired]);
 
   // A session check that got no answer (weak signal, server down) is asked
   // again when the app comes back to the front and every half minute, so
