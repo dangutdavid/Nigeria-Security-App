@@ -14,16 +14,16 @@ export function StatusBadge({ type, value, small }: StatusBadgeProps) {
 
   const statusConfig: Record<IncidentStatus, { label: string; bg: string; text: string }> = {
     draft: { label: "Draft", bg: colors.muted, text: colors.mutedForeground },
-    submitted: { label: "Submitted", bg: colors.infoLight, text: colors.info },
-    assigned: { label: "Assigned", bg: colors.warningLight, text: colors.warning },
-    under_review: { label: "Under Review", bg: colors.accentForeground + "20", text: colors.secondary },
-    closed: { label: "Closed", bg: colors.successLight, text: colors.success },
+    submitted: { label: "Submitted", bg: colors.infoLight, text: colors.infoText },
+    assigned: { label: "Assigned", bg: colors.warningLight, text: colors.warningText },
+    under_review: { label: "Under Review", bg: colors.accentForeground + "20", text: colors.secondaryText },
+    closed: { label: "Closed", bg: colors.successLight, text: colors.successText },
   };
 
   const severityConfig: Record<SeverityLevel, { label: string; bg: string; text: string }> = {
     fatal: { label: "Fatal", bg: colors.fatalLight, text: colors.fatal },
-    serious: { label: "Serious", bg: colors.seriousLight, text: colors.serious },
-    minor: { label: "Minor", bg: colors.minorLight, text: colors.minor },
+    serious: { label: "Serious", bg: colors.seriousLight, text: colors.warningText },
+    minor: { label: "Minor", bg: colors.minorLight, text: colors.successText },
     property_only: { label: "Property", bg: colors.propertyLight, text: colors.property },
   };
 

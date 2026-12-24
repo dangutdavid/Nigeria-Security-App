@@ -17,7 +17,7 @@ const colors = {
     secondaryForeground: "#FFFFFF",
 
     muted: "#EDF0F3",
-    mutedForeground: "#6B7A8A",
+    mutedForeground: "#5B6878",
 
     accent: "#FFF8E8",
     accentForeground: "#C8960C",
@@ -37,6 +37,14 @@ const colors = {
     infoForeground: "#FFFFFF",
     infoLight: "#E8F1FD",
 
+    // Status colours dark enough to be read as small text on white or on
+    // their own pale tint (at least 4.5:1). The plain status colours above
+    // stay for fills, icons and bars.
+    warningText: "#B45309",
+    successText: "#1A7A43",
+    secondaryText: "#8A6500",
+    infoText: "#1D5FBF",
+
     border: "#DDE2E7",
     input: "#DDE2E7",
 
@@ -46,7 +54,7 @@ const colors = {
     seriousLight: "#FEF3E2",
     minor: "#27AE60",
     minorLight: "#E8F8EE",
-    property: "#6B7A8A",
+    property: "#5B6878",
     propertyLight: "#EDF0F3",
   },
 
@@ -87,6 +95,12 @@ const colors = {
     info: "#4A9EFF",
     infoForeground: "#FFFFFF",
     infoLight: "#0D1E35",
+
+    // On dark surfaces the plain status colours already read as text.
+    warningText: "#F0932B",
+    successText: "#2ECC71",
+    secondaryText: "#D4A017",
+    infoText: "#4A9EFF",
 
     border: "#253547",
     input: "#253547",
