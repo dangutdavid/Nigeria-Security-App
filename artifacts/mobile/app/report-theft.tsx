@@ -22,6 +22,7 @@ import { useColors } from "@/hooks/useColors";
 import { useTheftReports } from "@/context/TheftReportContext";
 import { shouldUseApi } from "@/services/apiConfig";
 import { dial } from "@/utils/dial";
+import { randomId } from "@/utils/randomId";
 import { notify } from "@/utils/confirm";
 
 const COLORS_LIST = [
@@ -47,6 +48,8 @@ export default function ReportTheftScreen() {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [plate, setPlate] = useState("");
   const [make, setMake] = useState("");
+  // The make typed in when "Other" is chosen.
+  const [otherMake, setOtherMake] = useState("");
   const [model, setModel] = useState("");
   const [color, setColor] = useState("");
   const [year, setYear] = useState("");
@@ -61,6 +64,9 @@ export default function ReportTheftScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [submittedReport, setSubmittedReport] = useState<{ plate: string; id: string } | null>(null);
   const [graceOver, setGraceOver] = useState(false);
+  // One key for this form: sending it again (after a refusal) is the same
+  // police case on the server, not a second one.
+  const formKey = useRef(randomId("theft"));
 
   // addReport saves the report on this phone and returns while the upload to
   // the shared registry is still under way (the context repeats it every
@@ -72,7 +78,7 @@ export default function ReportTheftScreen() {
     ? "sent"
     : !filed || filed.pendingUpload
       ? "waiting"
-      : filed.verified === undefined // only the server sets it
+      : filed.refused || filed.verified === undefined // only the server sets verified
         ? "refused"
         : "sent";
   useEffect(() => {
@@ -108,10 +114,9 @@ export default function ReportTheftScreen() {
         latitude: loc.coords.latitude,
         longitude: loc.coords.longitude,
       });
-      if (geo) {
-        const parts = [geo.street, geo.district, geo.city, geo.region].filter(Boolean);
-        setLocation(parts.join(", "));
-      }
+      // Without an address (always so in a browser) the coordinates stand in.
+      const parts = geo ? [geo.street, geo.district, geo.city, geo.region].filter(Boolean) : [];
+      setLocation(parts.length > 0 ? parts.join(", ") : `${loc.coords.latitude.toFixed(5)}, ${loc.coords.longitude.toFixed(5)}`);
     } catch {
       notify("Location error", "Could not detect your location. Please type it manually.");
     } finally {
@@ -155,6 +160,7 @@ export default function ReportTheftScreen() {
   function validateStep1() {
     if (!plate.trim()) { notify("Required", "Please enter the vehicle registration number."); return false; }
     if (!make.trim()) { notify("Required", "Please select the vehicle make."); return false; }
+    if (make === "Other" && !otherMake.trim()) { notify("Required", "Please type the vehicle make."); return false; }
     if (!color.trim()) { notify("Required", "Please select the vehicle colour."); return false; }
     return true;
   }
@@ -172,7 +178,7 @@ export default function ReportTheftScreen() {
     try {
       const report = await addReport({
         plate: plate.trim().toUpperCase(),
-        make: make.trim(),
+        make: make === "Other" ? otherMake.trim() : make.trim(),
         model: model.trim(),
         color,
         year: year.trim(),
@@ -183,7 +189,7 @@ export default function ReportTheftScreen() {
         longitude,
         reporterName: reporterName.trim() || "Anonymous",
         contactPhone: contactPhone.trim(),
-      });
+      }, formKey.current);
       setGraceOver(false);
       setSubmittedReport({ plate: report.plate, id: report.id });
     } catch {
@@ -197,6 +203,15 @@ export default function ReportTheftScreen() {
     if (!(await dial("112"))) notify("Calling is unavailable", "Dial 112 from your phone.");
   }
 
+  // The police case and the registry entry are sent apart; say what each did.
+  const caseReference = filed?.citizenReportReference;
+  const caseNote =
+    !shouldUseApi() || !filed || filed.caseStatus === "sent"
+      ? null
+      : filed.caseStatus === "refused"
+        ? `The police case could not be opened (${filed.caseReason ?? "refused by the server"}).`
+        : "The police case has not been opened yet. The app keeps sending it, and Track Report shows its reference number once it has gone.";
+
   if (submittedReport && showResult && outcome !== "sent") {
     const refused = outcome === "refused";
     return (
@@ -206,13 +221,21 @@ export default function ReportTheftScreen() {
             <Feather name={refused ? "x-circle" : "clock"} size={48} color="#B45309" />
           </View>
           <Text style={[styles.successTitle, { color: colors.text, textAlign: "center" }]}>
-            {refused ? "Report not sent" : "Saved on this phone. Not sent yet."}
+            {caseReference
+              ? "Police case opened. Not on the list yet."
+              : refused ? "Report not sent" : "Saved on this phone. Not sent yet."}
           </Text>
           <Text style={[styles.successPlate, { color: "#C0392B" }]}>{submittedReport.plate}</Text>
           <Text style={[styles.successSub, { color: colors.mutedForeground }]}>
-            {refused
-              ? "The server did not accept this report, so the police have NOT received it. Check the registration number, shorten any long text, and send it again."
-              : "Your report has NOT reached the police yet. The app keeps trying and sends it by itself when it is open and the connection is back. This screen changes to \"Report Submitted\" when it has gone."}
+            {caseReference
+              ? `The police have your case, reference ${caseReference}. The vehicle is not on the shared stolen-vehicle list yet, so officers checking this plate are not warned. ${
+                  refused
+                    ? "The list did not accept the details: check the registration number, shorten any long text, and send it again."
+                    : "The app keeps trying and adds it by itself when it is open and the connection is back."
+                }`
+              : refused
+                ? "The server did not accept this report, so the police have NOT received it. Check the registration number, shorten any long text, and send it again."
+                : "Your report has NOT reached the police yet. The app keeps trying and sends it by itself when it is open and the connection is back. This screen changes to \"Report Submitted\" when it has gone."}
           </Text>
           <Text style={[styles.successSub, { color: colors.text }]}>
             For a life-threatening emergency, call 112 now.
@@ -246,7 +269,11 @@ export default function ReportTheftScreen() {
           <Text style={[styles.successSub, { color: colors.mutedForeground }]}>
             Police and officers of every agency can see your report now. Once police confirm it, nearby users are alerted, and the alert radius expands over the next few hours to reach more people.
           </Text>
-          {shouldUseApi() && photoUri && !filed?.citizenReportReference ? (
+          {caseNote ? <Text style={[styles.successSub, { color: colors.text }]}>{caseNote}</Text> : null}
+          {shouldUseApi() && photoUri && filed?.photoUpload === "sending" ? (
+            <Text style={[styles.successSub, { color: colors.mutedForeground }]}>Sending your photo...</Text>
+          ) : null}
+          {shouldUseApi() && photoUri && filed?.photoUpload === "failed" ? (
             <Text style={[styles.successSub, { color: colors.text }]}>
               Your photo could not be sent with the report. If the police contact you, give it to them then.
             </Text>
@@ -354,6 +381,9 @@ export default function ReportTheftScreen() {
                 {make === "Other" && (
                   <TextInput
                     style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.muted, marginTop: 8 }]}
+                    value={otherMake}
+                    onChangeText={setOtherMake}
+                    maxLength={40}
                     placeholder="Enter make..."
                     placeholderTextColor={colors.mutedForeground}
                   />

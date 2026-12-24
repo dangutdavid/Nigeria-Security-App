@@ -89,6 +89,17 @@ function TheftCard({
         )}
       </View>
 
+      {report.mine && (report.pendingUpload || report.refused) && (
+        <View style={styles.reporterRow}>
+          <Feather name="alert-circle" size={12} color="#B45309" />
+          <Text style={[styles.reporterText, { color: "#B45309" }]}>
+            {report.refused
+              ? "Not accepted by the registry. Only this phone shows it."
+              : "Not sent yet. Only this phone shows it."}
+          </Text>
+        </View>
+      )}
+
       {report.verified === false && (
         <View style={styles.reporterRow}>
           <Feather name="clock" size={12} color={colors.mutedForeground} />
@@ -155,7 +166,17 @@ export default function TheftAlertsScreen() {
     requestLocationPermission,
     updateReportStatus,
     canManageReports,
+    loadFailed,
+    lastUpdatedAt,
+    refresh,
   } = useTheftReports();
+  const [retrying, setRetrying] = useState(false);
+
+  async function retry() {
+    setRetrying(true);
+    await refresh();
+    setRetrying(false);
+  }
 
   async function setStatus(id: string, status: "recovered" | "false_alarm") {
     if (!(await updateReportStatus(id, status))) {
@@ -246,6 +267,23 @@ export default function TheftAlertsScreen() {
         </TouchableOpacity>
       )}
 
+      {loadFailed && (
+        <View style={[styles.locBanner, { backgroundColor: "#FDECEA", borderColor: "#C0392B" }]}>
+          <Feather name="wifi-off" size={16} color="#C0392B" />
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.locBannerTitle, { color: "#8E1B10" }]}>Could not load alerts</Text>
+            <Text style={[styles.locBannerSub, { color: "#8E1B10" }]}>
+              {lastUpdatedAt
+                ? `Showing the list from ${new Date(lastUpdatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. It may be out of date.`
+                : "The list below may be missing alerts."}
+            </Text>
+          </View>
+          <TouchableOpacity onPress={() => void retry()} disabled={retrying} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+            <Text style={[styles.locBannerTitle, { color: "#C0392B" }]}>{retrying ? "Loading..." : "Try Again"}</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
       <FlatList
         data={userLocation ? nearbyAlerts : reports.filter((r) => r.status === "active").map((r) => ({
           ...r,
@@ -259,9 +297,11 @@ export default function TheftAlertsScreen() {
         ListEmptyComponent={
           <View style={styles.empty}>
             <Feather name="check-circle" size={40} color={colors.border} />
-            <Text style={[styles.emptyTitle, { color: colors.text }]}>No Active Alerts</Text>
+            <Text style={[styles.emptyTitle, { color: colors.text }]}>{loadFailed ? "Alerts Not Loaded" : "No Active Alerts"}</Text>
             <Text style={[styles.emptySub, { color: colors.mutedForeground }]}>
-              {locationPermission === "granted"
+              {loadFailed
+                ? "The alerts could not be loaded, so this does not mean there are none. Try again."
+                : locationPermission === "granted"
                 ? "No stolen vehicles reported near your location right now."
                 : "Enable location to see nearby alerts."}
             </Text>
