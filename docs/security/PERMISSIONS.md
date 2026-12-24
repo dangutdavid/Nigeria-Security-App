@@ -72,6 +72,16 @@ Additional gates:
 - **Report references** carry 8 random characters, and lookups by reference
   are rate-limited per address (`REFERENCE_LOOKUP_RATE_MAX`, 120 per 10
   minutes). The public tracking view names the agency, not the officer.
+- **Staff notes** (`POST /api/reports/:id/timeline`) are staff-only: the
+  citizen's tracking view, public timeline and data export leave them out,
+  and they stay out after an erasure. A note sent with a status change is
+  shown to the citizen, so nothing private belongs there.
+- **Erasure** (`privacy:erase`, `POST /api/admin/privacy/citizen-reports/:reference/erase`)
+  needs a reason, removes the description, location, plate, photos, staff
+  names and notes and the device link, and is audited. Citizens' requests
+  appear to administrators as "Erasure requested" privacy audit events.
+- **Photos** are fetched through signed links that expire after 15 minutes
+  (`GET …/evidence/:id/download-url`); the photo list needs a staff session.
 - **Evidence** is written once, checked against its declared type, limited to
   20 items per report, and attached only by the submitter or the agency
   holding the case.
