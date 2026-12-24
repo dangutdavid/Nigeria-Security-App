@@ -63,6 +63,8 @@ export interface NotificationStore {
   unreadCount(filter: NotificationFilterInput): Promise<number>;
   savePushToken(input: Omit<PushTokenRecord, "createdAt">): Promise<PushTokenRecord>;
   listPushTokens(filter: { userId?: string; agency?: string }): Promise<PushTokenRecord[]>;
+  /** Erasure: remove every notification about one report; returns how many. */
+  deleteByReport(reference: string): Promise<number>;
 }
 
 function nowIso(): string {
@@ -157,6 +159,13 @@ class InMemoryNotificationStore implements NotificationStore {
     const record: PushTokenRecord = { ...input, createdAt: nowIso() };
     this.tokens.push(record);
     return record;
+  }
+
+  async deleteByReport(reference: string): Promise<number> {
+    const before = this.notifications.length;
+    const ref = reference.toUpperCase();
+    this.notifications = this.notifications.filter((n) => n.reportReference?.toUpperCase() !== ref);
+    return before - this.notifications.length;
   }
 
   async listPushTokens(filter: { userId?: string; agency?: string }): Promise<PushTokenRecord[]> {
@@ -314,6 +323,14 @@ class DrizzleNotificationStore implements NotificationStore {
     };
   }
 
+  async deleteByReport(reference: string): Promise<number> {
+    const rows = await this.db
+      .delete(citizenNotifications)
+      .where(sql`upper(${citizenNotifications.reportReference}) = upper(${reference})`)
+      .returning({ id: citizenNotifications.id });
+    return rows.length;
+  }
+
   async listPushTokens(filter: { userId?: string; agency?: string }): Promise<PushTokenRecord[]> {
     const conditions: SQL[] = [];
     if (filter.userId) conditions.push(eq(pushTokens.userId, filter.userId));
@@ -364,6 +381,7 @@ export const notificationStore: NotificationStore = {
   unreadCount: (filter) => baseNotificationStore.unreadCount(filter),
   savePushToken: (input) => baseNotificationStore.savePushToken(input),
   listPushTokens: (filter) => baseNotificationStore.listPushTokens(filter),
+  deleteByReport: (reference) => baseNotificationStore.deleteByReport(reference),
 };
 
 // ---- Report event hooks (PART 5) ----------------------------------------------

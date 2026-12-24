@@ -240,12 +240,19 @@ router.put(
       }
       const storageKey = `${record.reportId}/${record.id}`;
       await evidenceStorage.put(storageKey, body);
-      const updated = await evidenceStore.attachBinary(record.id, {
-        storageKey,
-        mimeType,
-        sizeBytes: body.length,
-        checksum,
-      });
+      let updated: EvidenceRecord | undefined;
+      try {
+        updated = await evidenceStore.attachBinary(record.id, {
+          storageKey,
+          mimeType,
+          sizeBytes: body.length,
+          checksum,
+        });
+      } catch (error) {
+        // No row points at the file, so it must not stay behind.
+        await evidenceStorage.delete(storageKey).catch(() => undefined);
+        throw error;
+      }
       const auth = getAuth(req);
       recordAuditEvent({
         type: "evidence",

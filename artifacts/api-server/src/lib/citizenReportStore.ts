@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { and, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import {
   citizenReports,
   getDb,
@@ -122,7 +122,7 @@ export function anonymizedFields(record: Pick<CitizenReportRecord, "timeline">, 
     photoUri: undefined,
     clientId: undefined,
     timeline: [
-      ...record.timeline.map((e) => ({ id: e.id, action: e.action.length > 60 ? "Update" : e.action, by: "redacted", timestamp: e.timestamp })),
+      ...record.timeline.map(redactedEntry),
       { id: randomUUID(), action: `Personal data removed (${reason})`, by: "system", timestamp: at },
     ] as CitizenReportTimelineEntry[],
   };
@@ -213,9 +213,31 @@ export function toPublicReportPayload(report: CitizenReportRecord) {
 }
 
 export function publicTimeline(report: CitizenReportRecord): CitizenReportTimelineEntry[] {
-  return report.timeline.map((entry) =>
-    entry.by === "Citizen" || !entry.by ? entry : { ...entry, by: "Agency", action: entry.action.split(entry.by).join("The agency") },
-  );
+  return report.timeline.map((entry) => {
+    if (entry.by === "Citizen" || entry.by === "system" || !entry.by) return entry;
+    // Entries of reports erased before names were stripped on erasure still
+    // carry the officer's name in the text; reduce them the same way.
+    if (entry.by === "redacted") return redactedEntry(entry);
+    return { ...entry, by: "Agency", action: entry.action.split(entry.by).join("The agency") };
+  });
+}
+
+/**
+ * A timeline entry with nothing personal left: the citizen's own submission
+ * and system entries are kept, a status change or reassignment keeps only what
+ * happened (no officer, no note), and any other entry, such as a free-text
+ * note, becomes a plain "Update".
+ */
+function redactedEntry(entry: CitizenReportTimelineEntry): CitizenReportTimelineEntry {
+  const base = { id: entry.id, timestamp: entry.timestamp };
+  if (entry.by === "Citizen" && entry.action === "Citizen report submitted") return { ...base, action: entry.action, by: "Citizen" };
+  if (entry.by === "system") return { ...base, action: entry.action, by: "system" };
+  // The labels of STATUS_LABELS.
+  const status = entry.action.match(/^.*? marked report (Submitted|Triaged|Assigned|In Progress|Resolved|Closed|Rejected)(?::.*)?$/s);
+  if (status) return { ...base, action: `The agency marked report ${status[1]}`, by: "Agency" };
+  const moved = entry.action.match(/^.*? reassigned report from ([A-Za-z0-9_ -]{1,40}) to ([A-Za-z0-9_ -]{1,40})$/);
+  if (moved) return { ...base, action: `The agency reassigned report from ${moved[1]} to ${moved[2]}`, by: "Agency" };
+  return { ...base, action: "Update", by: "Agency" };
 }
 
 export function agencyDashboardMetrics(reports: CitizenReportRecord[]): AgencyDashboardMetrics {
@@ -601,6 +623,29 @@ class DrizzleCitizenReportStore implements CitizenReportStore {
     return metrics;
   }
 
+  /**
+   * Add one entry to the timeline in the database itself, so two changes made
+   * at the same moment both keep their entry (a read-modify-write of the whole
+   * array would let the later write drop the earlier one). An erased report
+   * takes no new entries: that would put names back into its history.
+   */
+  private async appendEntry(
+    reportId: string,
+    entry: CitizenReportTimelineEntry,
+    changes: Partial<typeof citizenReports.$inferInsert> = {},
+  ): Promise<CitizenReportRecord | undefined> {
+    const [row] = await this.db
+      .update(citizenReports)
+      .set({
+        ...changes,
+        timeline: sql`coalesce(${citizenReports.timeline}, '[]'::jsonb) || ${JSON.stringify([entry])}::jsonb`,
+        updatedAt: sql`now()`,
+      })
+      .where(and(eq(citizenReports.id, reportId), ne(citizenReports.description, ANONYMIZED_TEXT)))
+      .returning();
+    return row ? mapRow(row) : undefined;
+  }
+
   async updateStatus(
     idOrReference: string,
     status: ReportStatus,
@@ -609,13 +654,7 @@ class DrizzleCitizenReportStore implements CitizenReportStore {
   ): Promise<CitizenReportRecord | undefined> {
     const report = await this.findByIdOrReference(idOrReference);
     if (!report) return undefined;
-    const timeline = [...report.timeline, statusTimelineEntry(report, status, note, actorName)];
-    const [row] = await this.db
-      .update(citizenReports)
-      .set({ status, timeline, updatedAt: sql`now()` })
-      .where(eq(citizenReports.id, report.id))
-      .returning();
-    return row ? mapRow(row) : undefined;
+    return this.appendEntry(report.id, statusTimelineEntry(report, status, note, actorName), { status });
   }
 
   async reassign(
@@ -625,13 +664,9 @@ class DrizzleCitizenReportStore implements CitizenReportStore {
   ): Promise<CitizenReportRecord | undefined> {
     const report = await this.findByIdOrReference(idOrReference);
     if (!report) return undefined;
-    const timeline = [...report.timeline, reassignTimelineEntry(report, targetAgency, actorName)];
-    const [row] = await this.db
-      .update(citizenReports)
-      .set({ assignedAgency: targetAgency, timeline, updatedAt: sql`now()` })
-      .where(eq(citizenReports.id, report.id))
-      .returning();
-    return row ? mapRow(row) : undefined;
+    return this.appendEntry(report.id, reassignTimelineEntry(report, targetAgency, actorName), {
+      assignedAgency: targetAgency,
+    });
   }
 
   async appendTimeline(
@@ -641,39 +676,34 @@ class DrizzleCitizenReportStore implements CitizenReportStore {
   ): Promise<CitizenReportRecord | undefined> {
     const report = await this.findByIdOrReference(idOrReference);
     if (!report) return undefined;
-    const timeline = [
-      ...report.timeline,
-      { id: randomUUID(), action, by: actorName ?? "Agency", timestamp: nowIso() },
-    ];
-    const [row] = await this.db
-      .update(citizenReports)
-      .set({ timeline, updatedAt: sql`now()` })
-      .where(eq(citizenReports.id, report.id))
-      .returning();
-    return row ? mapRow(row) : undefined;
+    return this.appendEntry(report.id, { id: randomUUID(), action, by: actorName ?? "Agency", timestamp: nowIso() });
   }
 
   async anonymize(id: string, reason: string): Promise<CitizenReportRecord | undefined> {
-    const [row] = await this.db.select().from(citizenReports).where(eq(citizenReports.id, id)).limit(1);
-    if (!row) return undefined;
-    const f = anonymizedFields(mapRow(row), reason);
-    await this.db
-      .update(citizenReports)
-      .set({
-        description: f.description,
-        location: f.location,
-        address: null,
-        latitude: null,
-        longitude: null,
-        accuracy: null,
-        vehicleRegistration: null,
-        photoUri: null,
-        clientId: null,
-        timeline: f.timeline,
-        updatedAt: new Date(),
-      })
-      .where(eq(citizenReports.id, id));
-    return { ...mapRow(row), ...f };
+    // Lock the row while the redacted timeline is built from it, so an entry
+    // added at the same moment cannot be lost or written back unredacted.
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx.select().from(citizenReports).where(eq(citizenReports.id, id)).limit(1).for("update");
+      if (!row) return undefined;
+      const f = anonymizedFields(mapRow(row), reason);
+      await tx
+        .update(citizenReports)
+        .set({
+          description: f.description,
+          location: f.location,
+          address: null,
+          latitude: null,
+          longitude: null,
+          accuracy: null,
+          vehicleRegistration: null,
+          photoUri: null,
+          clientId: null,
+          timeline: f.timeline,
+          updatedAt: new Date(),
+        })
+        .where(eq(citizenReports.id, id));
+      return { ...mapRow(row), ...f };
+    });
   }
 }
 

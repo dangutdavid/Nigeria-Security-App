@@ -19,6 +19,23 @@ describe("citizen report lifecycle", () => {
     expect(after.withCoordinates).toBe(before.withCoordinates + 1);
   });
 
+  it("keeps every timeline entry when several are added at the same moment", async () => {
+    const { reference } = await submitReport();
+    const officer = await loginAs("FO-001");
+    const results = await Promise.all(
+      [1, 2, 3, 4, 5, 6].map((n) =>
+        request(app)
+          .post(`/api/reports/${reference}/timeline`)
+          .set("Authorization", `Bearer ${officer}`)
+          .send({ action: `concurrent note ${n}` }),
+      ),
+    );
+    for (const res of results) expect(res.status).toBe(200);
+    const detail = await request(app).get(`/api/reports/${reference}`).set("Authorization", `Bearer ${officer}`);
+    const actions = (detail.body.report.timeline as Array<{ action: string }>).map((e) => e.action);
+    for (const n of [1, 2, 3, 4, 5, 6]) expect(actions).toContain(`concurrent note ${n}`);
+  });
+
   it("submits, tracks, updates status, reassigns, and appends timeline", async () => {
     const { reference } = await submitReport();
     expect(reference).toMatch(/^CIR-/);

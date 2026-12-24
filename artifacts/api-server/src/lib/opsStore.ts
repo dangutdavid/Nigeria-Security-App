@@ -1,10 +1,11 @@
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import {
   getDb,
   isDbConfigured,
   tenants,
   users,
   cases,
+  referrals,
 } from "@workspace/db";
 import type { AuthClaims } from "./auth";
 import type { CitizenReportRecord } from "./citizenReportStore";
@@ -132,12 +133,10 @@ export async function ensureCaseForReport(
       tenantId: tenant.id,
       status: report.status,
       title: report.incidentType,
-      description: report.description,
-      location: {
-        address: report.address ?? report.location,
-        latitude: report.latitude ?? undefined,
-        longitude: report.longitude ?? undefined,
-      },
+      // No copy of the citizen's words or position: the report itself holds
+      // them, and erasure would otherwise have to find them here too.
+      description: `Citizen report ${report.reference}`,
+      location: {},
       payload: { citizenReportId: report.id },
     })
     .onConflictDoNothing({ target: cases.reference })
@@ -150,4 +149,24 @@ export async function ensureCaseForReport(
     .limit(1);
   if (!raced) throw new Error(`Failed to ensure case for report ${report.reference}`);
   return raced;
+}
+
+/**
+ * Erasure: remove what case mirrors of a citizen report and their referrals
+ * may hold about the citizen (older mirrors copied the description and
+ * position; a referral reason may quote them).
+ */
+export async function clearCaseCopies(reference: string): Promise<void> {
+  const db = opsDb();
+  if (!db) return;
+  const mirrored = await db
+    .update(cases)
+    .set({ description: `Citizen report ${reference}`, location: {}, updatedAt: new Date() })
+    .where(eq(cases.reference, reference))
+    .returning({ id: cases.id });
+  if (mirrored.length === 0) return;
+  await db
+    .update(referrals)
+    .set({ reason: "[removed]", notes: [], updatedAt: new Date() })
+    .where(inArray(referrals.caseId, mirrored.map((row) => row.id)));
 }

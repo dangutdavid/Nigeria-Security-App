@@ -55,6 +55,37 @@ describe("citizen data-subject rights", () => {
   });
 });
 
+describe("erasure leaves nothing personal behind", () => {
+  it("strips officer names and notes, and removes the report's notifications", async () => {
+    const clientId = uid();
+    const { reference } = await submitReport({ clientId, emergencyLevel: "high", location: "14 Erasure Close, Jos" });
+    const officer = await loginAs("FO-001");
+    const bearer = { Authorization: `Bearer ${officer}` };
+    expect((await request(app).patch(`/api/reports/${reference}/status`).set(bearer).send({ status: "triaged" })).status).toBe(200);
+    expect((await request(app).post(`/api/reports/${reference}/timeline`).set(bearer).send({ action: "Called Ada Obi 0803" })).status).toBe(200);
+
+    const exported = await request(app).post("/api/privacy/citizen-reports/export").send({ reference, clientId });
+    expect(exported.status).toBe(200);
+    const officerName = (await request(app).get("/api/auth/me").set(bearer)).body.user?.name as string | undefined;
+    if (officerName) expect(JSON.stringify(exported.body)).not.toContain(officerName);
+
+    const admin = await loginAs("ADMIN-001");
+    const erased = await request(app).post(`/api/admin/privacy/citizen-reports/${reference}/erase`).set("Authorization", `Bearer ${admin}`).send({ reason: "erasure request #2" });
+    expect(erased.status).toBe(200);
+
+    const tracked = await request(app).get(`/api/citizen-reports/track/${reference}`);
+    const text = JSON.stringify(tracked.body);
+    expect(text).not.toContain("Ada Obi");
+    if (officerName) expect(text).not.toContain(officerName);
+    expect(text).toContain("The agency marked report Triaged");
+    const timeline = tracked.body.report.timeline as Array<{ action: string; by: string }>;
+    expect(timeline[0]).toMatchObject({ action: "Citizen report submitted", by: "Citizen" });
+
+    const notes = await request(app).get(`/api/notifications?agency=frsc`).set(bearer);
+    expect(JSON.stringify(notes.body)).not.toContain(reference);
+  });
+});
+
 describe("staff right of access", () => {
   it("exports the signed-in user's own account and activity", async () => {
     const token = await loginAs("NPF-CMD");

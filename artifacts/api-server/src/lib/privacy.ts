@@ -1,12 +1,12 @@
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { runAsSystem, setScopedLookup } from "@workspace/db";
 import { auditStore, recordAuditEvent } from "./auditStore";
-import { citizenReportStore, type CitizenReportRecord } from "./citizenReportStore";
+import { citizenReportStore, toPublicReportPayload, type CitizenReportRecord } from "./citizenReportStore";
 import { evidenceStorage } from "./evidenceStorage";
 import { evidenceStore } from "./evidenceStore";
+import { clearCaseCopies } from "./opsStore";
 import { notificationStore } from "./notificationStore";
 import { stolenVehicleStore } from "./stolenVehicleStore";
-import { logger } from "./logger";
 
 /**
  * Data-subject rights for citizens (GDPR Arts. 15/17/20, NDPA ss.34-36,
@@ -34,8 +34,10 @@ export async function buildCitizenExport(report: CitizenReportRecord) {
   return {
     exportedAt: new Date().toISOString(),
     controller: "Nigeria Safety & Security platform (see privacy notice for the data protection officer)",
-    report,
-    evidence: evidence.map(({ storageKey: _storageKey, ...meta }) => meta),
+    // What the citizen may see of their own report: the tracker's view (the
+    // agency named in place of its officers) plus the device id they hold.
+    report: { ...toPublicReportPayload(report), clientId: report.clientId },
+    evidence: evidence.map(({ storageKey: _storageKey, uploadedBy: _uploadedBy, ...meta }) => meta),
   };
 }
 
@@ -75,17 +77,19 @@ export async function requestCitizenErasure(report: CitizenReportRecord, reason:
  * retention job. Irreversible.
  */
 export async function eraseCitizenReport(report: CitizenReportRecord, reason: string): Promise<{ evidenceDeleted: number }> {
-  const removed = await evidenceStore.deleteByReport(report.id);
-  for (const item of removed) {
-    if (!item.storageKey) continue;
-    try {
-      await evidenceStorage.delete(item.storageKey);
-    } catch (err) {
-      logger.error({ err, evidenceId: item.id }, "Evidence binary deletion failed — retry via retention job");
-    }
+  // Files first, rows after: if the object store fails, the rows still point
+  // at the files, the report is not yet anonymised, and the whole erasure
+  // fails so that it is retried (by the administrator or the retention job)
+  // instead of leaving files that nothing refers to.
+  const evidence = await evidenceStore.listByReport(report.id);
+  for (const item of evidence) {
+    if (item.storageKey) await evidenceStorage.delete(item.storageKey);
   }
+  const removed = await evidenceStore.deleteByReport(report.id);
+  await notificationStore.deleteByReport(report.reference);
   await citizenReportStore.anonymize(report.id, reason);
   await stolenVehicleStore.clearPersonalData(report.reference);
+  await clearCaseCopies(report.reference);
   return { evidenceDeleted: removed.length };
 }
 
