@@ -1,9 +1,6 @@
-import { Feather } from "@expo/vector-icons";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { useRouter } from "expo-router";
 import React from "react";
-import { Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useColors } from "@/hooks/useColors";
 
 /**
@@ -70,8 +67,6 @@ const SECTIONS: Array<{ title: string; body: string[] }> = [
 
 export default function PrivacyScreen() {
   const colors = useColors();
-  const insets = useSafeAreaInsets();
-  const router = useRouter();
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
     <ScreenHeader title="How We Use Your Information" />

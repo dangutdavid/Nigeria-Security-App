@@ -60,7 +60,7 @@ export default function PatrolLogScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user } = useAuth();
-  const { activeSession, sessions, startDuty, endDuty, setBreak, addEncounter, isOnDuty } = usePatrol();
+  const { activeSession, sessions, startDuty, endDuty, setBreak, addEncounter } = usePatrol();
 
   const agencyPrimary = AGENCIES.find((a) => a.id === user?.agency)?.primaryColor ?? baseColors.primary;
   const colors = { ...baseColors, primary: agencyPrimary };
@@ -86,7 +86,7 @@ export default function PatrolLogScreen() {
   const [encounterDesc, setEncounterDesc] = useState("");
   const [encounterPlate, setEncounterPlate] = useState("");
   const [tab, setTab] = useState<"active" | "history">("active");
-  const [tick, setTick] = useState(0);
+  const [, setTick] = useState(0);
   const [selectedSession, setSelectedSession] = useState<(typeof sessions)[number] | null>(null);
 
   useEffect(() => {

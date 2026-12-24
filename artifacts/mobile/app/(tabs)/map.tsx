@@ -104,8 +104,6 @@ export default function MapScreen() {
     return Object.values(map).sort((a, b) => b.total - a.total).slice(0, 8);
   }, [incidents]);
 
-  const maxTotal = stateStats.length > 0 ? stateStats[0].total : 1;
-
   useFocusEffect(
     useCallback(() => {
       void listReportsByAgency("frsc").then(setCitizenReports);
@@ -222,8 +220,7 @@ export default function MapScreen() {
             {showHeatmap && (
               <View style={styles.heatmapBody}>
                 {stateStats.map((ss) => {
-                  const barWidth = ss.total / maxTotal;
-                  return (
+                                    return (
                     <View key={ss.state} style={styles.heatmapRow}>
                       <Text style={[styles.heatmapState, { color: colors.text }]} numberOfLines={1}>
                         {ss.state}
@@ -233,7 +230,6 @@ export default function MapScreen() {
                           {SEVERITY_ORDER.map((sev) => {
                             const count = ss[sev as keyof StateStats] as number;
                             if (!count) return null;
-                            const segWidth = (count / ss.total) * barWidth;
                             return (
                               <View
                                 key={sev}

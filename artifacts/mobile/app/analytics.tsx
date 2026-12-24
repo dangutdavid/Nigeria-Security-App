@@ -93,7 +93,6 @@ function WeeklyTrend({
 
       <View style={trendStyles.chart}>
         {days.map((day, idx) => {
-          const barH = Math.round((day.count / maxCount) * TREND_HEIGHT);
           return (
             <View key={idx} style={trendStyles.col}>
               {day.count > 0 ? (
@@ -325,10 +324,6 @@ export default function AnalyticsScreen() {
   const totalCasualties = filteredIncidents.reduce((sum, i) => sum + i.victims.length, 0);
   const fatalVictims = filteredIncidents.reduce(
     (sum, i) => sum + i.victims.filter((v) => v.condition === "fatal").length,
-    0
-  );
-  const seriousVictims = filteredIncidents.reduce(
-    (sum, i) => sum + i.victims.filter((v) => v.condition === "critical" || v.condition === "injured").length,
     0
   );
   const hasFilters =

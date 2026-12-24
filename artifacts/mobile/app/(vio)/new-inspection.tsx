@@ -56,7 +56,7 @@ export default function NewInspectionScreen() {
   const [chassisNumber, setChassisNumber] = useState("");
 
   const [itemStatuses, setItemStatuses] = useState<Record<string, ItemStatus>>({});
-  const [itemNotes, setItemNotes] = useState<Record<string, string>>({});
+  const [itemNotes] = useState<Record<string, string>>({});
 
   const [defectNotes, setDefectNotes] = useState("");
   const [saving, setSaving] = useState(false);

@@ -430,6 +430,7 @@ export function TheftReportProvider({
         },
       );
     } catch {
+      // No position (access refused or no fix): nearby alerts are not shown.
     }
   }
 

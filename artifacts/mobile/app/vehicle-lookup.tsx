@@ -1,7 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -74,7 +74,6 @@ export default function VehicleLookupScreen() {
   const [loading, setLoading] = useState(false);
   const [logged, setLogged] = useState(false);
   const [recentPlates, setRecentPlates] = useState<string[]>([]);
-  const inputRef = useRef<TextInput>(null);
 
   const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
   const bottomPad = insets.bottom + (Platform.OS === "web" ? 34 : 20);

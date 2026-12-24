@@ -1,6 +1,5 @@
 import { Feather } from "@expo/vector-icons";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -43,7 +42,6 @@ function statusOf(expiry: string, colors: ReturnType<typeof useColors>): { text:
 export default function RenewalsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const router = useRouter();
   const [renewals, setRenewals] = useState<Renewal[]>([]);
   const [kind, setKind] = useState<RenewalKind>(RENEWAL_KINDS[0]);
   const [note, setNote] = useState("");

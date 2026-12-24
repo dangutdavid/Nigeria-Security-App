@@ -10,7 +10,6 @@ import { useColors } from "@/hooks/useColors";
 import { nativeMapAvailable } from "@/utils/mapsAvailable";
 import {
   CitizenIncidentReceipt,
-  formatCitizenIncidentStatus,
   getCitizenReportLocationText,
   hasCitizenReportCoordinates,
 } from "@/services/citizenIncidentApi";

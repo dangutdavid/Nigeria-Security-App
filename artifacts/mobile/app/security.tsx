@@ -14,7 +14,6 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { QrCode } from "@/components/QrCode";
 import { useAgency } from "@/context/AgencyContext";
 import { routeForUser, useAuth } from "@/context/AuthContext";
@@ -46,7 +45,6 @@ type Flow =
 
 export default function SecurityScreen() {
   const colors = useColors();
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user, mfaEnrollmentRequired, markMfaEnrolled } = useAuth();
   const { getAgencyById } = useAgency();

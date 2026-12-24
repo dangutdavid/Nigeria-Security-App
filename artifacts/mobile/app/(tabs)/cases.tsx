@@ -2,7 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as Location from "expo-location";
 import { useFocusEffect, useRouter, useLocalSearchParams } from "expo-router";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -17,7 +17,7 @@ import {
   RefreshControl,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useIncidents, IncidentStatus, SeverityLevel, groupProbableCauses } from "@/context/IncidentContext";
+import { useIncidents, IncidentStatus, SeverityLevel } from "@/context/IncidentContext";
 import { useAuth } from "@/context/AuthContext";
 import { confirmAction, notifyNotSaved } from "@/utils/confirm";
 import { useColors } from "@/hooks/useColors";
@@ -40,22 +40,6 @@ import { listReportsPage, updateReportStatus } from "@/services/reportRepository
 // Filter config
 // ---------------------------------------------------------------------------
 type StatusFilterValue = IncidentStatus | "all" | "open";
-
-const STATUS_FILTERS: Array<{ label: string; value: StatusFilterValue }> = [
-  { label: "All", value: "all" },
-  { label: "Open", value: "open" },
-  { label: "Submitted", value: "submitted" },
-  { label: "Assigned", value: "assigned" },
-  { label: "Review", value: "under_review" },
-  { label: "Closed", value: "closed" },
-];
-
-const SEVERITY_FILTERS: Array<{ label: string; value: SeverityLevel | "all" }> = [
-  { label: "All", value: "all" },
-  { label: "Fatal", value: "fatal" },
-  { label: "Serious", value: "serious" },
-  { label: "Minor", value: "minor" },
-];
 
 const CITIZEN_TYPE_LABELS: Record<string, string> = {
   road_crash: "Road Crash",

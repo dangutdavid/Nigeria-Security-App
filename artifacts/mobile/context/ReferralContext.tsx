@@ -368,11 +368,6 @@ export function ReferralProvider({ children }: { children: React.ReactNode }) {
     setReferrals([]);
   });
 
-  const persist = useCallback((next: Referral[]) => {
-    setReferrals(next);
-    void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-  }, []);
-
   const addReferral = useCallback(
     async (input: AddReferralInput): Promise<Referral> => {
       const createdAt = new Date().toISOString();

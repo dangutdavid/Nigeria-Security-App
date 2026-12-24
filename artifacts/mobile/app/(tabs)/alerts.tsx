@@ -5,7 +5,6 @@ import React, { useCallback, useMemo, useState } from "react";
 import {
   FlatList,
   Platform,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -18,7 +17,7 @@ import { dismissAlerts, markAlertsRead, useAlertMarks } from "@/hooks/useAlertMa
 import { buildAlerts } from "@/utils/frscAlerts";
 import { useAuth } from "@/context/AuthContext";
 import { useIncidents } from "@/context/IncidentContext";
-import { formatMinutesAgo, getAlertRadiusKm, useTheftReports } from "@/context/TheftReportContext";
+import { formatMinutesAgo, useTheftReports } from "@/context/TheftReportContext";
 
 const ALERT_ICONS: Record<string, string> = {
   assignment: "user-check",
@@ -41,7 +40,7 @@ export default function AlertsScreen() {
   const { user } = useAuth();
   const { incidents } = useIncidents();
   const router = useRouter();
-  const { nearbyAlerts, reports: theftReports, locationPermission, requestLocationPermission } = useTheftReports();
+  const { nearbyAlerts, reports: theftReports, locationPermission } = useTheftReports();
   const { dismissed, read: readIds } = useAlertMarks();
   const [unreadOnly, setUnreadOnly] = useState(false);
 

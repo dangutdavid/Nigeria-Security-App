@@ -18,7 +18,6 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
 import {
-  getProbableCauseLibrary,
   groupProbableCauses,
   IncidentStatus,
   IncidentType,

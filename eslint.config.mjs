@@ -1,7 +1,6 @@
-// Flat ESLint config. Scope is deliberate: lint the server (the internet-facing
-// trust boundary) and build/support scripts, where logic smells and insecure
-// patterns matter most. The Expo app and the throwaway mockup sandbox are left
-// to their own toolchains (React Native / Vite) to keep this signal high.
+// Flat ESLint config: the server (the internet-facing trust boundary), the
+// Expo app, and build/support scripts. The throwaway mockup sandbox is left to
+// its own toolchain (Vite).
 //
 // Typecheck catches type errors; ESLint here catches what types can't —
 // floating promises, unsafe RegExp/child_process/fs usage (eslint-plugin-security),
@@ -9,6 +8,7 @@
 import js from "@eslint/js";
 import tseslint from "typescript-eslint";
 import security from "eslint-plugin-security";
+import reactHooks from "eslint-plugin-react-hooks";
 import globals from "globals";
 
 export default tseslint.config(
@@ -21,7 +21,8 @@ export default tseslint.config(
       "**/.expo/**",
       "**/coverage/**",
       ".dev-stack/**",
-      "artifacts/mobile/**",
+      // Runtime files another local tool keeps (git-ignored, never in CI).
+      ".github/modernize/**",
       "artifacts/mockup-sandbox/**",
       "lib/api-zod/**",
       "lib/api-client-react/**",
@@ -36,6 +37,27 @@ export default tseslint.config(
     // Build/support scripts run under Node — give them Node globals.
     files: ["**/*.mjs", "**/*.cjs", "**/build.*"],
     languageOptions: { globals: { ...globals.node } },
+  },
+  {
+    // The Expo app (web and phone). Hooks rules catch hooks called conditionally
+    // and effects that read stale values; the React Compiler rules in the
+    // plugin's newer presets are not turned on.
+    files: ["artifacts/mobile/**/*.{ts,tsx,js}"],
+    plugins: { "react-hooks": reactHooks },
+    languageOptions: { globals: { ...globals.browser, ...globals.node } },
+    rules: {
+      "react-hooks/rules-of-hooks": "error",
+      "react-hooks/exhaustive-deps": "warn",
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrors: "none" },
+      ],
+      "@typescript-eslint/no-explicit-any": "warn",
+      // Images and fonts are loaded with require() in React Native.
+      "@typescript-eslint/no-require-imports": "off",
+      // Keyed lookups into the app's own constant tables; noise in UI code.
+      "security/detect-object-injection": "off",
+    },
   },
   {
     // k6 load scripts run in k6's runtime, which injects these globals.

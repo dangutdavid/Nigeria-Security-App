@@ -1,7 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -111,7 +111,6 @@ export default function UserFormScreen() {
   const [showConfirmPin, setShowConfirmPin] = useState(false);
   const [showResetPin, setShowResetPin] = useState(false);
   const [newPin, setNewPin] = useState("");
-  const [confirmNewPin, setConfirmNewPin] = useState(false);
 
   const bottomPad = insets.bottom + (Platform.OS === "web" ? 34 : 20);
 

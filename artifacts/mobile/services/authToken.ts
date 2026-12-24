@@ -19,7 +19,7 @@ let cached: string | null = null;
 let loaded = false;
 let secureAvailable: boolean | null = null;
 
-async function useSecureStore(): Promise<boolean> {
+async function secureStoreAvailable(): Promise<boolean> {
   if (secureAvailable === null) {
     try {
       secureAvailable = await SecureStore.isAvailableAsync();
@@ -32,7 +32,7 @@ async function useSecureStore(): Promise<boolean> {
 
 async function writeItem(key: string, value: string): Promise<void> {
   try {
-    if (await useSecureStore()) {
+    if (await secureStoreAvailable()) {
       await SecureStore.setItemAsync(key, value);
       return;
     }
@@ -48,7 +48,7 @@ async function writeItem(key: string, value: string): Promise<void> {
 
 async function readItem(key: string): Promise<string | null> {
   try {
-    return (await useSecureStore()) ? await SecureStore.getItemAsync(key) : await AsyncStorage.getItem(key);
+    return (await secureStoreAvailable()) ? await SecureStore.getItemAsync(key) : await AsyncStorage.getItem(key);
   } catch {
     try {
       return await AsyncStorage.getItem(key);
@@ -84,7 +84,7 @@ export async function clearAuthToken(): Promise<void> {
   cached = null;
   loaded = true;
   try {
-    if (await useSecureStore()) await SecureStore.deleteItemAsync(TOKEN_KEY);
+    if (await secureStoreAvailable()) await SecureStore.deleteItemAsync(TOKEN_KEY);
   } catch {
     // ignore
   }

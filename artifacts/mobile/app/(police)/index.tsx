@@ -3,7 +3,6 @@ import * as Haptics from "expo-haptics";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
 import {
-  Platform,
   ScrollView,
   StyleSheet,
   Text,

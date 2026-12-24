@@ -42,7 +42,7 @@ export default function HomeScreen() {
   const { isOnDuty, activeSession, sessions } = usePatrol();
   const { user } = useAuth();
   const { can } = usePermissions();
-  const { nearbyAlerts, reports: theftReports, locationPermission, requestLocationPermission } = useTheftReports();
+  const { nearbyAlerts, reports: theftReports, locationPermission } = useTheftReports();
   const [citizenReports, setCitizenReports] = useState<CitizenIncidentReceipt[]>([]);
   const [elapsed, setElapsed] = useState("");
   const [refreshing, setRefreshing] = useState(false);

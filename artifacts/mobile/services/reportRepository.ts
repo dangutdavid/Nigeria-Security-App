@@ -2,7 +2,6 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import {
   appendCitizenIncidentTimelineMock,
-  CitizenAgencyRoute,
   CitizenIncidentReceipt,
   CitizenIncidentStatus,
   CitizenIncidentSubmission,

@@ -11,7 +11,6 @@ function secureBytes(count: number): Uint8Array | null {
     // Loaded here, not at the top of the file: an installed app built before
     // this module was added does not contain it, and must keep working when it
     // receives this code as an update.
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
     return (require("expo-crypto") as typeof import("expo-crypto")).getRandomBytes(count);
   } catch {
     return null;
