@@ -5,7 +5,8 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-nati
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AgencyEmblem } from "@/components/AgencyEmblem";
-import { ToolBackHeader } from "@/components/ToolBackHeader";
+import { ScreenHeader } from "@/components/ScreenHeader";
+import { useAgencyBrand } from "@/context/AgencyContext";
 import { useAgency } from "@/context/AgencyContext";
 import { User, useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
@@ -13,8 +14,11 @@ import { roleLabel } from "@/lib/permissions";
 import * as userRepo from "@/services/userRepository";
 import { confirmAction, notify } from "@/utils/confirm";
 
+const STATUS_WORDS: Record<string, string> = { active: "Active", inactive: "Inactive", suspended: "Suspended" };
+
 export default function AdminUsersScreen() {
   const colors = useColors();
+  const { primary: ADMIN } = useAgencyBrand("admin", { primary: "#344054" });
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { agencies } = useAgency();
@@ -64,9 +68,14 @@ export default function AdminUsersScreen() {
   }
 
   return (
-    <ScrollView style={[styles.root, { backgroundColor: colors.background }]} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 110 }}>
-      <ToolBackHeader title="Admin Tools" />
-      <Text style={[styles.title, { color: colors.text }]}>Users</Text>
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
+    <ScreenHeader
+      title="Users"
+      subtitle="Accounts for each agency."
+      color={ADMIN}
+      onBack={() => (router.canGoBack() ? router.back() : router.replace("/(admin)/profile" as any))}
+    />
+    <ScrollView style={styles.root} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: insets.bottom + 110 }}>
       {grouped.map((group) => (
         <View key={group.agency.id} style={styles.section}>
           <View style={styles.sectionHeader}>
@@ -87,6 +96,7 @@ export default function AdminUsersScreen() {
         </View>
       ))}
     </ScrollView>
+    </View>
   );
 }
 
@@ -96,7 +106,7 @@ function UserCard({ user, isSelf, onStatus }: { user: User; isSelf: boolean; onS
       <View style={styles.avatar}><Feather name="user" size={16} color="#344054" /></View>
       <View style={{ flex: 1 }}>
         <Text style={styles.name}>{user.name}</Text>
-        <Text style={styles.meta}>{user.badgeNumber} · {roleLabel(user.agency, user.role)} · {user.status}</Text>
+        <Text style={styles.meta}>{user.badgeNumber} · {roleLabel(user.agency, user.role)} · {STATUS_WORDS[user.status] ?? user.status}</Text>
       </View>
       <View style={styles.actions}>
         {user.status !== "active" ? (
@@ -124,7 +134,6 @@ function UserCard({ user, isSelf, onStatus }: { user: User; isSelf: boolean; onS
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  title: { fontSize: 24, fontFamily: "Inter_700Bold", marginBottom: 14 },
   section: { marginBottom: 18 },
   sectionHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 },
   sectionAgency: { flexDirection: "row", alignItems: "center", gap: 10 },
