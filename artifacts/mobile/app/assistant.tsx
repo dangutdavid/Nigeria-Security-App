@@ -20,7 +20,7 @@ import { AssistantMessage, sendAssistantMessage } from "@/services/assistantRepo
 const ACCENT = "#0F4C81";
 
 // A notice is shown to the person but never sent to the assistant.
-type ChatMessage = AssistantMessage & { notice?: boolean };
+type ChatMessage = AssistantMessage & { notice?: boolean; guide?: boolean };
 
 const GREETING: ChatMessage = {
   role: "assistant",
@@ -56,7 +56,7 @@ export default function AssistantScreen() {
         setMessages((prev) => [...prev, { role: "assistant", content: `${result.reason} For a life-threatening emergency, call 112.`, notice: true }]);
       } else {
         setStartOver(false);
-        setMessages((prev) => [...prev, { role: "assistant", content: result.reply }]);
+        setMessages((prev) => [...prev, { role: "assistant", content: result.reply, guide: result.source === "guide" }]);
       }
     } catch {
       setMessages((prev) => [
@@ -98,6 +98,9 @@ export default function AssistantScreen() {
             <Text style={[styles.bubbleText, { color: message.role === "user" ? "#fff" : message.notice ? "#8E1B10" : colors.text }]}>
               {message.content}
             </Text>
+            {message.guide ? (
+              <Text style={[styles.guideLabel, { color: colors.mutedForeground }]}>Built-in guide</Text>
+            ) : null}
           </View>
         ))}
         {startOver && !sending ? (
@@ -149,6 +152,7 @@ const styles = StyleSheet.create({
   bubble: { maxWidth: "86%", borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10 },
   userBubble: { alignSelf: "flex-end", borderBottomRightRadius: 4 },
   assistantBubble: { alignSelf: "flex-start", borderWidth: 1, borderBottomLeftRadius: 4 },
+  guideLabel: { fontSize: 12, fontFamily: "Inter_500Medium", marginTop: 6 },
   bubbleText: { fontSize: 14, fontFamily: "Inter_500Medium", lineHeight: 20 },
   inputBar: { flexDirection: "row", alignItems: "flex-end", gap: 10, paddingHorizontal: 12, paddingTop: 10, borderTopWidth: 1 },
   input: { flex: 1, maxHeight: 120, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, fontSize: 14, fontFamily: "Inter_500Medium" },
