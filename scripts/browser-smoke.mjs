@@ -8,7 +8,9 @@
 // BASE (default http://localhost:8081) is the web app. Uses the installed
 // Google Chrome; set CHROME_PATH to use another Chromium. Sign-ins count
 // toward the API's sign-in limit, so on a shared server run it sparingly.
-// Exits 1 when any check fails; screenshots of failures go to OUT.
+// Also fails when a button, field or switch has no name a screen reader
+// could announce. Exits 1 when any check fails; screenshots of failures go to OUT.
+/* global document -- used inside page.evaluate, which runs in the browser */
 import { chromium } from "playwright-core";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -54,6 +56,24 @@ const here = (page) => new URL(page.url()).pathname;
 const shot = (page, name) => page.screenshot({ path: join(OUT, `${name.replace(/[^\w-]+/g, "_")}.png`) }).catch(() => {});
 // The error screen and the generic not-found page both mean the screen broke.
 const broken = async (page) => /Something went wrong|This page could not be found/i.test(await page.locator("body").innerText());
+// Controls a screen reader would announce with no name: a button, field or
+// switch needs visible text, a placeholder or an accessibilityLabel.
+const unnamed = (page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('[role="button"], button, a[href], input, textarea, [role="switch"], [role="checkbox"]')]
+      .filter((el) => {
+        const box = el.getBoundingClientRect();
+        if (!box.width || !box.height || el.getAttribute("aria-labelledby")) return false;
+        return !(el.getAttribute("aria-label") || el.innerText || el.getAttribute("placeholder") || el.getAttribute("title") || "").trim();
+      })
+      .map((el) => `${el.tagName.toLowerCase()} at ${Math.round(el.getBoundingClientRect().x)},${Math.round(el.getBoundingClientRect().y)}`),
+  );
+async function opens(page, path, what) {
+  const ok = here(page) === path && !(await broken(page));
+  if (!check(ok, `${what} opens ${path}`, here(page))) return shot(page, `${what}${path}`);
+  const nameless = await unnamed(page);
+  if (!check(nameless.length === 0, `${what} ${path}: every control has a name`, nameless.join(", "))) await shot(page, `${what}${path}-names`);
+}
 
 async function signIn(page, agency, badge) {
   await go(page, "/");
@@ -76,8 +96,7 @@ for (const role of ROLES) {
   }
   for (const tab of role.tabs) {
     await go(page, tab);
-    const ok = here(page) === tab && !(await broken(page));
-    if (!check(ok, `${role.badge} opens ${tab}`, here(page))) await shot(page, `${role.badge}${tab}`);
+    await opens(page, tab, role.badge);
   }
   if (role.extra) {
     await go(page, `/citizen-report/${role.extra}`);
@@ -93,8 +112,7 @@ for (const role of ROLES) {
   const { page, errors } = await newPage();
   for (const path of PUBLIC) {
     await go(page, path);
-    const ok = here(page) === path && !(await broken(page));
-    if (!check(ok, `public ${path} opens`, here(page))) await shot(page, `public${path}`);
+    await opens(page, path, "public");
   }
   check(errors.length === 0, "public pages: no page errors", errors.join(" | "));
 }

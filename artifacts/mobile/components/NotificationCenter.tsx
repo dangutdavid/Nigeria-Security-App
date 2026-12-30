@@ -244,6 +244,7 @@ function PrefRow({ label, value, onChange }: { label: string; value: boolean; on
       <Switch
         value={value}
         onValueChange={onChange}
+        accessibilityLabel={label}
         trackColor={{ false: colors.border, true: colors.primary + "88" }}
         thumbColor={value ? colors.primary : colors.mutedForeground}
         // react-native-web colours the "on" thumb with its own teal unless told.

@@ -89,7 +89,8 @@ Police staff for assigning cases: NPF-001 (PIN 1234), NPF-017 and NPF-023
 headless Chrome. It signs in as an FRSC officer and supervisor, a police
 supervisor and the administrator, opens every tab and a seeded citizen
 report for each, then opens every public page. It fails on a page error,
-the error screen or the not-found page. It only reads, so it is safe to
+the error screen, the not-found page, or a button, field or switch with no
+name a screen reader could announce. It only reads, so it is safe to
 repeat on the dev stack; `BASE` points it at another copy of the web app.
 Each run signs in four times, which counts toward the sign-in limit.
 

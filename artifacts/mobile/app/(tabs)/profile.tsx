@@ -70,6 +70,7 @@ function SettingRow({
         <Switch
           value={toggled}
           onValueChange={onToggle}
+          accessibilityLabel={label}
           trackColor={{ false: colors.border, true: colors.tint + "88" }}
           thumbColor={toggled ? colors.tint : colors.mutedForeground}
         />

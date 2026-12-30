@@ -148,6 +148,7 @@ export default function PoliceProfile() {
                 <Switch
                   value={m.toggled}
                   onValueChange={m.onToggle}
+                  accessibilityLabel={m.label}
                   trackColor={{ false: colors.border, true: PRIMARY + "88" }}
                   thumbColor={m.toggled ? PRIMARY : colors.mutedForeground}
                 />

@@ -163,7 +163,7 @@ export default function ReportOfficerScreen() {
             {errors.agency ? <Text style={styles.errorText}>{errors.agency}</Text> : null}
 
             <Text style={[styles.label, { color: colors.text }]}>Officer's name, badge or vehicle number (if known)</Text>
-            <TextInput style={input} value={officer} onChangeText={setOfficer} maxLength={120} />
+            <TextInput style={input} value={officer} onChangeText={setOfficer} maxLength={120} accessibilityLabel="Officer's name, badge or vehicle number (if known)" />
 
             <Text style={[styles.label, { color: colors.text }]}>
               Where it happened<Text style={styles.required}> *</Text>
@@ -171,6 +171,7 @@ export default function ReportOfficerScreen() {
             <TextInput
               style={input}
               value={place}
+              accessibilityLabel="Where it happened (required)"
               onChangeText={(value) => {
                 setPlace(value);
                 if (value.trim()) setErrors((prev) => ({ ...prev, place: undefined }));
@@ -185,6 +186,7 @@ export default function ReportOfficerScreen() {
             <TextInput
               style={input}
               value={when}
+              accessibilityLabel="Date and time (if known)"
               onChangeText={setWhen}
               placeholder="For example: today, about 3 pm"
               placeholderTextColor={colors.mutedForeground}
@@ -197,6 +199,7 @@ export default function ReportOfficerScreen() {
             <TextInput
               style={[input, styles.multiline]}
               value={details}
+              accessibilityLabel="What happened (required)"
               onChangeText={(value) => {
                 setDetails(value);
                 if (value.trim().length >= 10) setErrors((prev) => ({ ...prev, details: undefined }));
@@ -211,6 +214,7 @@ export default function ReportOfficerScreen() {
             <TextInput
               style={input}
               value={phone}
+              accessibilityLabel="Your phone number (optional)"
               onChangeText={setPhone}
               placeholder="Leave empty to stay anonymous"
               placeholderTextColor={colors.mutedForeground}
