@@ -1,3 +1,4 @@
+import "./loadSecrets";
 import app from "./app";
 import { initAuth } from "./lib/auth";
 import { initAgencies } from "./lib/agencyStore";

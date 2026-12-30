@@ -252,7 +252,7 @@ against production infrastructure.
 | 13 | Redis for rate limits + revocation | 4 | ✅ done |
 | 14 | S3/GCS `EvidenceBinaryStorage` | 4 | ✅ done |
 | 15 | Container + LB + WAF/TLS, ≥2 instances | 4 | 🟡 single-server kit with TLS; two-instance behaviour proven locally (`scripts/two-instance-check.sh`); live ≥2 instances + WAF pending |
-| 16 | Secret manager for all secrets | 4 | ☐ |
+| 16 | Secret manager for all secrets | 4 | 🟡 API and migrations read every secret from a mounted file (`NAME_FILE`); choosing and wiring the host's secret manager pending |
 | 17 | SMS/email OTP fallback provider | 4 | ✅ SMS (Termii/Twilio) for two-step codes |
 | 18 | Backup restore test + runbook | 4 | 🟡 runbook written; encrypted backup and restore drill rehearsed locally (counts matched); drill on a production backup pending |
 | 19 | iOS/Android credentials, prod API URL in eas.json | 5 | ☐ |

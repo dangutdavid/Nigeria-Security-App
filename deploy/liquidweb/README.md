@@ -88,6 +88,15 @@ mkdir -m 700 secrets && cp secrets.example/* secrets/ && chmod 600 secrets/*
 Secrets never go in git (`deploy/liquidweb/secrets/` is gitignored). Keep a
 copy in your password vault.
 
+On a host with a secret manager (Docker or Kubernetes secrets, or a cloud
+secret store that mounts files), give the API a file path instead of the
+value: `AUTH_SECRET_FILE=/run/secrets/auth_secret` in place of `AUTH_SECRET`.
+The same works for `DATABASE_URL`, `REDIS_URL`, `DATA_ENCRYPTION_KEY` and the
+other keys listed in `artifacts/api-server/src/lib/secretFiles.ts`, and for
+the migration job's `DATABASE_URL`. The value then never appears in the
+container's environment or in `docker inspect`. The API stops at startup if
+a file is missing or empty, or if both `NAME` and `NAME_FILE` are set.
+
 Citizen photos go to the object-storage bucket in `EVIDENCE_S3_BUCKET`
 (with its endpoint, region and keys). The container's filesystem is
 read-only, so without a bucket the API stops at startup with "Evidence photos

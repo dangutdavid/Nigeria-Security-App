@@ -1,3 +1,4 @@
+import "./loadSecrets";
 import { main } from "./jobs/retention";
 import { logger } from "./lib/logger";
 
