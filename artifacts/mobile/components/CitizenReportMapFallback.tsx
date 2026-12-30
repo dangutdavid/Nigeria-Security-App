@@ -153,7 +153,7 @@ function Metric({ label, value, color }: { label: string; value: number; color: 
   const colors = useColors();
   return (
     <View style={[styles.metric, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <Text style={[styles.metricValue, { color }]}>{value}</Text>
+      <Text style={[styles.metricValue, { color: readableOn(color, colors.card) }]}>{value}</Text>
       <Text style={[styles.metricLabel, { color: colors.mutedForeground }]}>{label}</Text>
     </View>
   );

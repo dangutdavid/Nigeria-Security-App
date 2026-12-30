@@ -9,8 +9,9 @@
 // Google Chrome; set CHROME_PATH to use another Chromium. Sign-ins count
 // toward the API's sign-in limit, so on a shared server run it sparingly.
 // Also fails when a button, field or switch has no name a screen reader
-// could announce. Exits 1 when any check fails; screenshots of failures go to OUT.
-/* global document -- used inside page.evaluate, which runs in the browser */
+// could announce, or text or an icon is below the WCAG contrast minimum
+// (public pages are checked in the light and dark themes). Exits 1 when any check fails; screenshots of failures go to OUT.
+/* global document, getComputedStyle, NodeFilter -- used inside page.evaluate, which runs in the browser */
 import { chromium } from "playwright-core";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -41,8 +42,8 @@ function check(ok, what, detail = "") {
 
 const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: "chrome" }) });
 
-async function newPage() {
-  const page = await (await browser.newContext({ viewport: { width: 390, height: 860 } })).newPage();
+async function newPage(colorScheme = "light") {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 860 }, colorScheme })).newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e.message).slice(0, 200)));
   page.on("dialog", (d) => d.dismiss().catch(() => {}));
@@ -68,11 +69,60 @@ const unnamed = (page) =>
       })
       .map((el) => `${el.tagName.toLowerCase()} at ${Math.round(el.getBoundingClientRect().x)},${Math.round(el.getBoundingClientRect().y)}`),
   );
+// Text below 4.5:1 (3:1 for large text and icons) against the colours
+// behind it. Skips text over gradients or images and inside SVG logos,
+// whose backgrounds the page cannot report.
+const lowContrast = (page) =>
+  page.evaluate(() => {
+    const rgb = (c) => {
+      const m = /rgba?\(([^)]+)\)/.exec(c);
+      if (!m) return null;
+      const v = m[1].split(",").map(Number);
+      return { r: v[0], g: v[1], b: v[2], a: v.length > 3 ? v[3] : 1 };
+    };
+    const over = (top, under) => ({ r: top.r * top.a + under.r * (1 - top.a), g: top.g * top.a + under.g * (1 - top.a), b: top.b * top.a + under.b * (1 - top.a), a: 1 });
+    const lum = ({ r, g, b }) => [r, g, b].map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }).reduce((sum, x, i) => sum + x * [0.2126, 0.7152, 0.0722][i], 0);
+    const backdrop = (el) => {
+      const layers = [];
+      for (let e = el; e; e = e.parentElement) {
+        const cs = getComputedStyle(e);
+        if (cs.backgroundImage !== "none") return null;
+        const c = rgb(cs.backgroundColor);
+        if (c && c.a > 0) { layers.push(c); if (c.a >= 1) break; }
+      }
+      return layers.reduceRight((under, top) => over(top, under), { r: 255, g: 255, b: 255, a: 1 });
+    };
+    const found = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const seen = new Set();
+    while (walker.nextNode()) {
+      const el = walker.currentNode.parentElement;
+      const text = walker.currentNode.textContent.trim();
+      if (!text || seen.has(el) || el.closest("svg")) continue;
+      seen.add(el);
+      const box = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      if (!box.width || !box.height || cs.visibility === "hidden" || Number(cs.opacity) === 0) continue;
+      const bg = backdrop(el);
+      let fg = rgb(cs.color);
+      if (!bg || !fg) continue;
+      if (fg.a < 1) fg = over(fg, bg);
+      const [hi, lo] = [lum(fg), lum(bg)].sort((x, y) => y - x);
+      const ratio = (hi + 0.05) / (lo + 0.05);
+      const size = parseFloat(cs.fontSize);
+      const icon = /[\uE000-\uF8FF]/.test(text) || /feather/i.test(cs.fontFamily);
+      const large = size >= 24 || (size >= 18.66 && Number(cs.fontWeight) >= 700);
+      if (ratio < (icon || large ? 3 : 4.5)) found.push(`${icon ? "icon" : `"${text.slice(0, 24)}"`} ${ratio.toFixed(2)}:1`);
+    }
+    return found;
+  });
 async function opens(page, path, what) {
   const ok = here(page) === path && !(await broken(page));
   if (!check(ok, `${what} opens ${path}`, here(page))) return shot(page, `${what}${path}`);
   const nameless = await unnamed(page);
   if (!check(nameless.length === 0, `${what} ${path}: every control has a name`, nameless.join(", "))) await shot(page, `${what}${path}-names`);
+  const faint = await lowContrast(page);
+  if (!check(faint.length === 0, `${what} ${path}: text and icons are readable`, faint.slice(0, 5).join(", "))) await shot(page, `${what}${path}-contrast`);
 }
 
 async function signIn(page, agency, badge) {
@@ -108,13 +158,13 @@ for (const role of ROLES) {
   await page.context().close();
 }
 
-{
-  const { page, errors } = await newPage();
+for (const scheme of ["light", "dark"]) {
+  const { page, errors } = await newPage(scheme);
   for (const path of PUBLIC) {
     await go(page, path);
-    await opens(page, path, "public");
+    await opens(page, path, `public (${scheme})`);
   }
-  check(errors.length === 0, "public pages: no page errors", errors.join(" | "));
+  check(errors.length === 0, `public pages (${scheme}): no page errors`, errors.join(" | "));
 }
 
 await browser.close();
