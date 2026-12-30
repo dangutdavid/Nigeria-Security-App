@@ -243,7 +243,7 @@ export default function InspectionsScreen() {
               {filteredCitizenReports.map(renderCitizenReport)}
               {filtered.length > 0 && <Text style={[styles.sectionTitle, { color: colors.text, marginTop: 6 }]}>Inspection Records</Text>}
             </View>
-          ) : null
+          ) : undefined
         }
         ListEmptyComponent={
           filteredCitizenReports.length === 0 ? (
@@ -251,7 +251,7 @@ export default function InspectionsScreen() {
               <Feather name="clipboard" size={40} color={colors.mutedForeground} />
               <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>No inspections found</Text>
             </View>
-          ) : null
+          ) : undefined
         }
       />
     </View>

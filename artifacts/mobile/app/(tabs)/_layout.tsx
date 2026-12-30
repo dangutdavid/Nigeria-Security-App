@@ -1,7 +1,7 @@
 import { BlurView } from "expo-blur";
 import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { Redirect, Tabs, useSegments } from "expo-router";
-import { Icon, Label, NativeTabs } from "expo-router/unstable-native-tabs";
+import { NativeTabs } from "expo-router/unstable-native-tabs";
 import { SymbolView } from "expo-symbols";
 import { Feather } from "@expo/vector-icons";
 import React, { useMemo } from "react";
@@ -16,24 +16,24 @@ function NativeTabLayout() {
   return (
     <NativeTabs>
       <NativeTabs.Trigger name="index">
-        <Icon sf={{ default: "house", selected: "house.fill" }} />
-        <Label>Home</Label>
+        <NativeTabs.Trigger.Icon sf={{ default: "house", selected: "house.fill" }} />
+        <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="cases">
-        <Icon sf={{ default: "list.bullet", selected: "list.bullet" }} />
-        <Label>Cases</Label>
+        <NativeTabs.Trigger.Icon sf={{ default: "list.bullet", selected: "list.bullet" }} />
+        <NativeTabs.Trigger.Label>Cases</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="map">
-        <Icon sf={{ default: "map", selected: "map.fill" }} />
-        <Label>Map</Label>
+        <NativeTabs.Trigger.Icon sf={{ default: "map", selected: "map.fill" }} />
+        <NativeTabs.Trigger.Label>Map</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="alerts">
-        <Icon sf={{ default: "bell", selected: "bell.fill" }} />
-        <Label>Alerts</Label>
+        <NativeTabs.Trigger.Icon sf={{ default: "bell", selected: "bell.fill" }} />
+        <NativeTabs.Trigger.Label>Alerts</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="profile">
-        <Icon sf={{ default: "person.circle", selected: "person.circle.fill" }} />
-        <Label>Profile</Label>
+        <NativeTabs.Trigger.Icon sf={{ default: "person.circle", selected: "person.circle.fill" }} />
+        <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
     </NativeTabs>
   );
@@ -96,7 +96,7 @@ function ClassicTabLayout() {
             isIOS ? (
               <SymbolView name="house.fill" tintColor={color} size={22} />
             ) : (
-              <Feather name="home" size={22} color={color} />
+              <Feather name="home" size={22} color={color as string} />
             ),
         }}
       />
@@ -108,7 +108,7 @@ function ClassicTabLayout() {
             isIOS ? (
               <SymbolView name="list.bullet" tintColor={color} size={22} />
             ) : (
-              <Feather name="list" size={22} color={color} />
+              <Feather name="list" size={22} color={color as string} />
             ),
         }}
       />
@@ -120,7 +120,7 @@ function ClassicTabLayout() {
             isIOS ? (
               <SymbolView name="map.fill" tintColor={color} size={22} />
             ) : (
-              <Feather name="map" size={22} color={color} />
+              <Feather name="map" size={22} color={color as string} />
             ),
         }}
       />
@@ -135,7 +135,7 @@ function ClassicTabLayout() {
             isIOS ? (
               <SymbolView name="bell.fill" tintColor={color} size={22} />
             ) : (
-              <Feather name="bell" size={22} color={color} />
+              <Feather name="bell" size={22} color={color as string} />
             ),
         }}
       />
@@ -147,7 +147,7 @@ function ClassicTabLayout() {
             isIOS ? (
               <SymbolView name="person.circle.fill" tintColor={color} size={22} />
             ) : (
-              <Feather name="user" size={22} color={color} />
+              <Feather name="user" size={22} color={color as string} />
             ),
         }}
       />

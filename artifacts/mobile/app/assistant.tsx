@@ -11,6 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import type { ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -31,7 +32,7 @@ const GREETING: ChatMessage = {
 export default function AssistantScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([GREETING]);
   const [startOver, setStartOver] = useState(false);
   const [input, setInput] = useState("");

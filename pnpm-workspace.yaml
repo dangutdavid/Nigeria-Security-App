@@ -47,11 +47,11 @@ catalog:
   '@tailwindcss/vite': ^4.1.14
   '@tanstack/react-query': ^5.90.21
   '@types/node': ^25.3.3
-  # Keep in lockstep with artifacts/mobile's Expo-pinned @types/react (~19.1.x)
+  # Keep in lockstep with artifacts/mobile's Expo-pinned @types/react (~19.3.x)
   # so a single @types/react version exists workspace-wide; two versions break
   # typechecking of packages whose deps resolve the hidden-hoisted copy.
-  '@types/react': ~19.1.10
-  '@types/react-dom': ~19.1.7
+  '@types/react': ~19.3.4
+  '@types/react-dom': ~19.3.0
   '@vitejs/plugin-react': ^5.0.4
   class-variance-authority: ^0.7.1
   clsx: ^2.1.1
@@ -60,10 +60,10 @@ catalog:
   lucide-react: ^0.545.0
 
   # Must be this exact version because Expo requires it.
-  react: 19.1.0
+  react: 19.3.0
 
   # Must be this exact version because Expo requires it.
-  react-dom: 19.1.0
+  react-dom: 19.3.0
 
   tailwind-merge: ^3.6.0
   tailwindcss: ^4.1.14

@@ -31,8 +31,8 @@ export default function ChangePinScreen() {
   const [showNew, setShowNew] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [saving, setSaving] = useState(false);
-  const confirmRef = React.useRef<import("react-native").TextInput>(null);
-  const newPinRef = React.useRef<import("react-native").TextInput>(null);
+  const confirmRef = React.useRef<import("react-native").TextInputInstance>(null);
+  const newPinRef = React.useRef<import("react-native").TextInputInstance>(null);
 
   const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
 
@@ -235,7 +235,7 @@ function PinField({
   show: boolean;
   onToggleShow: () => void;
   colors: ReturnType<typeof import("@/hooks/useColors").useColors>;
-  inputRef?: React.RefObject<import("react-native").TextInput | null>;
+  inputRef?: React.RefObject<import("react-native").TextInputInstance | null>;
 }) {
   return (
     <View style={styles.fieldRow}>

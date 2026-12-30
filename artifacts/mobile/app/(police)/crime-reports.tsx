@@ -425,7 +425,7 @@ export default function CrimeReportsScreen() {
               />
               {filtered.length > 0 && <Text style={[styles.sectionTitle, { color: colors.text, marginTop: 6 }]}>Police Case Files</Text>}
             </View>
-          ) : null
+          ) : undefined
         }
         ListEmptyComponent={
           filteredCitizenReports.length === 0 ? (
@@ -433,7 +433,7 @@ export default function CrimeReportsScreen() {
               <Feather name="file-text" size={40} color={colors.mutedForeground} />
               <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>No crime reports found</Text>
             </View>
-          ) : null
+          ) : undefined
         }
       />
 

@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
   viewerButton: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.16)" },
   stage: { flex: 1, alignItems: "center", justifyContent: "center" },
   full: { width: "100%", height: "100%" },
-  overlay: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center", gap: 12, padding: 24 },
+  overlay: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center", gap: 12, padding: 24 },
   viewerMessage: { color: "#fff", fontSize: 15, fontFamily: "Inter_500Medium", textAlign: "center" },
   viewerRetry: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 12, paddingHorizontal: 16, borderWidth: 1, borderColor: "rgba(255,255,255,0.6)" },
   iconSlot: { width: 18, height: 18, alignItems: "center", justifyContent: "center" },

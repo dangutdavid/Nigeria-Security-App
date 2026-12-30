@@ -239,7 +239,7 @@ export default function CitizenReportScreen() {
         </View>
       </ScrollView>
 
-      <Modal visible={sheet !== null} animationType="slide" transparent onRequestClose={() => !saving && setSheet(null)}>
+      <Modal visible={sheet !== null} animationType="slide" transparent onRequestClose={() => { if (!saving) setSheet(null); }}>
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.backdrop}>
           <View style={[styles.sheet, { backgroundColor: colors.card, paddingBottom: insets.bottom + 16 }]}>
             <View style={styles.sheetHead}>
