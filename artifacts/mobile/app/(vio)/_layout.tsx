@@ -56,42 +56,42 @@ export default function VIOTabLayout() {
         name="index"
         options={{
           title: "Home",
-          tabBarIcon: ({ color }) => <Feather name="home" size={22} color={color} />,
+          tabBarIcon: ({ color }) => <Feather name="home" size={22} color={color as string} />,
         }}
       />
       <Tabs.Screen
         name="inspections"
         options={{
           title: "Inspections",
-          tabBarIcon: ({ color }) => <Feather name="clipboard" size={22} color={color} />,
+          tabBarIcon: ({ color }) => <Feather name="clipboard" size={22} color={color as string} />,
         }}
       />
       <Tabs.Screen
         name="new-inspection"
         options={{
           title: "Inspect",
-          tabBarIcon: ({ color }) => <Feather name="plus-circle" size={22} color={color} />,
+          tabBarIcon: ({ color }) => <Feather name="plus-circle" size={22} color={color as string} />,
         }}
       />
       <Tabs.Screen
         name="map"
         options={{
           title: "Map",
-          tabBarIcon: ({ color }) => <Feather name="map" size={22} color={color} />,
+          tabBarIcon: ({ color }) => <Feather name="map" size={22} color={color as string} />,
         }}
       />
       <Tabs.Screen
         name="certificates"
         options={{
           title: "Certificates",
-          tabBarIcon: ({ color }) => <Feather name="award" size={22} color={color} />,
+          tabBarIcon: ({ color }) => <Feather name="award" size={22} color={color as string} />,
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
           title: "Profile",
-          tabBarIcon: ({ color }) => <Feather name="user" size={22} color={color} />,
+          tabBarIcon: ({ color }) => <Feather name="user" size={22} color={color as string} />,
         }}
       />
     </Tabs>

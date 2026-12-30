@@ -56,42 +56,42 @@ export default function PoliceTabLayout() {
         name="index"
         options={{
           title: "Home",
-          tabBarIcon: ({ color }) => <Feather name="home" size={22} color={color} />,
+          tabBarIcon: ({ color }) => <Feather name="home" size={22} color={color as string} />,
         }}
       />
       <Tabs.Screen
         name="crime-reports"
         options={{
           title: "Cases",
-          tabBarIcon: ({ color }) => <Feather name="file-text" size={22} color={color} />,
+          tabBarIcon: ({ color }) => <Feather name="file-text" size={22} color={color as string} />,
         }}
       />
       <Tabs.Screen
         name="vehicle-check"
         options={{
           title: "Vehicles",
-          tabBarIcon: ({ color }) => <Feather name="truck" size={22} color={color} />,
+          tabBarIcon: ({ color }) => <Feather name="truck" size={22} color={color as string} />,
         }}
       />
       <Tabs.Screen
         name="map"
         options={{
           title: "Map",
-          tabBarIcon: ({ color }) => <Feather name="map" size={22} color={color} />,
+          tabBarIcon: ({ color }) => <Feather name="map" size={22} color={color as string} />,
         }}
       />
       <Tabs.Screen
         name="stolen-alerts"
         options={{
           title: "Alerts",
-          tabBarIcon: ({ color }) => <Feather name="alert-triangle" size={22} color={color} />,
+          tabBarIcon: ({ color }) => <Feather name="alert-triangle" size={22} color={color as string} />,
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
           title: "Profile",
-          tabBarIcon: ({ color }) => <Feather name="user" size={22} color={color} />,
+          tabBarIcon: ({ color }) => <Feather name="user" size={22} color={color as string} />,
         }}
       />
     </Tabs>

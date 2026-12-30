@@ -18,6 +18,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import type { ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAgency } from "@/context/AgencyContext";
@@ -140,7 +141,7 @@ export default function CitizenIncidentReportScreen() {
   const requiredColor = useReadableColor("#C0392B");
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   // Stable per-form idempotency key: tapping Submit twice (or retrying after
   // a lost response) can never create a duplicate report server-side.
   const clientIdRef = useRef(randomId("citizen"));

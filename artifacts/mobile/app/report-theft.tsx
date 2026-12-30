@@ -16,6 +16,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import type { ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useColors } from "@/hooks/useColors";
@@ -99,7 +100,7 @@ export default function ReportTheftScreen() {
     if (sent) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   }, [sent]);
 
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
 
   async function detectLocation() {
