@@ -440,7 +440,7 @@ export default function HomeScreen() {
               <View style={styles.todayTypeRow}>
                 {counts.map(([type, count]) => (
                   <View key={type} style={[styles.todayTypeChip, { backgroundColor: (typeMap[type]?.color ?? colors.mutedForeground) + "12", borderColor: (typeMap[type]?.color ?? colors.mutedForeground) + "30" }]}>
-                    <Feather name={(typeMap[type]?.icon ?? "circle") as any} size={10} color={typeMap[type]?.color ?? colors.mutedForeground} />
+                    <Feather name={(typeMap[type]?.icon ?? "circle") as any} size={10} color={readableOn(typeMap[type]?.color ?? colors.mutedForeground, colors.card, 3.5)} />
                     <Text style={[styles.todayTypeText, { color: colors.text }]}>{count} {type.charAt(0).toUpperCase() + type.slice(1)}</Text>
                   </View>
                 ))}

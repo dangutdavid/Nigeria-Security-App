@@ -22,7 +22,7 @@ const OUT = process.env.OUT || join(tmpdir(), "browser-smoke");
 mkdirSync(OUT, { recursive: true });
 
 // Demo references from the seed (scripts/seed-demo.mjs), when it has run here.
-const seedFile = new URL("../.dev-stack/demo-seed.json", import.meta.url);
+const seedFile = process.env.DEMO_SEED_STATE || new URL("../.dev-stack/demo-seed.json", import.meta.url);
 const seeded = existsSync(seedFile) ? Object.values(JSON.parse(readFileSync(seedFile, "utf8")))[0] ?? {} : {};
 
 const ROLES = [

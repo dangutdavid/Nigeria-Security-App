@@ -113,3 +113,59 @@ jobs:
         env:
           TEST_DATABASE_URL: postgres://nsa_app:ci-app@localhost:5432/nigeria_security
           TEST_DATABASE_ADMIN_URL: postgres://ci:ci@localhost:5432/nigeria_security
+
+  browser:
+    name: Browser smoke test (web build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # In memory with the demo accounts (development mode): nothing persists.
+      - name: Start the API
+        working-directory: artifacts/api-server
+        run: |
+          pnpm run build
+          AUTH_SECRET="$(openssl rand -base64 48)" NODE_ENV=development PORT=8082 \
+            EVIDENCE_STORAGE_DIR="$RUNNER_TEMP/evidence" \
+            nohup node --enable-source-maps dist/index.mjs > "$RUNNER_TEMP/api.log" 2>&1 &
+          for _ in $(seq 1 30); do curl -sf http://127.0.0.1:8082/api/healthz && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/api.log"; exit 1
+
+      - name: Load the demo data
+        run: node scripts/seed-demo.mjs http://127.0.0.1:8082/api
+
+      - name: Build and serve the web app
+        run: |
+          (cd artifacts/mobile && EXPO_PUBLIC_USE_API=true EXPO_PUBLIC_API_BASE_URL=/api EXPO_PUBLIC_ALLOW_DEMO_USERS=true CI=1 \
+            pnpm exec expo export --platform web --output-dir "$RUNNER_TEMP/web")
+          nohup node scripts/tester-server.mjs "$RUNNER_TEMP/web" 8081 8082 > "$RUNNER_TEMP/web.log" 2>&1 &
+          for _ in $(seq 1 15); do curl -sf -o /dev/null http://127.0.0.1:8081/ && exit 0; sleep 1; done
+          exit 1
+
+      - name: Every role's screens and the public pages
+        run: pnpm --filter @workspace/scripts run browser-smoke
+        env:
+          BASE: http://127.0.0.1:8081
+          OUT: ${{ runner.temp }}/smoke
+
+      - name: Keep the screenshots and logs of a failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-smoke
+          path: |
+            ${{ runner.temp }}/smoke
+            ${{ runner.temp }}/api.log
+            ${{ runner.temp }}/web.log
+          if-no-files-found: ignore

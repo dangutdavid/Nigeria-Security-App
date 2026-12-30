@@ -97,6 +97,9 @@ on a surface go through `readableOn()` / `useReadableColor()`
 (`artifacts/mobile/utils/contrast.ts`). It only reads, so it is safe to
 repeat on the dev stack; `BASE` points it at another copy of the web app.
 Each run signs in four times, which counts toward the sign-in limit.
+CI runs it on every push (job "Browser smoke test"): an in-memory API with
+the demo data, the web build served by `scripts/tester-server.mjs`, and the
+screenshots and logs of a failure kept as the `browser-smoke` artifact.
 
 ## Putting a build in testers' hands
 
