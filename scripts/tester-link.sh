@@ -22,7 +22,15 @@ mkdir -p "$STATE"
 PATH="$STATE/bin:$PATH"
 
 running() { [ -f "$STATE/$1.pid" ] && kill -0 "$(cat "$STATE/$1.pid")" 2>/dev/null; }
-stop_one() { if running "$1"; then kill "$(cat "$STATE/$1.pid")" 2>/dev/null || true; fi; rm -f "$STATE/$1.pid"; }
+# Waits for the process to exit, so it cannot keep writing to a log the
+# next one uses.
+stop_one() {
+  if running "$1"; then
+    kill "$(cat "$STATE/$1.pid")" 2>/dev/null || true
+    for _ in 1 2 3 4 5 6 7 8 9 10; do running "$1" || break; sleep 0.5; done
+  fi
+  rm -f "$STATE/$1.pid"
+}
 PROJECT=${TESTER_PROJECT:-field-ops-test}
 address() { grep -o 'https://[a-z0-9.-]*\.trycloudflare\.com' "$STATE/tester-tunnel.log" 2>/dev/null | head -1; }
 
@@ -49,7 +57,7 @@ case "${1:-}" in
     # brand-new name.
     for attempt in 1 2; do
       stop_one tester-tunnel
-      : >"$STATE/tester-tunnel.log"
+      rm -f "$STATE/tester-tunnel.log"   # a new file: nothing else can still be writing to it
       nohup cloudflared tunnel --no-autoupdate --url "http://127.0.0.1:$PORT" >"$STATE/tester-tunnel.log" 2>&1 </dev/null &
       echo $! >"$STATE/tester-tunnel.pid"
       for _ in $(seq 1 30); do [ -n "$(address)" ] && break; sleep 1; done
