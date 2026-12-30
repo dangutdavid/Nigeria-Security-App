@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAgency } from "@/context/AgencyContext";
 import { useColors } from "@/hooks/useColors";
+import { useReadableColor } from "@/hooks/useReadableColor";
 import type { BuiltInCitizenAgencyRoute } from "@/services/citizenIncidentApi";
 import { rememberReportKey } from "@/services/myReportKeys";
 import { submitReportOnline } from "@/services/reportRepository";
@@ -42,6 +43,7 @@ function complaintAgency(id: string): BuiltInCitizenAgencyRoute {
  */
 export default function ReportOfficerScreen() {
   const colors = useColors();
+  const red = useReadableColor("#C0392B");
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { agencies } = useAgency();
@@ -138,7 +140,7 @@ export default function ReportOfficerScreen() {
         ) : (
           <>
             <Text style={[styles.label, { color: colors.text }]}>
-              Officer's agency<Text style={styles.required}> *</Text>
+              Officer's agency<Text style={[styles.required, { color: red }]}> *</Text>
             </Text>
             <View style={styles.chips}>
               {options.map((item) => {
@@ -160,13 +162,13 @@ export default function ReportOfficerScreen() {
                 );
               })}
             </View>
-            {errors.agency ? <Text style={styles.errorText}>{errors.agency}</Text> : null}
+            {errors.agency ? <Text style={[styles.errorText, { color: red }]}>{errors.agency}</Text> : null}
 
             <Text style={[styles.label, { color: colors.text }]}>Officer's name, badge or vehicle number (if known)</Text>
             <TextInput style={input} value={officer} onChangeText={setOfficer} maxLength={120} accessibilityLabel="Officer's name, badge or vehicle number (if known)" />
 
             <Text style={[styles.label, { color: colors.text }]}>
-              Where it happened<Text style={styles.required}> *</Text>
+              Where it happened<Text style={[styles.required, { color: red }]}> *</Text>
             </Text>
             <TextInput
               style={input}
@@ -180,7 +182,7 @@ export default function ReportOfficerScreen() {
               placeholderTextColor={colors.mutedForeground}
               maxLength={200}
             />
-            {errors.place ? <Text style={styles.errorText}>{errors.place}</Text> : null}
+            {errors.place ? <Text style={[styles.errorText, { color: red }]}>{errors.place}</Text> : null}
 
             <Text style={[styles.label, { color: colors.text }]}>Date and time (if known)</Text>
             <TextInput
@@ -194,7 +196,7 @@ export default function ReportOfficerScreen() {
             />
 
             <Text style={[styles.label, { color: colors.text }]}>
-              What happened<Text style={styles.required}> *</Text>
+              What happened<Text style={[styles.required, { color: red }]}> *</Text>
             </Text>
             <TextInput
               style={[input, styles.multiline]}
@@ -208,7 +210,7 @@ export default function ReportOfficerScreen() {
               maxLength={1500}
               textAlignVertical="top"
             />
-            {errors.details ? <Text style={styles.errorText}>{errors.details}</Text> : null}
+            {errors.details ? <Text style={[styles.errorText, { color: red }]}>{errors.details}</Text> : null}
 
             <Text style={[styles.label, { color: colors.text }]}>Your phone number (optional)</Text>
             <TextInput

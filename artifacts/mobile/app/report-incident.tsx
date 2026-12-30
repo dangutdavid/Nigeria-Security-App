@@ -22,6 +22,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAgency } from "@/context/AgencyContext";
 import { useColors } from "@/hooks/useColors";
+import { useReadableColor } from "@/hooks/useReadableColor";
 import {
   BuiltInCitizenAgencyRoute,
   CitizenAgencyRoute,
@@ -133,6 +134,10 @@ type Errors = Partial<Record<
 
 export default function CitizenIncidentReportScreen() {
   const colors = useColors();
+  // Brand blue and alert red, readable on the dark theme's cards too.
+  const accent = useReadableColor("#0F4C81", 3);
+  const accentText = useReadableColor("#0F4C81");
+  const requiredColor = useReadableColor("#C0392B");
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const scrollRef = useRef<ScrollView>(null);
@@ -485,7 +490,7 @@ export default function CitizenIncidentReportScreen() {
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>
             {typeCategory ? "Incident type" : "What happened?"}
-            <Text style={styles.required}> *</Text>
+            <Text style={[styles.required, { color: requiredColor }]}> *</Text>
           </Text>
           {!typeCategory ? (
             <View style={styles.typeGrid}>
@@ -495,7 +500,7 @@ export default function CitizenIncidentReportScreen() {
                   style={[styles.categoryCard, { backgroundColor: colors.card, borderColor: colors.border }]}
                   onPress={() => setTypeCategory(cat.key)}
                 >
-                  <Feather name={cat.icon} size={20} color="#0F4C81" />
+                  <Feather name={cat.icon} size={20} color={accent} />
                   <Text style={[styles.typeText, { color: colors.text }]}>{cat.label}</Text>
                   <Text style={[styles.categoryHint, { color: colors.mutedForeground }]}>{cat.hint}</Text>
                 </TouchableOpacity>
@@ -510,8 +515,8 @@ export default function CitizenIncidentReportScreen() {
                   setIncidentType("");
                 }}
               >
-                <Feather name="chevron-left" size={14} color="#0F4C81" />
-                <Text style={styles.categoryBackText}>
+                <Feather name="chevron-left" size={14} color={accent} />
+                <Text style={[styles.categoryBackText, { color: accentText }]}>
                   {TYPE_CATEGORIES.find((c) => c.key === typeCategory)?.label} · change category
                 </Text>
               </TouchableOpacity>
@@ -533,7 +538,7 @@ export default function CitizenIncidentReportScreen() {
                         setErrors((next) => ({ ...next, incidentType: undefined, suggestedAgency: undefined }));
                       }}
                     >
-                      <Feather name={item.icon} size={18} color={active ? "#fff" : "#0F4C81"} />
+                      <Feather name={item.icon} size={18} color={active ? "#fff" : accent} />
                       <Text style={[styles.typeText, { color: active ? "#fff" : colors.text }]}>{item.label}</Text>
                     </TouchableOpacity>
                   );
@@ -588,7 +593,7 @@ export default function CitizenIncidentReportScreen() {
               </Text>
             ) : null}
             {locationState || locationLga ? (
-              <Text style={styles.locationMeta}>
+              <Text style={[styles.locationMeta, { color: accentText }]}>
                 {[locationLga, locationState].filter(Boolean).join(", ")}
               </Text>
             ) : null}
@@ -606,11 +611,11 @@ export default function CitizenIncidentReportScreen() {
             ) : (
               <View style={styles.photoActions}>
                 <TouchableOpacity style={[styles.photoButton, { backgroundColor: colors.muted, borderColor: colors.border }]} onPress={() => pickPhoto("camera")}>
-                  <Feather name="camera" size={18} color="#0F4C81" />
+                  <Feather name="camera" size={18} color={accent} />
                   <Text style={[styles.photoText, { color: colors.text }]}>Take Photo</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={[styles.photoButton, { backgroundColor: colors.muted, borderColor: colors.border }]} onPress={() => pickPhoto("library")}>
-                  <Feather name="image" size={18} color="#0F4C81" />
+                  <Feather name="image" size={18} color={accent} />
                   <Text style={[styles.photoText, { color: colors.text }]}>Gallery</Text>
                 </TouchableOpacity>
               </View>
@@ -633,7 +638,7 @@ export default function CitizenIncidentReportScreen() {
 
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            How urgent is it?<Text style={styles.required}> *</Text>
+            How urgent is it?<Text style={[styles.required, { color: requiredColor }]}> *</Text>
           </Text>
           <View style={styles.levelRow}>
             {EMERGENCY_LEVELS.map((level) => {
@@ -660,7 +665,7 @@ export default function CitizenIncidentReportScreen() {
 
         <View style={[styles.suggestionCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={styles.suggestionHeader}>
-            <Feather name="send" size={18} color="#0F4C81" />
+            <Feather name="send" size={18} color={accent} />
             <View style={{ flex: 1 }}>
               <Text style={[styles.suggestionTitle, { color: colors.text }]}>Who should receive this report?</Text>
               <Text style={[styles.suggestionSub, { color: colors.mutedForeground }]}>
@@ -733,8 +738,8 @@ export default function CitizenIncidentReportScreen() {
           )}
         </TouchableOpacity>
         {/* Transparency at the point of collection (GDPR Art. 13 / NDPA s.27). */}
-        <TouchableOpacity onPress={() => router.push("/privacy" as never)} accessibilityRole="link" style={{ marginTop: 12, alignItems: "center" }}>
-          <Text style={{ fontSize: 13, color: "#475569", textDecorationLine: "underline" }}>
+        <TouchableOpacity onPress={() => router.push("/privacy" as never)} accessibilityRole="link" style={{ marginTop: 4, minHeight: 44, alignItems: "center", justifyContent: "center" }}>
+          <Text style={{ fontSize: 13, color: colors.mutedForeground, textDecorationLine: "underline" }}>
             How we use your information
           </Text>
         </TouchableOpacity>
@@ -755,9 +760,10 @@ function Field({
   children: React.ReactNode;
 }) {
   const colors = useColors();
+  const requiredColor = useReadableColor("#C0392B");
   return (
     <View style={styles.field}>
-      <Text style={[styles.fieldLabel, { color: colors.text }]}>{label}{required ? <Text style={styles.required}> *</Text> : null}</Text>
+      <Text style={[styles.fieldLabel, { color: colors.text }]}>{label}{required ? <Text style={[styles.required, { color: requiredColor }]}> *</Text> : null}</Text>
       {children}
       <ErrorText message={error} />
     </View>

@@ -19,6 +19,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useColors } from "@/hooks/useColors";
+import { useReadableColor } from "@/hooks/useReadableColor";
 import { useTheftReports } from "@/context/TheftReportContext";
 import { shouldUseApi } from "@/services/apiConfig";
 import { dial } from "@/utils/dial";
@@ -642,10 +643,11 @@ export default function ReportTheftScreen() {
 
 function Field({ label, required, error, children }: { label: string; required?: boolean; error?: string; children: React.ReactNode }) {
   const colors = useColors();
+  const red = useReadableColor("#C0392B");
   return (
     <View style={styles.field}>
       <Text style={[styles.fieldLabel, { color: colors.text }]}>
-        {label}{required ? <Text style={{ color: "#C0392B" }}> *</Text> : ""}
+        {label}{required ? <Text style={{ color: red }}> *</Text> : ""}
       </Text>
       {children}
       <ErrorText message={error} />

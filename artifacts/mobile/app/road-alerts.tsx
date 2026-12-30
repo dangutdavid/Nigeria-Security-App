@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { haversineKm } from "@/context/TheftReportContext";
 import { useColors } from "@/hooks/useColors";
+import { useReadableColor } from "@/hooks/useReadableColor";
 import { mobileApiFetch } from "@/services/apiClient";
 import { EmptyState } from "@/components/EmptyState";
 
@@ -26,6 +27,9 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 /** Where crashes and road hazards were reported in the last 30 days, nearest first when location is on. */
 export default function RoadAlertsScreen() {
   const colors = useColors();
+  const accent = useReadableColor(ACCENT, 3);
+  // 3.5 on the card leaves 3:1 on the tinted tile behind the icon.
+  const red = useReadableColor("#C0392B", 3.5);
   const insets = useSafeAreaInsets();
   const [alerts, setAlerts] = useState<RoadAlert[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -83,7 +87,7 @@ export default function RoadAlertsScreen() {
             style={[styles.locate, { borderColor: colors.border, backgroundColor: colors.card }]}
             onPress={() => void locate(true)}
           >
-            <Feather name="map-pin" size={16} color={ACCENT} />
+            <Feather name="map-pin" size={16} color={accent} />
             <Text style={[styles.locateText, { color: colors.text }]}>Show the nearest first</Text>
           </TouchableOpacity>
         )}
@@ -98,7 +102,7 @@ export default function RoadAlertsScreen() {
               onPress={() => void load()}
               disabled={loading}
             >
-              <Feather name="refresh-cw" size={16} color={ACCENT} />
+              <Feather name="refresh-cw" size={16} color={accent} />
               <Text style={[styles.locateText, { color: colors.text }]}>{loading ? "Loading..." : "Try Again"}</Text>
             </TouchableOpacity>
           </View>
@@ -112,7 +116,7 @@ export default function RoadAlertsScreen() {
           rows.map((alert) => (
             <View key={alert.id} style={[styles.row, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <View style={[styles.icon, { backgroundColor: alert.crashes > 0 ? "#C0392B18" : ACCENT + "18" }]}>
-                <Feather name="alert-triangle" size={20} color={alert.crashes > 0 ? "#C0392B" : ACCENT} />
+                <Feather name="alert-triangle" size={20} color={alert.crashes > 0 ? red : accent} />
               </View>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={[styles.rowTitle, { color: colors.text }]}>

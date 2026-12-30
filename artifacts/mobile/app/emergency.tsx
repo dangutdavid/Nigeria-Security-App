@@ -19,6 +19,7 @@ import { rememberReportKey } from "@/services/myReportKeys";
 import { submitReportOnline } from "@/services/reportRepository";
 import { confirmAction, notify } from "@/utils/confirm";
 import { readAlertPosition } from "@/utils/alertPosition";
+import { readableOn } from "@/utils/contrast";
 import { describePosition } from "@/utils/distance";
 import { dial } from "@/utils/dial";
 import { randomId } from "@/utils/randomId";
@@ -332,7 +333,8 @@ export default function EmergencyScreen() {
                     { backgroundColor: meta.color + "18" },
                   ]}
                 >
-                  <Feather name={meta.icon} size={22} color={meta.color} />
+                  {/* 3.5 on the card leaves 3:1 on the tinted tile behind the icon. */}
+                  <Feather name={meta.icon} size={22} color={readableOn(meta.color, colors.card, 3.5)} />
                 </View>
                 <View style={styles.contactBody}>
                   <Text style={[styles.contactName, { color: colors.text }]}>

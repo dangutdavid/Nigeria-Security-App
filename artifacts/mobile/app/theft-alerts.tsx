@@ -16,12 +16,17 @@ import { confirmAction, notify } from "@/utils/confirm";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useColors } from "@/hooks/useColors";
+import { useReadableColor } from "@/hooks/useReadableColor";
+import { readableOn } from "@/utils/contrast";
 import {
   formatMinutesAgo,
   getAlertRadiusKm,
   NearbyTheftAlert,
   useTheftReports,
 } from "@/context/TheftReportContext";
+
+// The location banner keeps its light orange background on both themes.
+const BANNER_ORANGE = readableOn("#E67E22", "#FFF3E0", 4.5);
 
 function TheftCard({
   report,
@@ -35,6 +40,7 @@ function TheftCard({
   onMarkFalseAlarm: (id: string) => void;
 }) {
   const colors = useColors();
+  const red = useReadableColor("#C0392B", 3);
   const [expanded, setExpanded] = useState(false);
 
   return (
@@ -63,7 +69,7 @@ function TheftCard({
       </View>
 
       <View style={styles.locationRow}>
-        <Feather name="map-pin" size={12} color="#C0392B" />
+        <Feather name="map-pin" size={12} color={red} />
         <Text style={[styles.locationText, { color: colors.mutedForeground }]} numberOfLines={1}>
           {report.location}
         </Text>
@@ -221,12 +227,12 @@ export default function TheftAlertsScreen() {
           onPress={() => void requestLocationPermission()}
           activeOpacity={0.85}
         >
-          <Feather name="map-pin" size={16} color="#E67E22" />
+          <Feather name="map-pin" size={16} color={BANNER_ORANGE} />
           <View style={{ flex: 1 }}>
             <Text style={[styles.locBannerTitle, { color: "#B45309" }]}>Enable Location for Nearby Alerts</Text>
             <Text style={styles.locBannerSub}>Tap to enable — we show you only alerts within your radius</Text>
           </View>
-          <Feather name="chevron-right" size={16} color="#E67E22" />
+          <Feather name="chevron-right" size={16} color={BANNER_ORANGE} />
         </TouchableOpacity>
       )}
 
@@ -288,7 +294,7 @@ const styles = StyleSheet.create({
   reportBtn: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44, borderWidth: 1, borderColor: "rgba(255,255,255,0.6)", borderRadius: 12, paddingHorizontal: 14 },
   reportBtnText: { color: "#fff", fontSize: 14, fontFamily: "Inter_700Bold" },
   locBanner: { flexDirection: "row", alignItems: "center", gap: 12, margin: 14, borderRadius: 14, borderWidth: 1, padding: 14 },
-  locBannerTitle: { fontSize: 13, fontFamily: "Inter_700Bold", color: "#E67E22" },
+  locBannerTitle: { fontSize: 13, fontFamily: "Inter_700Bold", color: BANNER_ORANGE },
   locBannerSub: { fontSize: 11, fontFamily: "Inter_400Regular", color: "#555", marginTop: 2 },
   card: { borderRadius: 16, borderWidth: 1, overflow: "hidden" },
   cardTop: { flexDirection: "row", alignItems: "center", padding: 12, gap: 0 },
