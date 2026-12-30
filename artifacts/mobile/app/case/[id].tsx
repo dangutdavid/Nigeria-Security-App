@@ -1281,7 +1281,7 @@ export default function CaseDetailScreen() {
             <Text style={[st.caseTitle, { color: colors.text }]} numberOfLines={2}>{inc.title}</Text>
           </View>
           <View style={{ flexDirection: "row", gap: 14, alignItems: "center" }}>
-            {inc.pendingSync && <Feather name="cloud-off" size={18} color={colors.warning} />}
+            {inc.pendingSync && <Feather name="cloud-off" size={18} color={colors.warningText} />}
             {canEdit && (
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Edit" onPress={() => setShowEditModal(true)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
                 <Feather name="edit-2" size={19} color={colors.tint} />
@@ -1597,7 +1597,7 @@ export default function CaseDetailScreen() {
               <View style={[st.timelineRight, isNote && { backgroundColor: colors.warningLight, borderRadius: 8, padding: 8, marginBottom: 4 }]}>
                 {isNote && (
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginBottom: 2 }}>
-                    <Feather name="message-square" size={11} color={colors.warning} />
+                    <Feather name="message-square" size={11} color={colors.warningText} />
                     <Text style={{ fontSize: 10, fontFamily: "Inter_600SemiBold", color: colors.warning, textTransform: "uppercase", letterSpacing: 0.5 }}>Note</Text>
                   </View>
                 )}

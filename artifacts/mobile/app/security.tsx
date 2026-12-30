@@ -201,7 +201,7 @@ export default function SecurityScreen() {
 
       {mfaEnrollmentRequired && (
         <View style={[styles.banner, { backgroundColor: colors.muted, borderColor: colors.warning }]}>
-          <Feather name="alert-triangle" size={18} color={colors.warning} />
+          <Feather name="alert-triangle" size={18} color={colors.warningText} />
           <Text style={[styles.bannerText, { color: colors.text }]}>
             Your role requires two-step verification. Set up at least one method to continue using the app.
           </Text>

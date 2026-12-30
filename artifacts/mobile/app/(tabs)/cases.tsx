@@ -21,6 +21,7 @@ import { useIncidents, IncidentStatus, SeverityLevel } from "@/context/IncidentC
 import { useAuth } from "@/context/AuthContext";
 import { confirmAction, notifyNotSaved } from "@/utils/confirm";
 import { useColors } from "@/hooks/useColors";
+import { readableOn } from "@/utils/contrast";
 import { IncidentCard } from "@/components/IncidentCard";
 import {
   NIGERIA_STATE_LGAS,
@@ -555,7 +556,7 @@ export default function CasesScreen() {
                 activeOpacity={0.75}
               >
                 <Text style={[styles.statChipNum, { color: statusFilter === "all" && severityFilter === "all" && !mineOnly && !todayOnly ? "#fff" : colors.text }]}>{quickStats.total}</Text>
-                <Text style={[styles.statChipLabel, { color: statusFilter === "all" && severityFilter === "all" && !mineOnly && !todayOnly ? "rgba(255,255,255,0.85)" : colors.mutedForeground }]}>Total</Text>
+                <Text style={[styles.statChipLabel, { color: statusFilter === "all" && severityFilter === "all" && !mineOnly && !todayOnly ? "#FFFFFF" : colors.mutedForeground }]}>Total</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.statChip, { backgroundColor: statusFilter === "open" ? colors.warning : colors.card, borderColor: statusFilter === "open" ? colors.warning : colors.border }]}
@@ -571,7 +572,7 @@ export default function CasesScreen() {
                 activeOpacity={0.75}
               >
                 <Text style={[styles.statChipNum, { color: severityFilter === "fatal" ? "#fff" : colors.fatal }]}>{quickStats.fatal}</Text>
-                <Text style={[styles.statChipLabel, { color: severityFilter === "fatal" ? "rgba(255,255,255,0.85)" : colors.mutedForeground }]}>Critical</Text>
+                <Text style={[styles.statChipLabel, { color: severityFilter === "fatal" ? "#FFFFFF" : colors.mutedForeground }]}>Critical</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.statChip, { backgroundColor: todayOnly ? colors.primary : colors.card, borderColor: todayOnly ? colors.primary : colors.border }]}
@@ -579,7 +580,7 @@ export default function CasesScreen() {
                 activeOpacity={0.75}
               >
                 <Text style={[styles.statChipNum, { color: todayOnly ? "#fff" : colors.text }]}>{quickStats.today}</Text>
-                <Text style={[styles.statChipLabel, { color: todayOnly ? "rgba(255,255,255,0.85)" : colors.mutedForeground }]}>Today</Text>
+                <Text style={[styles.statChipLabel, { color: todayOnly ? "#FFFFFF" : colors.mutedForeground }]}>Today</Text>
               </TouchableOpacity>
               {user?.role !== "officer" && (
                 <TouchableOpacity
@@ -871,7 +872,7 @@ function statusColor(status: CitizenIncidentStatus, colors: ReturnType<typeof us
   if (status === "submitted") return colors.warningText;
   if (status === "triaged") return colors.tint;
   if (status === "assigned") return colors.secondaryText;
-  if (status === "in_progress") return "#7C3AED";
+  if (status === "in_progress") return readableOn("#7C3AED", colors.card, 5.5);
   if (status === "rejected") return colors.mutedForeground;
   return colors.successText;
 }

@@ -401,7 +401,7 @@ const styles = StyleSheet.create({
   settingBadgeText: { color: "#fff", fontSize: 11, fontFamily: "Inter_700Bold" },
   dutyCta: { borderRadius: 16, paddingHorizontal: 16, paddingVertical: 16, flexDirection: "row", alignItems: "center", gap: 12 },
   dutyCtaTitle: { color: "#fff", fontSize: 15, fontFamily: "Inter_700Bold" },
-  dutyCtaSub: { color: "rgba(255,255,255,0.88)", fontSize: 12, fontFamily: "Inter_500Medium", marginTop: 2 },
+  dutyCtaSub: { color: "#FFFFFF", fontSize: 12, fontFamily: "Inter_500Medium", marginTop: 2 },
   analyticsCard: { borderWidth: 1, borderRadius: 18, padding: 14, flexDirection: "row", alignItems: "center", gap: 12 },
   analyticsIcon: { width: 40, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   analyticsCopy: { flex: 1 },

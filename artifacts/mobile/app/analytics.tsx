@@ -427,10 +427,10 @@ export default function AnalyticsScreen() {
             onPress={() => router.push({ pathname: "/(tabs)/cases", params: { severity: "fatal" } } as any)} />
         </View>
         <View style={[styles.row, { marginTop: 10 }]}>
-          <SummaryCard colors={colors} label="Pending Review" value={(stats.byStatus["submitted"] || 0) + (stats.byStatus["under_review"] || 0)} icon="clock" color={colors.warning}
+          <SummaryCard colors={colors} label="Pending Review" value={(stats.byStatus["submitted"] || 0) + (stats.byStatus["under_review"] || 0)} icon="clock" color={colors.warningText}
             onPress={() => router.push({ pathname: "/(tabs)/cases", params: { status: "open" } } as any)} />
           <View style={{ width: 10 }} />
-          <SummaryCard colors={colors} label="Closed Cases" value={stats.byStatus["closed"] || 0} icon="check-circle" color={colors.success}
+          <SummaryCard colors={colors} label="Closed Cases" value={stats.byStatus["closed"] || 0} icon="check-circle" color={colors.successText}
             onPress={() => router.push({ pathname: "/(tabs)/cases", params: { status: "closed" } } as any)} />
         </View>
 

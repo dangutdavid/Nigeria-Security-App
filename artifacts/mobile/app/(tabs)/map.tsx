@@ -133,7 +133,9 @@ export default function MapScreen() {
               style={[
                 styles.chip,
                 {
-                  backgroundColor: filter === f.value ? "rgba(255,255,255,0.25)" : "rgba(255,255,255,0.1)",
+                  backgroundColor: filter === f.value ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.1)",
+                  // Selection shows in the white border; a lighter fill would
+                  // leave the white label below 4.5:1 on the green.
                   borderColor: filter === f.value ? "#fff" : "rgba(255,255,255,0.2)",
                 },
               ]}
@@ -148,7 +150,7 @@ export default function MapScreen() {
                 {f.label}
               </Text>
               {filterCounts[f.value] > 0 && (
-                <View style={[styles.chipCount, { backgroundColor: filter === f.value ? "rgba(255,255,255,0.3)" : "rgba(255,255,255,0.15)" }]}>
+                <View style={[styles.chipCount, { backgroundColor: "rgba(0,0,0,0.2)" }]}>
                   <Text style={[styles.chipCountText, { color: filter === f.value ? "#fff" : "rgba(255,255,255,0.85)" }]}>
                     {filterCounts[f.value]}
                   </Text>
@@ -168,7 +170,7 @@ export default function MapScreen() {
               style={[
                 styles.chip,
                 {
-                  backgroundColor: typeFilter === f.value ? "rgba(255,255,255,0.25)" : "rgba(255,255,255,0.08)",
+                  backgroundColor: typeFilter === f.value ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.08)",
                   borderColor: typeFilter === f.value ? "#fff" : "rgba(255,255,255,0.15)",
                 },
               ]}
@@ -179,7 +181,7 @@ export default function MapScreen() {
                 {f.label}
               </Text>
               {(typeFilterCounts[f.value] ?? 0) > 0 && f.value !== "all" && (
-                <View style={[styles.chipCount, { backgroundColor: typeFilter === f.value ? "rgba(255,255,255,0.3)" : "rgba(255,255,255,0.15)" }]}>
+                <View style={[styles.chipCount, { backgroundColor: "rgba(0,0,0,0.2)" }]}>
                   <Text style={[styles.chipCountText, { color: typeFilter === f.value ? "#fff" : "rgba(255,255,255,0.85)" }]}>
                     {typeFilterCounts[f.value]}
                   </Text>
@@ -242,7 +244,7 @@ export default function MapScreen() {
                       <View style={styles.heatmapCountWrap}>
                         <Text style={[styles.heatmapCount, { color: colors.text }]}>{ss.total}</Text>
                         {ss.fatal > 0 && (
-                          <View style={[styles.heatmapFatalDot, { backgroundColor: SEVERITY_COLORS.fatal }]}>
+                          <View style={[styles.heatmapFatalDot, { backgroundColor: colors.destructive }]}>
                             <Text style={styles.heatmapFatalNum}>{ss.fatal}</Text>
                           </View>
                         )}

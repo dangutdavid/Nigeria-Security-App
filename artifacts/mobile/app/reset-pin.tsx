@@ -81,7 +81,7 @@ export default function ResetPinScreen() {
 
         <View style={styles.body}>
           <View style={[styles.iconWrap, { backgroundColor: colors.successLight }]}>
-            <Feather name="check-circle" size={36} color={colors.success} />
+            <Feather name="check-circle" size={36} color={colors.successText} />
           </View>
           <Text style={[styles.title, { color: colors.text }]}>
             Identity Verified

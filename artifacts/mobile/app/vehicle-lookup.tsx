@@ -143,7 +143,7 @@ export default function VehicleLookupScreen() {
   const relatedCard = relatedIncidents.length > 0 && (
                 <View style={[styles.relatedCard, { backgroundColor: colors.warningLight, borderColor: colors.warning + "40" }]}>
                   <View style={styles.relatedHeader}>
-                    <Feather name="alert-triangle" size={14} color={colors.warning} />
+                    <Feather name="alert-triangle" size={14} color={colors.warningText} />
                     <Text style={[styles.relatedTitle, { color: colors.warning }]}>
                       {relatedIncidents.length} incident{relatedIncidents.length > 1 ? "s" : ""} on record for this plate
                     </Text>

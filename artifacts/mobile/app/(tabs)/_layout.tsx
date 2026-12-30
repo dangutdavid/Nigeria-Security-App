@@ -129,6 +129,8 @@ function ClassicTabLayout() {
         options={{
           title: "Alerts",
           tabBarBadge: alertBadge,
+          // The library's default bright red gives white numbers 3.5:1.
+          tabBarBadgeStyle: { backgroundColor: "#C0392B", color: "#FFFFFF" },
           tabBarIcon: ({ color }) =>
             isIOS ? (
               <SymbolView name="bell.fill" tintColor={color} size={22} />

@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
+import { readableOn } from "@/utils/contrast";
 import { confirmAction } from "@/utils/confirm";
 import { dismissAlerts, markAlertsRead, useAlertMarks } from "@/hooks/useAlertMarks";
 import { buildAlerts } from "@/utils/frscAlerts";
@@ -194,7 +195,7 @@ export default function AlertsScreen() {
             {typeEntries.map(([type, count]) => (
               <View key={type} style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: (ALERT_COLORS[type] ?? colors.tint) + "18" }}>
                 <Feather name={ALERT_ICONS[type] as any} size={11} color={ALERT_COLORS[type] ?? colors.tint} />
-                <Text style={{ fontSize: 11, fontFamily: "Inter_600SemiBold", color: ALERT_COLORS[type] ?? colors.tint }}>{count}</Text>
+                <Text style={{ fontSize: 11, fontFamily: "Inter_600SemiBold", color: readableOn(ALERT_COLORS[type] ?? colors.tint, colors.card, 5.6) }}>{count}</Text>
               </View>
             ))}
           </View>

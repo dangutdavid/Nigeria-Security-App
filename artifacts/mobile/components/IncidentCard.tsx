@@ -167,7 +167,7 @@ export function IncidentCard({ incident }: IncidentCardProps) {
       >
         {isDraft && (
           <View style={[styles.draftBanner, { backgroundColor: colors.warning + "14" }]}>
-            <Feather name="cloud-off" size={11} color={colors.warning} />
+            <Feather name="cloud-off" size={11} color={colors.warningText} />
             <Text style={[styles.draftBannerText, { color: colors.warningText }]}>UNSENT DRAFT</Text>
           </View>
         )}
@@ -243,7 +243,7 @@ export function IncidentCard({ incident }: IncidentCardProps) {
               </View>
             )}
             {incident.pendingSync && (
-              <Feather name="cloud-off" size={12} color={colors.warning} />
+              <Feather name="cloud-off" size={12} color={colors.warningText} />
             )}
             <Text style={[styles.time, { color: colors.mutedForeground }]}>{timeAgo}</Text>
           </View>
@@ -368,7 +368,7 @@ export function IncidentCard({ incident }: IncidentCardProps) {
                   <ActionRow
                     icon="refresh-cw"
                     label="Change Status"
-                    color={colors.warning}
+                    color={colors.warningText}
                     onPress={() => setStatusMode(true)}
                   />
                 )}
@@ -376,7 +376,7 @@ export function IncidentCard({ incident }: IncidentCardProps) {
                   <ActionRow
                     icon="send"
                     label="Submit Draft"
-                    color={colors.warning}
+                    color={colors.warningText}
                     onPress={submitDraft}
                   />
                 )}
@@ -444,8 +444,10 @@ function getIconBg(severity: string, colors: ReturnType<typeof useColors>) {
 function getIconColor(severity: string, colors: ReturnType<typeof useColors>) {
   switch (severity) {
     case "fatal": return colors.fatal;
-    case "serious": return colors.serious;
-    case "minor": return colors.minor;
+    // The text shades, as the severity badge uses: the fill shades are too
+    // pale on their own light tiles (2.6:1).
+    case "serious": return colors.warningText;
+    case "minor": return colors.successText;
     default: return colors.mutedForeground;
   }
 }

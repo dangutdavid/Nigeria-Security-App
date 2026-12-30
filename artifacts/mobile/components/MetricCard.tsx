@@ -2,6 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useColors } from "@/hooks/useColors";
+import { readableOn } from "@/utils/contrast";
 
 interface MetricCardProps {
   label: string;
@@ -14,8 +15,13 @@ interface MetricCardProps {
 
 export function MetricCard({ label, value, icon, color, bgColor, subtitle }: MetricCardProps) {
   const colors = useColors();
-  const iconColor = color || colors.primary;
   const iconBg = bgColor || colors.successLight;
+  // Callers pass fixed brand colours; keep them readable on the tile (when
+  // it is a solid colour) and on the card. A translucent tile ("#RRGGBBAA")
+  // sits on the card, so 3.5 on the card leaves 3:1 on the tile.
+  const tile = /^#[0-9a-f]{6}$/i.test(iconBg) ? iconBg : colors.card;
+  const iconColor = readableOn(color || colors.primary, tile, tile === colors.card ? 3.5 : 3);
+  const subtitleColor = readableOn(color || colors.primary, colors.card);
 
   return (
     <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -25,7 +31,7 @@ export function MetricCard({ label, value, icon, color, bgColor, subtitle }: Met
       <Text style={[styles.value, { color: colors.text }]}>{value}</Text>
       <Text style={[styles.label, { color: colors.mutedForeground }]}>{label}</Text>
       {subtitle && (
-        <Text style={[styles.subtitle, { color: iconColor }]}>{subtitle}</Text>
+        <Text style={[styles.subtitle, { color: subtitleColor }]}>{subtitle}</Text>
       )}
     </View>
   );

@@ -4,6 +4,7 @@ import { Feather } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
+import { readableOn } from "@/utils/contrast";
 import { useAgencyBrand } from "@/context/AgencyContext";
 import { useIncidents } from "@/context/IncidentContext";
 import { usePatrol } from "@/context/PatrolContext";
@@ -172,7 +173,7 @@ export default function HomeScreen() {
               <Text style={[styles.dutyText, { color: "#fff" }]}>
                 {isOnDuty ? "On duty" : "Start duty"}
               </Text>
-              <Text style={[styles.dutySub, { color: "rgba(255,255,255,0.85)" }]}>
+              <Text style={[styles.dutySub, { color: "#FFFFFF" }]}>
                 {isOnDuty && elapsed
                   ? `${activeSession?.route ?? "Patrol"} · ${elapsed}`
                   : activeSession
@@ -180,7 +181,7 @@ export default function HomeScreen() {
                     : "Tap to start duty"}
               </Text>
             </View>
-            <Feather name="chevron-right" size={16} color={isOnDuty ? "#fff" : "#163A2A"} />
+            <Feather name="chevron-right" size={16} color="#fff" />
           </TouchableOpacity>
           <View style={styles.statsRow}>
             <View style={styles.statCard}>
@@ -238,7 +239,7 @@ export default function HomeScreen() {
 
         {pendingSyncCount > 0 && (
           <View style={[styles.syncBanner, { backgroundColor: colors.warningLight, borderColor: colors.warning + "40" }]}>
-            <Feather name="cloud-off" size={15} color={colors.warning} />
+            <Feather name="cloud-off" size={15} color={colors.warningText} />
             <Text style={[styles.syncBannerText, { color: colors.warningText }]}>
               {refusedCount > 0
                 ? `${refusedCount} incident${refusedCount !== 1 ? "s" : ""} could not be sent. Open ${refusedCount !== 1 ? "them" : "it"} to see why.`
@@ -298,7 +299,7 @@ export default function HomeScreen() {
             style={[styles.urgentBanner, { backgroundColor: colors.warning + "0E", borderColor: colors.warning + "30" }]}
           >
             <View style={[styles.urgentIcon, { backgroundColor: colors.warning + "1A" }]}>
-              <Feather name="edit-3" size={18} color={colors.warning} />
+              <Feather name="edit-3" size={18} color={colors.warningText} />
             </View>
             <View style={styles.urgentBody}>
               <Text style={[styles.urgentTitle, { color: colors.warningText }]}>Unsent drafts</Text>
@@ -319,7 +320,7 @@ export default function HomeScreen() {
             style={[styles.urgentBanner, { backgroundColor: "#7C3AED0E", borderColor: "#7C3AED30" }]}
           >
             <View style={[styles.urgentIcon, { backgroundColor: "#7C3AED1A" }]}>
-              <Feather name="clock" size={18} color="#7C3AED" />
+              <Feather name="clock" size={18} color={readableOn("#7C3AED", colors.card, 3.5)} />
             </View>
             <View style={styles.urgentBody}>
               <Text style={[styles.urgentTitle, { color: colors.text }]}>Stale case</Text>
@@ -416,7 +417,7 @@ export default function HomeScreen() {
                 )}
                 {todayOpen > 0 && (
                   <View style={[styles.todayPill, { backgroundColor: colors.warningLight }]}>
-                    <Feather name="clock" size={10} color={colors.warning} />
+                    <Feather name="clock" size={10} color={colors.warningText} />
                     <Text style={[styles.todayPillText, { color: colors.warningText }]}>{todayOpen} open</Text>
                   </View>
                 )}
@@ -495,7 +496,7 @@ export default function HomeScreen() {
                 activeOpacity={0.85}
               >
                 <View style={[styles.monthIconSmall, { backgroundColor: colors.successLight }]}>
-                  <Feather name="check-circle" size={18} color={colors.success} />
+                  <Feather name="check-circle" size={18} color={colors.successText} />
                 </View>
                 <View style={styles.monthCopy}>
                   <Text style={[styles.monthValueSmall, { color: colors.text }]}>{incidents.filter((incident) => incident.status === "closed").length}</Text>
@@ -510,7 +511,7 @@ export default function HomeScreen() {
               activeOpacity={0.85}
             >
               <View style={[styles.monthIconSmall, { backgroundColor: colors.warningLight }]}>
-                <Feather name="clock" size={18} color={colors.warning} />
+                <Feather name="clock" size={18} color={colors.warningText} />
               </View>
               <View style={styles.monthCopy}>
                 <Text style={[styles.monthValueSmall, { color: colors.text }]}>
@@ -761,7 +762,7 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
   },
   heroText: { flex: 1, minWidth: 0 },
-  kicker: { color: "rgba(255,255,255,0.85)", fontSize: 12, fontFamily: "Inter_600SemiBold", letterSpacing: 0.6, textTransform: "uppercase" },
+  kicker: { color: "#FFFFFF", fontSize: 12, fontFamily: "Inter_600SemiBold", letterSpacing: 0.6, textTransform: "uppercase" },
   heroTitle: { color: "#fff", fontSize: 26, fontFamily: "Inter_700Bold", marginTop: 4 },
   heroBadge: { width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(255,255,255,0.92)", alignItems: "center", justifyContent: "center" },
   dutyPill: { marginTop: 12, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 12, backgroundColor: "rgba(255,255,255,0.14)", flexDirection: "row", alignItems: "center", gap: 10 },
@@ -815,7 +816,7 @@ const styles = StyleSheet.create({
   sparkRow: { flexDirection: "row", alignItems: "flex-end", gap: 3, marginTop: 14, height: 28 },
   sparkCol: { flex: 1, justifyContent: "flex-end", alignItems: "center" },
   sparkBar: { width: "100%", borderRadius: 2 },
-  sparkLabel: { color: "rgba(255,255,255,0.65)", fontSize: 10, fontFamily: "Inter_500Medium", marginLeft: 8, alignSelf: "center" },
+  sparkLabel: { color: "rgba(255,255,255,0.9)", fontSize: 10, fontFamily: "Inter_500Medium", marginLeft: 8, alignSelf: "center" },
   syncBanner: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 12, borderWidth: 1, padding: 10, marginTop: 12, marginHorizontal: 14 },
   syncBannerText: { flex: 1, fontSize: 12, fontFamily: "Inter_500Medium" },
   urgentBanner: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 16, borderWidth: 1, padding: 14, marginTop: 14 },

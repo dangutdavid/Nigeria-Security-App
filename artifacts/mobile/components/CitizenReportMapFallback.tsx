@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAgency } from "@/context/AgencyContext";
 import { useBrandText } from "@/hooks/useBrandText";
 import { useColors } from "@/hooks/useColors";
+import { readableOn } from "@/utils/contrast";
 import {
   CitizenEmergencyLevel,
   CitizenIncidentReceipt,
@@ -228,7 +229,8 @@ export function ReportLocationCard({
         </Text>
         {area ? <Text style={[styles.meta, { color: colors.mutedForeground }]}>{area}</Text> : null}
         <View style={styles.badges}>
-          <Text style={[styles.badge, { backgroundColor: EMERGENCY_COLORS[report.emergencyLevel] + "14", color: EMERGENCY_COLORS[report.emergencyLevel] }]}>
+          {/* 5:1 on the card leaves 4.5:1 on the badge's own tint. */}
+          <Text style={[styles.badge, { backgroundColor: EMERGENCY_COLORS[report.emergencyLevel] + "14", color: readableOn(EMERGENCY_COLORS[report.emergencyLevel], colors.card, 5) }]}>
             {report.emergencyLevel.charAt(0).toUpperCase() + report.emergencyLevel.slice(1)}
           </Text>
           <Text style={[styles.badge, { backgroundColor: accentColor + "14", color: tint }]}>Citizen Report</Text>

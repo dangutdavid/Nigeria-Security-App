@@ -719,7 +719,7 @@ export default function PatrolLogScreen() {
         <View style={styles.modalOverlay}>
           <View style={[styles.summarySheet, { backgroundColor: colors.card }]}>
             <View style={[styles.summaryIcon, { backgroundColor: colors.success + "18" }]}>
-              <Feather name="check-circle" size={32} color={colors.success} />
+              <Feather name="check-circle" size={32} color={colors.successText} />
             </View>
             <Text style={[styles.summaryTitle, { color: colors.text }]}>Duty Ended</Text>
             {summaryData && (

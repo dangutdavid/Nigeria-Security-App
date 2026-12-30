@@ -40,7 +40,7 @@ const colors = {
     // Status colours dark enough to be read as small text on white or on
     // their own pale tint (at least 4.5:1). The plain status colours above
     // stay for fills, icons and bars.
-    warningText: "#B45309",
+    warningText: "#A04A07",
     successText: "#1A7A43",
     secondaryText: "#8A6500",
     infoText: "#1D5FBF",
