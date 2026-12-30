@@ -371,6 +371,7 @@ export default function ReportTheftScreen() {
                 }}
                 maxLength={15}
                 placeholder="e.g. AGL 234 KJ"
+                accessibilityLabel="Registration number (required)"
                 placeholderTextColor="#7A5A00"
                 autoCapitalize="characters"
                 autoCorrect={false}
@@ -667,7 +668,7 @@ const styles = StyleSheet.create({
   stepSub: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 4 },
   plateWrap: { borderWidth: 2, borderRadius: 14, padding: 14, alignItems: "center" },
   plateLabel: { fontSize: 12, fontFamily: "Inter_700Bold", color: "#7A5A00", letterSpacing: 1.2, marginBottom: 6 },
-  plateInput: { fontSize: 28, fontFamily: "Inter_700Bold", color: "#5C3D00", textAlign: "center", minWidth: 220 },
+  plateInput: { fontSize: 28, fontFamily: "Inter_700Bold", color: "#5C3D00", textAlign: "center", alignSelf: "stretch", minWidth: 0 },
   card: { borderRadius: 16, borderWidth: 1, padding: 16, gap: 0 },
   field: { marginBottom: 16 },
   fieldLabel: { fontSize: 12, fontFamily: "Inter_700Bold", marginBottom: 8, textTransform: "uppercase", letterSpacing: 0.4 },

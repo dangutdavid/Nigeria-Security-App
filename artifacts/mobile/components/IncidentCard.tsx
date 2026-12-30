@@ -243,7 +243,7 @@ export function IncidentCard({ incident }: IncidentCardProps) {
               </View>
             )}
             {incident.pendingSync && (
-              <Feather name="cloud-off" size={12} color={colors.warning} style={{ marginRight: 4 }} />
+              <Feather name="cloud-off" size={12} color={colors.warning} />
             )}
             <Text style={[styles.time, { color: colors.mutedForeground }]}>{timeAgo}</Text>
           </View>
@@ -509,18 +509,26 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     flex: 1,
   },
+  // Wraps rather than running past the card when a case carries many tags
+  // (narrow phones); the time stays at the right of the last line.
   footer: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 6,
   },
   badges: {
     flexDirection: "row",
+    flexWrap: "wrap",
+    flexShrink: 1,
     gap: 6,
   },
   timeRow: {
     flexDirection: "row",
     alignItems: "center",
+    gap: 6,
+    marginLeft: "auto",
   },
   time: {
     fontSize: 12,
@@ -564,7 +572,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7,
     paddingVertical: 3,
     borderRadius: 8,
-    marginRight: 6,
   },
   assignedMeDot: {
     width: 6,
@@ -581,7 +588,6 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: "#F2C94C33",
     borderWidth: 1,
-    marginRight: 6,
   },
   demoPillText: {
     fontSize: 11,

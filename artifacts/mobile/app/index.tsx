@@ -9,6 +9,7 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -98,6 +99,9 @@ export default function AgencySelectScreen() {
   const { agencies, selectAgency } = useAgency();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  // On the narrowest phones a label beside its icon does not fit half the
+  // width ("Notifications"), so the icon goes above it instead.
+  const narrow = useWindowDimensions().width < 360;
   const [agencyQuery, setAgencyQuery] = useState("");
   const [selectedAgencyId, setSelectedAgencyId] = useState<string>("frsc");
 
@@ -182,7 +186,7 @@ export default function AgencySelectScreen() {
             <TouchableOpacity
               accessibilityRole="button"
               key={a.route}
-              style={[styles.publicBtn, { borderColor: a.color + "55" }]}
+              style={[styles.publicBtn, narrow && styles.publicBtnNarrow, { borderColor: a.color + "55" }]}
               onPress={() => handlePublic(a.route)}
               activeOpacity={0.85}
             >
@@ -249,7 +253,7 @@ export default function AgencySelectScreen() {
                   <AgencyEmblem agency={agency.id as AgencyEmblemId} size={38} color={agency.primaryColor} label={agency.shortName} />
                   <View style={styles.agencyRowText}>
                     <Text style={styles.agencyShort}>{agency.shortName}</Text>
-                    <Text style={styles.agencyFull} numberOfLines={1}>{agency.fullName}</Text>
+                    <Text style={styles.agencyFull} numberOfLines={2}>{agency.fullName}</Text>
                   </View>
                   {active ? (
                     <View style={[styles.selectedDot, { backgroundColor: agency.primaryColor }]}>
@@ -460,6 +464,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   primaryLabel: { fontSize: 15, lineHeight: 19, fontFamily: "Inter_700Bold", color: "#fff" },
+  publicBtnNarrow: { flexDirection: "column", alignItems: "flex-start" },
   publicIcon: {
     width: 30,
     height: 30,
