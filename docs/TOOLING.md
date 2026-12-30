@@ -83,6 +83,16 @@ in with the demo accounts, so it does nothing where those are switched off
 Police staff for assigning cases: NPF-001 (PIN 1234), NPF-017 and NPF-023
 (PIN 5678).
 
+## Browser smoke test
+
+`pnpm --filter @workspace/scripts run browser-smoke` opens the web build in
+headless Chrome. It signs in as an FRSC officer and supervisor, a police
+supervisor and the administrator, opens every tab and a seeded citizen
+report for each, then opens every public page. It fails on a page error,
+the error screen or the not-found page. It only reads, so it is safe to
+repeat on the dev stack; `BASE` points it at another copy of the web app.
+Each run signs in four times, which counts toward the sign-in limit.
+
 ## Putting a build in testers' hands
 
 Both routes use the local dev stack as the server, so they work only while

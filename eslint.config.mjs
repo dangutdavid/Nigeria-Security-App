@@ -23,6 +23,8 @@ export default tseslint.config(
       ".dev-stack/**",
       // Runtime files another local tool keeps (git-ignored, never in CI).
       ".github/modernize/**",
+      // The user guide and its build files (git-ignored, never in CI).
+      "docs/user-guide/**",
       "artifacts/mockup-sandbox/**",
       "lib/api-zod/**",
       "lib/api-client-react/**",
