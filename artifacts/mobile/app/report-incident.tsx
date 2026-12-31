@@ -46,6 +46,7 @@ import {
 import { uploadReportPhoto } from "@/services/evidenceRepository";
 import { dial } from "@/utils/dial";
 import { notify } from "@/utils/confirm";
+import { shareReference } from "@/utils/shareReference";
 import { describePosition } from "@/utils/distance";
 
 // Broad, citizen-friendly categories shown first; the detailed type grid is
@@ -458,7 +459,16 @@ export default function CitizenIncidentReportScreen() {
             ) : null}
             <ReceiptRow label="Status" value="Sent" />
           </View>
-          <TouchableOpacity style={styles.doneButton} onPress={() => router.replace("/")}>
+          <TouchableOpacity
+            style={[styles.doneButton, { backgroundColor: "#475569" }]}
+            onPress={() => void shareReference(shownReceipt.reference)}
+            accessibilityRole="button"
+            accessibilityHint="Send the reference to someone who will follow up with you"
+          >
+            <Feather name="share-2" size={17} color="#fff" />
+            <Text style={styles.doneText}>Share Reference</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={[styles.doneButton, { marginTop: 12 }]} onPress={() => router.replace("/")}>
             <Feather name="home" size={17} color="#fff" />
             <Text style={styles.doneText}>Return Home</Text>
           </TouchableOpacity>

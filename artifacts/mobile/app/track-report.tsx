@@ -2,7 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import { MyDataCard } from "@/components/MyDataCard";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -116,6 +116,17 @@ export default function TrackReportScreen() {
   const sentHereShown = sentHere.filter((key) => !listedAbove.has(key.reference)).slice(0, 10);
 
   const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
+
+  // A shared link (/track-report?ref=...) opens with that reference looked up.
+  const { ref: linkedRef } = useLocalSearchParams<{ ref?: string }>();
+  useEffect(() => {
+    const linked = typeof linkedRef === "string" ? linkedRef.trim().toUpperCase() : "";
+    if (!/^[A-Z0-9-]{4,40}$/.test(linked)) return;
+    setReference(linked);
+    void handleSearch(linked);
+    // Only when the link changes; handleSearch reads nothing else that matters here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedRef]);
 
   async function sendNow() {
     setSendingNow(true);

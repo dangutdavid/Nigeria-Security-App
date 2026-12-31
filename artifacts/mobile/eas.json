@@ -35,6 +35,7 @@
       "env": {
         "EXPO_PUBLIC_USE_API": "true",
         "EXPO_PUBLIC_API_BASE_URL": "https://field-ops-test.tester-worker.workers.dev/api",
+        "EXPO_PUBLIC_WEB_ORIGIN": "https://field-ops-test.tester-worker.workers.dev",
         "EXPO_PUBLIC_ALLOW_DEMO_USERS": "true",
         "SENTRY_DISABLE_AUTO_UPLOAD": "true"
       }

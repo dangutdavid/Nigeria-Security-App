@@ -20,7 +20,11 @@
       "package": "ng.gov.securityapp"
     },
     "web": {
-      "favicon": "./assets/images/app-icon.png"
+      "favicon": "./assets/images/app-icon.png",
+      "name": "Safety & Security",
+      "shortName": "Safety",
+      "themeColor": "#0F1B2D",
+      "description": "Report incidents and stolen vehicles, track your report, and reach emergency services in Nigeria."
     },
     "plugins": [
       [

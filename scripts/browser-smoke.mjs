@@ -167,6 +167,29 @@ for (const scheme of ["light", "dark"]) {
   check(errors.length === 0, `public pages (${scheme}): no page errors`, errors.join(" | "));
 }
 
+// Installable from the browser: the page links a manifest whose icons load.
+{
+  const { page } = await newPage();
+  await go(page, "/");
+  const href = await page.locator('link[rel="manifest"]').getAttribute("href").catch(() => null);
+  let manifest = null;
+  if (href) manifest = await page.request.get(new URL(href, BASE).href).then((r) => (r.ok() ? r.json() : null)).catch(() => null);
+  const icons = manifest?.icons ?? [];
+  const iconsLoad = icons.length > 0 && (await Promise.all(icons.map((icon) => page.request.get(new URL(icon.src, BASE).href).then((r) => r.ok())))).every(Boolean);
+  check(Boolean(manifest?.name && manifest?.start_url && iconsLoad), "web app is installable (manifest and icons load)", href ?? "no manifest link");
+  // A shared Track Report link opens with the report looked up.
+  const shared = seeded["police-robbery-festac"];
+  if (shared) {
+    await go(page, `/track-report?ref=${shared}`);
+    await page.waitForTimeout(1500);
+    const text = await page.locator("body").innerText();
+    const filled = await page.locator("input").evaluateAll((inputs, ref) => inputs.some((input) => input.value === ref), shared);
+    const ok = filled && /Current status/.test(text) && !(await broken(page));
+    if (!check(ok, `shared Track Report link looks up ${shared}`)) await shot(page, "track-report-link");
+  }
+  await page.context().close();
+}
+
 await browser.close();
 console.log(failed ? `${failed} CHECK(S) FAILED, screenshots in ${OUT}` : "ALL BROWSER CHECKS PASSED");
 process.exit(failed ? 1 : 0);

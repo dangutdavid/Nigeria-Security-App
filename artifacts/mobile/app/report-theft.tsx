@@ -24,6 +24,7 @@ import { useReadableColor } from "@/hooks/useReadableColor";
 import { useTheftReports } from "@/context/TheftReportContext";
 import { shouldUseApi } from "@/services/apiConfig";
 import { dial } from "@/utils/dial";
+import { shareReference } from "@/utils/shareReference";
 import { randomId } from "@/utils/randomId";
 import { notify } from "@/utils/confirm";
 import { describePosition } from "@/utils/distance";
@@ -286,6 +287,9 @@ export default function ReportTheftScreen() {
             Police and officers of every agency can see your report now. Once police confirm it, nearby users are alerted, and the alert radius expands over the next few hours to reach more people.
           </Text>
           {caseNote ? <Text style={[styles.successSub, { color: colors.text }]}>{caseNote}</Text> : null}
+          {!caseNote && caseReference ? (
+            <Text style={[styles.successSub, { color: colors.text }]}>Police case reference {caseReference}. Track Report shows its progress.</Text>
+          ) : null}
           {shouldUseApi() && photoUri && filed?.photoUpload === "sending" ? (
             <Text style={[styles.successSub, { color: colors.mutedForeground }]}>Sending your photo...</Text>
           ) : null}
@@ -312,6 +316,18 @@ export default function ReportTheftScreen() {
               <Text style={[styles.successRowText, { color: colors.text }]}>Within 30 km — after 6 hours</Text>
             </View>
           </View>
+          {caseReference ? (
+            <TouchableOpacity
+              style={[styles.doneBtn, { backgroundColor: "#475569", marginBottom: 12 }]}
+              onPress={() => void shareReference(caseReference)}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityHint="Send the case reference to someone who will follow up with you"
+            >
+              <Feather name="share-2" size={16} color="#fff" />
+              <Text style={styles.doneBtnText}>Share Reference</Text>
+            </TouchableOpacity>
+          ) : null}
           <TouchableOpacity
             style={[styles.doneBtn, { backgroundColor: "#C0392B" }]}
             onPress={() => router.back()}
