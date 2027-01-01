@@ -687,3 +687,37 @@ export const stolenVehicles = pgTable(
     plateIdx: index("stolen_vehicles_plate_idx").on(table.plate),
   }),
 );
+
+/**
+ * E-certificates issued when someone passes a training course. The id is
+ * random and unguessable: it is the code printed on the certificate, and the
+ * public verification page looks a certificate up by it. A staff certificate
+ * names the signed-in user; a citizen's carries the name they typed.
+ */
+export const trainingCertificates = pgTable(
+  "training_certificates",
+  {
+    id: text("id").primaryKey(),
+    courseId: text("course_id").notNull(),
+    courseTitle: text("course_title").notNull(),
+    holderName: text("holder_name").notNull(),
+    userId: text("user_id"),
+    role: text("role").notNull(),
+    agency: text("agency"),
+    score: integer("score").notNull(),
+    total: integer("total").notNull(),
+    issuedAt: timestamp("issued_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    userIdx: index("training_certificates_user_idx").on(table.userId),
+    agencyIdx: index("training_certificates_agency_idx").on(table.agency),
+  }),
+);
+
+/** Administrators switch each course on or off. A course with no row is on. */
+export const trainingCourseSettings = pgTable("training_course_settings", {
+  courseId: text("course_id").primaryKey(),
+  enabled: boolean("enabled").notNull(),
+  updatedBy: text("updated_by"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});

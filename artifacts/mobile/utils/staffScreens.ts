@@ -41,6 +41,8 @@ const STAFF_SCREENS: Record<string, Rule> = {
   // Only in the offline demonstration build: with a server, accounts are the administrators' (see can()).
   users: (user) => fieldAgency(user) && leadsAgency(user) && !shouldUseApi(),
   "user-form": (user) => isAdmin(user) || (fieldAgency(user) && leadsAgency(user) && !shouldUseApi()),
+  // E-certificates of the agency's staff (administrators: every agency; they also switch courses).
+  "training-records": (user) => leadsAgency(user) || isAdmin(user),
   // Every member of staff
   "change-pin": anyStaff,
   security: anyStaff,

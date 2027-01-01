@@ -79,6 +79,13 @@ const PUBLIC_ACTIONS = [
     tint: "#4FCB85",
   },
   {
+    icon: "book-open" as const,
+    label: "E-Learning",
+    route: "/training",
+    color: "#7A5C00",
+    tint: "#E5B94A",
+  },
+  {
     icon: "message-circle" as const,
     label: "Ask Assistant",
     route: "/assistant",

@@ -108,6 +108,13 @@ Additional gates:
 | `audit:read` |  |  |  | ✓ | ✓ |
 | `privacy:erase` |  |  |  | ✓ | ✓ |
 | `mfa:reset` |  |  |  | ✓ | ✓ |
+| `training:view_agency` (admins: every agency) |  | ✓ | ✓ | ✓ | ✓ |
+| `training:manage` |  |  |  | ✓ | ✓ |
+
+Training: every signed-in user takes the e-learning courses of their role and
+reads their own e-certificates. `training:view_agency` lists the certificates
+of the caller's agency (administrators: all agencies); `training:manage`
+switches courses on and off. Anyone can check one certificate by its code.
 
 Citizens hold no session. They submit and track reports anonymously, and can
 reach only their own report through its reference plus their device's private

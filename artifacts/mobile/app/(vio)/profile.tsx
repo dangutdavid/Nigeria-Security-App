@@ -75,6 +75,10 @@ export default function VIOProfile() {
       ? [{ icon: "edit-2" as const, label: "Customise Agency", sub: "Theme colours and logo", onPress: () => router.push("/agency-customize" as any) }]
       : []),
     { icon: isDark ? "moon" : "sun", label: "Dark Mode", sub: isDark ? "On" : "Off", toggle: true, toggled: isDark, onToggle: toggleTheme },
+    { icon: "book-open", label: "E-Learning", sub: "Courses for your role and your e-certificates", onPress: () => router.push("/training" as never) },
+    ...(user && ["supervisor", "commander", "admin", "super_admin"].includes(user.role)
+      ? [{ icon: "award" as const, label: "Training Records", sub: "E-certificates held by your agency's staff", onPress: () => router.push("/training-records" as never) }]
+      : []),
     { icon: "lock", label: "Change PIN", sub: "Update your security PIN", onPress: () => router.push("/change-pin" as any) },
     { icon: "shield", label: "Two-step verification", sub: "Authenticator app or SMS codes", onPress: () => router.push("/security" as any) },
     { icon: "log-out", label: loggingOut ? "Signing out…" : "Sign Out", sub: "Return to agency selection", onPress: handleLogout, destructive: true },

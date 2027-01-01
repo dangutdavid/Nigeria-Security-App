@@ -33,6 +33,8 @@ const KEPT_STORAGE_KEYS = {
   "@frsc_theft_reports_v1": "citizen",
   "@renewal_reminders_v1": "citizen",
   "@my_report_keys_v1": "citizen",
+  // E-certificates a citizen earned on this phone (staff ones stay on the server).
+  "@training_certificates_v1": "citizen",
   // How this device is set up.
   "@frsc_theme_preference": "preference",
   "@frsc_selected_agency": "preference",

@@ -125,13 +125,22 @@ describe("staff screens outside the agency areas", () => {
   });
 
   it("gives administrators the account form and the screens for all staff, nothing of an agency's", () => {
-    expect(allowed(admin)).toEqual([...everyone, "user-form"].sort());
-    expect(allowed(member("admin", "super_admin"))).toEqual([...everyone, "user-form"].sort());
+    expect(allowed(admin)).toEqual([...everyone, "training-records", "user-form"].sort());
+    expect(allowed(member("admin", "super_admin"))).toEqual([...everyone, "training-records", "user-form"].sort());
   });
 
   it("leaves agencies without these tools with the screens for all staff", () => {
-    expect(allowed(civilDefenceSupervisor)).toEqual(everyone);
+    // Training records are the one exception: every agency's leads see their own staff's certificates.
+    expect(allowed(civilDefenceSupervisor)).toEqual([...everyone, "training-records"].sort());
     expect(allowed(customAgencyOfficer)).toEqual(everyone);
+  });
+
+  it("opens training records to agency leads and administrators, not to officers", () => {
+    expect(mayOpenStaffScreen("training-records", frscOfficer)).toBe(false);
+    expect(mayOpenStaffScreen("training-records", policeOfficer)).toBe(false);
+    expect(mayOpenStaffScreen("training-records", frscSupervisor)).toBe(true);
+    expect(mayOpenStaffScreen("training-records", policeSupervisor)).toBe(true);
+    expect(mayOpenStaffScreen("training-records", admin)).toBe(true);
   });
 
   it("does not touch screens that are not staff screens", () => {

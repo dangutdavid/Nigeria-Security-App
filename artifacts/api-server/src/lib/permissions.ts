@@ -26,6 +26,8 @@ export const CAPABILITY_MATRIX = {
   "audit:read": ["admin", "super_admin"],
   "privacy:erase": ["admin", "super_admin"],
   "mfa:reset": ["admin", "super_admin"],
+  "training:view_agency": ["supervisor", "commander", "admin", "super_admin"],
+  "training:manage": ["admin", "super_admin"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Capability = keyof typeof CAPABILITY_MATRIX;

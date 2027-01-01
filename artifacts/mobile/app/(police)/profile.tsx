@@ -66,6 +66,10 @@ export default function PoliceProfile() {
     { icon: "search", label: "Vehicle Check", sub: "Check a plate number", onPress: () => router.push("/(police)/vehicle-check" as any) },
     { icon: "git-pull-request", label: "Referrals", sub: "Cross-agency shared records", badge: pendingReferrals, onPress: () => router.push("/referrals") },
     { icon: "bell", label: "Notifications", sub: "Your alerts and messages", onPress: () => router.push("/notifications" as any) },
+    { icon: "book-open", label: "E-Learning", sub: "Courses for your role and your e-certificates", onPress: () => router.push("/training" as never) },
+    ...(user && ["supervisor", "commander", "admin", "super_admin"].includes(user.role)
+      ? [{ icon: "award" as const, label: "Training Records", sub: "E-certificates held by your agency's staff", onPress: () => router.push("/training-records" as never) }]
+      : []),
     { icon: "clock", label: "Duty Log", sub: "Start or review patrol sessions", onPress: () => router.push("/patrol-log") },
     { icon: "bar-chart-2", label: "Analytics", sub: "Crime trends and hotspots", onPress: () => router.push("/analytics-police") },
     ...(canManageUsers

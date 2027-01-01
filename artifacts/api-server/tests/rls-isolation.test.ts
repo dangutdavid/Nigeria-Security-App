@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import pg from "pg";
 import { sql } from "drizzle-orm";
 import {
-  agencyRecords, auditEvents, citizenReports, getDb, runAsSystem, setScopedLookup, stolenVehicles, withDbContext,
+  agencyRecords, auditEvents, citizenReports, getDb, runAsSystem, setScopedLookup, stolenVehicles, trainingCertificates,
+  trainingCourseSettings, withDbContext,
 } from "@workspace/db";
 import { tablesWithoutRls } from "../src/lib/dbSafety";
 
@@ -120,6 +121,43 @@ describe.skipIf(!dbMode)("Postgres row-level security", () => {
     expect(await withDbContext(frsc, confirm)).toEqual([]);
     expect(await withDbContext(police, confirm)).toEqual([{ id }]);
     expect(await withDbContext(anonymous, count)).toBe(1);
+  });
+
+  it("an e-certificate is read by its holder, its agency's leaders, admins, or whoever has its code", async () => {
+    const id = `CERT-RLS${String(Date.now()).slice(-6)}`;
+    const holder = { role: "officer", agency: "frsc", userId: "u-cert-holder" } as const;
+    const count = () => getDb()!.select({ n: sql<number>`count(*)::int` }).from(trainingCertificates)
+      .where(sql`${trainingCertificates.id} = ${id}`).then((r) => r[0]!.n);
+    const row = { id, courseId: "frsc-field", courseTitle: "FRSC", holderName: "Rls Holder", score: 9, total: 10 };
+
+    // Nobody can issue a certificate in someone else's name.
+    const forged = withDbContext(holder, () => getDb()!.insert(trainingCertificates).values({ ...row, id: `${id}X`, userId: "u-someone-else", role: "officer", agency: "frsc" }));
+    expect(await rejectionText(forged)).toMatch(/row-level security/);
+    const anonymousStaff = withDbContext({ role: "anonymous" }, () => getDb()!.insert(trainingCertificates).values({ ...row, id: `${id}Y`, userId: null, role: "officer" }));
+    expect(await rejectionText(anonymousStaff)).toMatch(/row-level security/);
+
+    await withDbContext(holder, () => getDb()!.insert(trainingCertificates).values({ ...row, userId: holder.userId, role: "officer", agency: "frsc" }));
+    expect(await withDbContext(holder, count)).toBe(1);
+    expect(await withDbContext({ role: "officer", agency: "frsc", userId: "u-colleague" }, count)).toBe(0);
+    expect(await withDbContext({ role: "supervisor", agency: "frsc", userId: "u-sv" }, count)).toBe(1);
+    expect(await withDbContext({ role: "commander", agency: "police", userId: "u-cmd" }, count)).toBe(0);
+    expect(await withDbContext({ role: "admin", agency: "admin", userId: "u-admin" }, count)).toBe(1);
+    expect(await withDbContext({ role: "anonymous" }, count)).toBe(0);
+    expect(await withDbContext({ role: "anonymous" }, async () => {
+      await setScopedLookup("certificate_id", id);
+      return count();
+    })).toBe(1);
+  });
+
+  it("only an administrator switches a training course on or off", async () => {
+    const off = (context: Parameters<typeof withDbContext>[0]) => withDbContext(context, () =>
+      getDb()!.insert(trainingCourseSettings).values({ courseId: "rls-course", enabled: false }));
+    expect(await rejectionText(off({ role: "commander", agency: "frsc", userId: "u-cmd" }))).toMatch(/row-level security/);
+    await off({ role: "admin", agency: "admin", userId: "u-admin" });
+    const seen = await withDbContext({ role: "anonymous" }, () => getDb()!.select().from(trainingCourseSettings)
+      .where(sql`${trainingCourseSettings.courseId} = 'rls-course'`));
+    expect(seen).toHaveLength(1);
+    await runAsSystem(() => getDb()!.delete(trainingCourseSettings).where(sql`${trainingCourseSettings.courseId} = 'rls-course'`));
   });
 
   it("an officer cannot move a report out of their agency (reassignment is admin-only)", async () => {

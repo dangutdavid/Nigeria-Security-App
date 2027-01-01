@@ -310,6 +310,10 @@ export default function ProfileScreen() {
             subtitle="Your alerts and alert settings"
             onPress={() => router.push("/notifications" as any)}
           />
+          <SettingRow icon="book-open" label="E-Learning" subtitle="Courses for your role and your e-certificates" onPress={() => router.push("/training" as never)} />
+          {canAssignCases ? (
+            <SettingRow icon="award" label="Training Records" subtitle="E-certificates held by your agency's staff" onPress={() => router.push("/training-records" as never)} />
+          ) : null}
           {canAssignCases ? (
             <SettingRow
               icon="clipboard"

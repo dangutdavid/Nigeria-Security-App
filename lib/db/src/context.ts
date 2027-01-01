@@ -42,7 +42,7 @@ export function currentDbContext(): DbSecurityContext | undefined {
   return dbContextStorage.getStore()?.context;
 }
 
-const KNOWN_LOOKUPS = new Set(["reference", "client_id", "evidence_id", "stolen_vehicle_ids"]);
+const KNOWN_LOOKUPS = new Set(["reference", "client_id", "evidence_id", "stolen_vehicle_ids", "certificate_id"]);
 
 export async function applyContext(client: pg.PoolClient, context: DbSecurityContext): Promise<void> {
   await client.query(
@@ -59,7 +59,7 @@ export async function applyContext(client: pg.PoolClient, context: DbSecurityCon
  * Must be called inside an active context.
  */
 export async function setScopedLookup(
-  kind: "reference" | "client_id" | "evidence_id" | "stolen_vehicle_ids",
+  kind: "reference" | "client_id" | "evidence_id" | "stolen_vehicle_ids" | "certificate_id",
   value: string,
 ): Promise<void> {
   if (!KNOWN_LOOKUPS.has(kind)) throw new Error(`Unknown scoped lookup ${kind}`);

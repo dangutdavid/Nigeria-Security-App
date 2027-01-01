@@ -16,6 +16,7 @@ import opsRouter from "./ops";
 import agencyRecordsRouter from "./agency-records";
 import stolenVehiclesRouter from "./stolen-vehicles";
 import roadAlertsRouter from "./road-alerts";
+import trainingRouter from "./training";
 import mvpRouter from "./mvp";
 
 const router: IRouter = Router();
@@ -54,6 +55,8 @@ router.use(agencyRecordsRouter);
 // Stolen-vehicle registry: public reporting and confirmed alerts, staff plate checks.
 router.use(stolenVehiclesRouter);
 router.use(roadAlertsRouter);
+// E-learning courses, quizzes and e-certificates.
+router.use(trainingRouter);
 
 // SECURITY: the legacy MVP router derives the actor from client-supplied
 // `x-agency` / `x-user-role` / `x-user-id` headers and bypasses token auth

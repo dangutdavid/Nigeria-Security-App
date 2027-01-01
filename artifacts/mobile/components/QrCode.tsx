@@ -7,7 +7,15 @@ import { View } from "react-native";
  * and in already-installed builds without a native rebuild. Consecutive dark
  * modules in a row are merged into one View to keep the element count low.
  */
-export function QrCode({ value, size = 200 }: { value: string; size?: number }) {
+export function QrCode({
+  value,
+  size = 200,
+  label = "QR code for your authenticator app",
+}: {
+  value: string;
+  size?: number;
+  label?: string;
+}) {
   const rows = useMemo(() => {
     const qr = QRCode.create(value, { errorCorrectionLevel: "M" });
     const n = qr.modules.size;
@@ -29,19 +37,22 @@ export function QrCode({ value, size = 200 }: { value: string; size?: number }) 
   }, [value]);
 
   const quiet = 4; // quiet-zone modules required by scanners
-  const cell = size / (rows.n + quiet * 2);
+  // Whole-pixel modules: fractional ones blur their edges, which some
+  // scanners cannot read. The code may come out a little smaller than `size`.
+  const cell = Math.max(1, Math.floor(size / (rows.n + quiet * 2)));
+  const side = cell * (rows.n + quiet * 2);
   return (
     <View
       accessible
-      accessibilityLabel="QR code for your authenticator app"
-      style={{ width: size, height: size, backgroundColor: "#FFFFFF", padding: cell * quiet }}
+      accessibilityLabel={label}
+      style={{ width: side, height: side, backgroundColor: "#FFFFFF", padding: cell * quiet }}
     >
       {rows.out.map((runs, y) => (
         <View key={y} style={{ height: cell, flexDirection: "row" }}>
           {runs.map((run) => (
             <View
               key={run.start}
-              style={{ position: "absolute", left: run.start * cell, width: run.length * cell + 0.5, height: cell + 0.5, backgroundColor: "#000000" }}
+              style={{ position: "absolute", left: run.start * cell, width: run.length * cell, height: cell, backgroundColor: "#000000" }}
             />
           ))}
         </View>

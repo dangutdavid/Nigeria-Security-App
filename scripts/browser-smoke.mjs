@@ -27,11 +27,11 @@ const seeded = existsSync(seedFile) ? Object.values(JSON.parse(readFileSync(seed
 
 const ROLES = [
   { agency: "Federal Road Safety Corps", badge: "FO-001", tabs: ["/", "/cases", "/map", "/alerts", "/profile"], extra: seeded["frsc-crash-kubwa"] },
-  { agency: "Federal Road Safety Corps", badge: "SV-042", tabs: ["/cases"], extra: seeded["frsc-pothole-airport"] },
+  { agency: "Federal Road Safety Corps", badge: "SV-042", tabs: ["/cases", "/training", "/training-records"], extra: seeded["frsc-pothole-airport"] },
   { agency: "Nigeria Police Force", badge: "NPF-042", tabs: ["/", "/crime-reports", "/vehicle-check", "/map", "/stolen-alerts", "/profile"], extra: seeded["police-robbery-festac"] },
-  { agency: "Security Platform Administration", badge: "ADMIN-001", tabs: ["/", "/incidents", "/map", "/profile", "/agencies", "/users", "/referrals", "/audit", "/erase-data"] },
+  { agency: "Security Platform Administration", badge: "ADMIN-001", tabs: ["/", "/incidents", "/map", "/profile", "/agencies", "/users", "/referrals", "/audit", "/erase-data", "/training-records"] },
 ];
-const PUBLIC = ["/report-incident", "/emergency", "/track-report", "/report-theft", "/theft-alerts", "/report-officer", "/road-alerts", "/renewals", "/assistant", "/notifications", "/privacy"];
+const PUBLIC = ["/report-incident", "/emergency", "/track-report", "/report-theft", "/theft-alerts", "/report-officer", "/road-alerts", "/renewals", "/assistant", "/notifications", "/privacy", "/training"];
 
 let failed = 0;
 function check(ok, what, detail = "") {
@@ -190,6 +190,14 @@ for (const scheme of ["light", "dark"]) {
     const history = /History\s+Report received/.test(text) && !/ marked report /.test(text);
     if (!check(history, "Track Report shows the report's history")) await shot(page, "track-report-history");
   }
+  // E-learning: the public course is listed, and the e-certificate check page answers.
+  await go(page, "/training");
+  const courses = await page.locator("body").innerText();
+  if (!check(/Reporting Safely as a Citizen/.test(courses) && !(await broken(page)), "E-Learning lists the public course")) await shot(page, "training");
+  await go(page, "/certificate/CERT-AAAAAAAAAA");
+  await page.waitForTimeout(1000);
+  const unknown = await page.locator("body").innerText();
+  if (!check(/Certificate not found/.test(unknown), "an unknown e-certificate code is reported as not found")) await shot(page, "certificate");
   // A sighting of a stolen vehicle opens the incident form with the vehicle filled in.
   await go(page, "/report-incident?sighting=LND-904-AA&vehicle=Black%20Toyota%20Camry");
   const values = await page.locator("input,textarea").evaluateAll((inputs) => inputs.map((input) => input.value));

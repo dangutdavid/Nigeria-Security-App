@@ -91,6 +91,9 @@ function RootLayoutNav() {
       <Stack.Screen name="theft-alerts" options={{ headerShown: false }} />
       <Stack.Screen name="emergency" options={{ headerShown: false }} />
       <Stack.Screen name="unauthorized" options={{ headerShown: false }} />
+      <Stack.Screen name="training/index" options={{ headerShown: false }} />
+      <Stack.Screen name="training/[id]" options={{ headerShown: false }} />
+      <Stack.Screen name="certificate/[id]" options={{ headerShown: false }} />
       {/* Staff screens. A signed-out visitor who opens one of these addresses
           is sent to the home screen, so records kept on the device stay
           unseen. Open while the saved session is still being read, so a
@@ -116,6 +119,7 @@ function RootLayoutNav() {
         <Stack.Screen name="analytics-police" options={{ headerShown: false }} />
         <Stack.Screen name="analytics-vio" options={{ headerShown: false }} />
         <Stack.Screen name="security" options={{ headerShown: false }} />
+        <Stack.Screen name="training-records" options={{ headerShown: false }} />
       </Stack.Protected>
     </Stack>
   );

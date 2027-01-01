@@ -23,6 +23,8 @@ export default function AdminProfileScreen() {
     { icon: "git-pull-request", title: "Referrals", sub: "Cross-agency report referrals", route: "/(admin)/referrals" },
     { icon: "activity", title: "Audit Log", sub: "Sign-ins, report changes and admin actions", route: "/(admin)/audit" },
     { icon: "user-x", title: "Erase Citizen Data", sub: "Answer citizens' requests to remove their personal details", route: "/(admin)/erase-data" },
+    { icon: "award", title: "Training Management", sub: "Switch e-learning courses on or off; see e-certificates", route: "/training-records" },
+    { icon: "book-open", title: "E-Learning", sub: "Your own courses and e-certificates", route: "/training" },
     { icon: "bell", title: "Notifications", sub: "Your alerts and messages", route: "/notifications" },
     { icon: "shield", title: "Two-Step Verification", sub: "Authenticator app or SMS codes for your account", route: "/security" },
   ];
