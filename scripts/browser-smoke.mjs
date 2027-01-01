@@ -186,7 +186,15 @@ for (const scheme of ["light", "dark"]) {
     const filled = await page.locator("input").evaluateAll((inputs, ref) => inputs.some((input) => input.value === ref), shared);
     const ok = filled && /Current status/.test(text) && !(await broken(page));
     if (!check(ok, `shared Track Report link looks up ${shared}`)) await shot(page, "track-report-link");
+    // The history in plain words, without officers' names.
+    const history = /History\s+Report received/.test(text) && !/ marked report /.test(text);
+    if (!check(history, "Track Report shows the report's history")) await shot(page, "track-report-history");
   }
+  // A sighting of a stolen vehicle opens the incident form with the vehicle filled in.
+  await go(page, "/report-incident?sighting=LND-904-AA&vehicle=Black%20Toyota%20Camry");
+  const values = await page.locator("input,textarea").evaluateAll((inputs) => inputs.map((input) => input.value));
+  const sighting = values.includes("LND-904-AA") && values.some((value) => value.includes("stolen vehicle LND-904-AA"));
+  if (!check(sighting, "Report Sighting opens a filled-in incident form")) await shot(page, "report-sighting");
   await page.context().close();
 }
 

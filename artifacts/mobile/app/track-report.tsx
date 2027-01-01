@@ -36,6 +36,7 @@ import {
   watchWaitingReports,
 } from "@/services/reportRepository";
 import { listReportKeys, type MyReportKey } from "@/services/myReportKeys";
+import { citizenHistory } from "@/utils/citizenTimeline";
 import { confirmAction, notify } from "@/utils/confirm";
 
 const INCIDENT_TYPE_LABELS: Record<CitizenIncidentType, string> = {
@@ -391,10 +392,9 @@ function ReportDetails({
   report: CitizenIncidentReceipt;
   colors: ReturnType<typeof useColors>;
 }) {
-  const submittedAt = new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(report.submittedAt));
+  const when = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+  const submittedAt = when.format(new Date(report.submittedAt));
+  const history = citizenHistory(report.timeline);
   const coordinates = getCitizenReportCoordinatesText(report);
   const area = [report.lga, report.state].filter(Boolean).join(", ");
 
@@ -431,6 +431,27 @@ function ReportDetails({
         {coordinates ? <InfoRow label="Coordinates" value={coordinates} /> : null}
         <InfoRow label="Location source" value={report.locationSource === "gps" ? "GPS captured" : "Manual location"} />
       </View>
+
+      {history.length > 0 ? (
+        <View style={styles.history}>
+          <Text style={[styles.historyTitle, { color: colors.text }]}>History</Text>
+          {history.map((item, index) => {
+            const latest = index === history.length - 1;
+            return (
+              <View key={item.id} style={styles.historyRow}>
+                <View style={styles.historyRail}>
+                  <View style={[styles.historyDot, { backgroundColor: latest ? colors.infoText : colors.mutedForeground }]} />
+                  {latest ? null : <View style={[styles.historyLine, { backgroundColor: colors.border }]} />}
+                </View>
+                <View style={styles.historyCopy}>
+                  <Text style={[styles.historyLabel, { color: colors.text }]}>{item.label}</Text>
+                  <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>{when.format(new Date(item.timestamp))}</Text>
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -515,6 +536,14 @@ const styles = StyleSheet.create({
   },
   statusPillText: { color: "#0F4C81", fontFamily: "Inter_700Bold", fontSize: 12 },
   infoList: { gap: 11 },
+  history: { borderTopWidth: 1, borderTopColor: "rgba(107,114,128,0.18)", paddingTop: 14 },
+  historyTitle: { fontFamily: "Inter_700Bold", fontSize: 15, marginBottom: 10 },
+  historyRow: { flexDirection: "row", gap: 12 },
+  historyRail: { width: 12, alignItems: "center" },
+  historyDot: { width: 12, height: 12, borderRadius: 6, marginTop: 3 },
+  historyLine: { width: 2, flex: 1, marginTop: 2 },
+  historyCopy: { flex: 1, paddingBottom: 14 },
+  historyLabel: { fontFamily: "Inter_700Bold", fontSize: 14, lineHeight: 19 },
   infoRow: {
     borderTopWidth: 1,
     borderTopColor: "rgba(107,114,128,0.18)",

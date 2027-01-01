@@ -4,7 +4,7 @@ import { rememberReportKey } from "@/services/myReportKeys";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -178,6 +178,20 @@ export default function CitizenIncidentReportScreen() {
   const keptReport = kept ? waiting.find((item) => item.submission.clientId === clientIdRef.current) : undefined;
 
   const topPad = insets.top + (Platform.OS === "web" ? 16 : 0);
+
+  // "Report Sighting" on a stolen vehicle alert opens the form with the
+  // vehicle filled in; the person adds where and when they saw it.
+  const { sighting, vehicle } = useLocalSearchParams<{ sighting?: string; vehicle?: string }>();
+  useEffect(() => {
+    const plate = typeof sighting === "string" ? sighting.trim().toUpperCase() : "";
+    if (!/^[A-Z0-9][A-Z0-9 -]{1,14}$/.test(plate)) return;
+    const what = typeof vehicle === "string" ? vehicle.replace(/[^A-Za-z0-9 ()-]/g, "").trim().slice(0, 60) : "";
+    setTypeCategory("crime");
+    setIncidentType("vehicle_theft");
+    setVehicleRegistration(plate);
+    setEmergencyLevel("high");
+    setDescription(`I saw the stolen vehicle ${plate}${what ? ` (${what})` : ""} from Stolen Vehicle Alerts. `);
+  }, [sighting, vehicle]);
 
   // An agency that is switched off takes no reports: its incident types go to
   // the agency standing in for it (the server applies the same rule).

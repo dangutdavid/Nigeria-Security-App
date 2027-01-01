@@ -244,13 +244,11 @@ export function toPublicReportPayload(report: CitizenReportRecord) {
 
 export function publicTimeline(report: CitizenReportRecord): CitizenReportTimelineEntry[] {
   // Staff notes are for the agencies only.
-  return report.timeline.filter((entry) => !entry.internal).map((entry) => {
-    if (entry.by === "Citizen" || entry.by === "system" || !entry.by) return entry;
-    // Entries of reports erased before names were stripped on erasure still
-    // carry the officer's name in the text; reduce them the same way.
-    if (entry.by === "redacted") return redactedEntry(entry);
-    return { ...entry, by: "Agency", action: entry.action.split(entry.by).join("The agency") };
-  });
+  // An agency entry keeps only what happened: no officer name, and no note
+  // typed with a status change ("… marked report Resolved: <note>").
+  return report.timeline
+    .filter((entry) => !entry.internal)
+    .map((entry) => (entry.by === "Citizen" || entry.by === "system" || !entry.by ? entry : redactedEntry(entry)));
 }
 
 /**

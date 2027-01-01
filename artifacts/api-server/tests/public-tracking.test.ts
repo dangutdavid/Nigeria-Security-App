@@ -45,7 +45,9 @@ describe("public report tracking", () => {
       expect(res.status).toBe(200);
       expect(res.headers["cache-control"]).toBe("no-store");
       expect(JSON.stringify(res.body)).not.toContain("Okafor");
-      expect(JSON.stringify(res.body)).toContain("The agency marked report");
+      // A note typed with a status change is for staff, not the public.
+      expect(JSON.stringify(res.body)).not.toContain("Patrol sent");
+      expect(JSON.stringify(res.body)).toContain("The agency marked report Triaged");
     }
   });
 

@@ -41,7 +41,9 @@ function TheftCard({
 }) {
   const colors = useColors();
   const red = useReadableColor("#C0392B", 3);
+  const router = useRouter();
   const [expanded, setExpanded] = useState(false);
+  const vehicle = [report.color, report.make, report.model].filter(Boolean).join(" ");
 
   return (
     <TouchableOpacity
@@ -58,7 +60,7 @@ function TheftCard({
         </View>
         <View style={{ flex: 1, marginLeft: 10 }}>
           <Text style={[styles.vehicleTitle, { color: colors.text }]}>
-            {[report.color, report.make, report.model].filter(Boolean).join(" ")}
+            {vehicle}
             {report.year ? ` (${report.year})` : ""}
           </Text>
           <Text style={[styles.timeAgo, { color: colors.text }]}>{formatMinutesAgo(report.reportedAt)}</Text>
@@ -121,6 +123,27 @@ function TheftCard({
               </Text>
             </View>
           )}
+
+          {!report.mine && !canManage ? (
+            <>
+              <Text style={[styles.sightingHint, { color: colors.mutedForeground }]}>
+                Seen this vehicle? Do not approach it. Tell the police where and when.
+              </Text>
+              <View style={styles.actionRow}>
+                <TouchableOpacity
+                  style={[styles.actionBtn, { backgroundColor: "#C0392B" }]}
+                  accessibilityRole="button"
+                  onPress={() =>
+                    router.push({ pathname: "/report-incident", params: { sighting: report.plate, vehicle } })
+                  }
+                  activeOpacity={0.85}
+                >
+                  <Feather name="eye" size={14} color="#fff" />
+                  <Text style={styles.actionBtnText}>Report Sighting</Text>
+                </TouchableOpacity>
+              </View>
+            </>
+          ) : null}
 
           {canManage && <View style={styles.actionRow}>
             <TouchableOpacity
@@ -311,6 +334,7 @@ const styles = StyleSheet.create({
   reporterRow: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingBottom: 8 },
   reporterText: { fontSize: 11, fontFamily: "Inter_400Regular" },
   actionRow: { flexDirection: "row", gap: 10, padding: 12, paddingTop: 0 },
+  sightingHint: { fontSize: 12, fontFamily: "Inter_500Medium", lineHeight: 17, paddingHorizontal: 12, paddingBottom: 8 },
   actionBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, height: 44, borderRadius: 10 },
   actionBtnText: { color: "#fff", fontSize: 12, fontFamily: "Inter_700Bold" },
   empty: { alignItems: "center", justifyContent: "center", paddingTop: 80, gap: 12 },
