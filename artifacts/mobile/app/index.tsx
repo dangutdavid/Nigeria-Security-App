@@ -13,6 +13,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { downloadGuide } from "@/services/userGuides";
 import { routeForUser, useAuth } from "@/context/AuthContext";
 import { useAgency } from "@/context/AgencyContext";
 import { AgencyEmblem, AgencyEmblemId } from "@/components/AgencyEmblem";
@@ -21,6 +22,8 @@ import { AgencyEmblem, AgencyEmblemId } from "@/components/AgencyEmblem";
 // drawn as large filled tiles; the rest follow in a two-column grid.
 // `color` tints a tile's border and icon background; `tint` is a lighter shade
 // of it for the icon itself, which must stand out on the dark screen.
+const GUIDE_ROUTE = "guide:citizen";
+
 const PUBLIC_ACTIONS = [
   {
     icon: "edit-3" as const,
@@ -99,6 +102,14 @@ const PUBLIC_ACTIONS = [
     color: "#0F4C81",
     tint: "#6FB1EA",
   },
+  {
+    // Not a screen: downloads the citizens' user guide (PDF).
+    icon: "file-text" as const,
+    label: "User Guide",
+    route: GUIDE_ROUTE,
+    color: "#1B5E3B",
+    tint: "#5FD08F",
+  },
 ];
 
 export default function AgencySelectScreen() {
@@ -148,7 +159,8 @@ export default function AgencySelectScreen() {
 
   async function handlePublic(route: string) {
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    router.push(route as any);
+    if (route === GUIDE_ROUTE) void downloadGuide("citizen");
+    else router.push(route as any);
   }
 
   return (

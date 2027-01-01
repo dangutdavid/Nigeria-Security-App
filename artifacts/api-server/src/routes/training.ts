@@ -2,7 +2,7 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { z } from "zod";
 import { isAdminRole, type AuthClaims } from "../lib/auth";
 import { recordAuditEvent } from "../lib/auditStore";
-import { certificatePdf } from "../lib/certificatePdf";
+import { certificatePdf, signatory } from "../lib/certificatePdf";
 import { logger } from "../lib/logger";
 import { envInt, rateLimit, userOrAddress } from "../lib/rateLimit";
 import {
@@ -203,7 +203,9 @@ async function lookUp(req: Request, res: Response): Promise<TrainingCertificate 
 router.get("/training/certificates/:code", verifyLimiter, async (req, res) => {
   try {
     const certificate = await lookUp(req, res);
-    if (certificate) res.set("Cache-Control", "no-store").json({ certificate: certificateView(certificate) });
+    if (certificate) {
+      res.set("Cache-Control", "no-store").json({ certificate: certificateView(certificate), signatory: signatory() });
+    }
   } catch (error) {
     fail(res, error);
   }

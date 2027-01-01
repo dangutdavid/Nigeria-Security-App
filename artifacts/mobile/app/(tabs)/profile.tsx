@@ -12,6 +12,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { downloadGuide, GUIDE_TITLES, guideFor } from "@/services/userGuides";
 import { useAuth } from "@/context/AuthContext";
 import { useIncidents } from "@/context/IncidentContext";
 import { usePatrol } from "@/context/PatrolContext";
@@ -85,6 +86,7 @@ export default function ProfileScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
+  const guideId = guideFor(user);
   const router = useRouter();
   const { isDark, toggleTheme } = useTheme();
   const { isOnDuty, activeSession, sessions } = usePatrol();
@@ -311,6 +313,9 @@ export default function ProfileScreen() {
             onPress={() => router.push("/notifications" as any)}
           />
           <SettingRow icon="book-open" label="E-Learning" subtitle="Courses for your role and your e-certificates" onPress={() => router.push("/training" as never)} />
+          {guideId ? (
+            <SettingRow icon="file-text" label="User Guide" subtitle={`Download the ${GUIDE_TITLES[guideId]} (PDF)`} onPress={() => void downloadGuide(guideId)} />
+          ) : null}
           {canAssignCases ? (
             <SettingRow icon="award" label="Training Records" subtitle="E-certificates held by your agency's staff" onPress={() => router.push("/training-records" as never)} />
           ) : null}

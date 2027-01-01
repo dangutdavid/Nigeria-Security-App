@@ -198,6 +198,15 @@ for (const scheme of ["light", "dark"]) {
   await page.waitForTimeout(1000);
   const unknown = await page.locator("body").innerText();
   if (!check(/Certificate not found/.test(unknown), "an unknown e-certificate code is reported as not found")) await shot(page, "certificate");
+  // User Guide on the home screen opens the public guide's PDF; it is the only one offered without signing in.
+  await go(page, "/");
+  // The PDF opens in a new tab as a download, so watch for its request.
+  const pdfRequest = page.context().waitForEvent("request", { predicate: (r) => r.url().includes("/guides/citizen/pdf"), timeout: 8000 }).catch(() => null);
+  await page.getByText("User Guide", { exact: true }).first().click().catch(() => {});
+  const guideUrl = (await pdfRequest)?.url() ?? "";
+  if (!check(/\/guides\/citizen\/pdf$/.test(guideUrl), "User Guide opens the public guide")) await shot(page, "user-guide");
+  const staffGuide = guideUrl ? await page.request.get(guideUrl.replace("/guides/citizen/pdf", "/guides/frsc/link")).then((r) => r.status()) : 0;
+  check(staffGuide === 401, "a staff guide needs signing in");
   // A sighting of a stolen vehicle opens the incident form with the vehicle filled in.
   await go(page, "/report-incident?sighting=LND-904-AA&vehicle=Black%20Toyota%20Camry");
   const values = await page.locator("input,textarea").evaluateAll((inputs) => inputs.map((input) => input.value));

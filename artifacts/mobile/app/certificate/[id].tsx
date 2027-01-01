@@ -1,7 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
-import { ActivityIndicator, Linking, Platform, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Image, Linking, Platform, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { QrCode } from "@/components/QrCode";
@@ -15,11 +15,13 @@ import {
   ROLE_NAMES,
   verifyCertificate,
   type Certificate,
+  type Signatory,
 } from "@/services/trainingApi";
 import { notify } from "@/utils/confirm";
 
 const NAVY = "#0F1B2D";
 const GOLD = "#C8960C";
+const EMBLEM = require("../../assets/images/emblem.jpg");
 
 /**
  * An e-certificate, looked up on the server by its code: this page is also
@@ -35,12 +37,16 @@ export default function CertificateScreen() {
   const code = typeof id === "string" ? id.trim().toUpperCase() : "";
 
   const [certificate, setCertificate] = useState<Certificate | null>(null);
+  const [signatory, setSignatory] = useState<Signatory>({ name: null, title: "Head of Training" });
   const [error, setError] = useState("");
 
   useEffect(() => {
     if (!code) return;
     void verifyCertificate(code).then((answer) => {
-      if (answer.ok) setCertificate(answer.data.certificate);
+      if (answer.ok) {
+        setCertificate(answer.data.certificate);
+        if (answer.data.signatory) setSignatory(answer.data.signatory);
+      }
       else setError(answer.status === 404 ? "No certificate has this code. Check every letter and number." : answer.error);
     });
   }, [code]);
@@ -90,6 +96,11 @@ export default function CertificateScreen() {
             {/* The certificate keeps its own light paper look in both themes. */}
             <View style={styles.paper} accessible accessibilityLabel={`E-certificate for ${certificate.holderName}, ${certificate.courseTitle}`}>
               <View style={styles.band}>
+                <Image
+                  source={EMBLEM}
+                  style={styles.emblem}
+                  accessibilityLabel="Safety & Security Platform emblem"
+                />
                 <Text style={styles.bandTitle}>SAFETY & SECURITY PLATFORM</Text>
                 <Text style={styles.bandSub}>E-Learning Programme</Text>
               </View>
@@ -109,6 +120,16 @@ export default function CertificateScreen() {
                   {ROLE_NAMES[certificate.role] ?? certificate.role}
                   {certificate.agency ? ` · ${AGENCY_NAMES[certificate.agency] ?? certificate.agency.toUpperCase()}` : ""}
                 </Text>
+                <View style={styles.sign}>
+                  {signatory.name ? (
+                    <Text style={styles.signName}>{signatory.name}</Text>
+                  ) : (
+                    <Text style={styles.signNote}>Signed electronically</Text>
+                  )}
+                  <View style={styles.signLine} />
+                  <Text style={styles.signTitle}>{signatory.title}</Text>
+                  <Text style={styles.codeLabel}>Safety & Security Platform</Text>
+                </View>
                 <View style={styles.foot}>
                   <View style={styles.footCopy}>
                     <Text style={styles.codeLabel}>Certificate code</Text>
@@ -148,7 +169,13 @@ const styles = StyleSheet.create({
   verified: { flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderRadius: 12, padding: 12 },
   verifiedText: { flex: 1, fontFamily: "Inter_700Bold", fontSize: 13 },
   paper: { backgroundColor: "#FFFFFF", borderWidth: 3, borderColor: NAVY, borderRadius: 6, overflow: "hidden" },
-  band: { backgroundColor: NAVY, paddingVertical: 14, alignItems: "center", borderBottomWidth: 2, borderBottomColor: GOLD },
+  band: { backgroundColor: NAVY, paddingVertical: 14, paddingHorizontal: 60, minHeight: 64, alignItems: "center", justifyContent: "center", borderBottomWidth: 2, borderBottomColor: GOLD },
+  emblem: { position: "absolute", left: 10, top: 10, width: 44, height: 44, borderRadius: 4 },
+  sign: { alignItems: "center", alignSelf: "stretch", marginTop: 16, gap: 2 },
+  signName: { color: NAVY, fontFamily: "Inter_500Medium", fontStyle: "italic", fontSize: 16 },
+  signNote: { color: "#4A5868", fontFamily: "Inter_500Medium", fontStyle: "italic", fontSize: 12 },
+  signLine: { height: 1, width: "62%", backgroundColor: "#1C2733", marginVertical: 3 },
+  signTitle: { color: "#1C2733", fontFamily: "Inter_700Bold", fontSize: 12 },
   bandTitle: { color: "#FFFFFF", fontFamily: "Inter_700Bold", fontSize: 13, letterSpacing: 1.2 },
   bandSub: { color: "#D9E2EC", fontFamily: "Inter_500Medium", fontSize: 11, marginTop: 2 },
   inner: { padding: 20, alignItems: "center", gap: 6 },

@@ -116,6 +116,13 @@ reads their own e-certificates. `training:view_agency` lists the certificates
 of the caller's agency (administrators: all agencies); `training:manage`
 switches courses on and off. Anyone can check one certificate by its code.
 
+User guides: each group of users has its own edition of the guide, holding only
+what that group needs (`GET /api/guides`). The public guide downloads freely.
+The FRSC and Police staff guides go to signed-in staff of that agency, and the
+complete administrator guide to administrators only; administrators may
+download every edition. A staff guide downloads only through a link the server
+signs for that guide, valid for 10 minutes and sent with `no-store`.
+
 Citizens hold no session. They submit and track reports anonymously, and can
 reach only their own report through its reference plus their device's private
 submission key.

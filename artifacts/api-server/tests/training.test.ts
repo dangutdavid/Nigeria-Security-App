@@ -52,6 +52,7 @@ describe("e-learning and e-certificates", () => {
     expect(verified.status).toBe(200);
     expect(verified.body.certificate).toMatchObject({ id: code, holderName: "Ngozi Okeke", courseId: "citizen", role: "citizen" });
     expect(verified.body.certificate).not.toHaveProperty("userId");
+    expect(verified.body.signatory).toEqual({ name: null, title: "Head of Training" });
 
     const pdf = await request(app)
       .get(`/api/training/certificates/${code}/pdf?origin=${encodeURIComponent("https://app.example.org")}`)

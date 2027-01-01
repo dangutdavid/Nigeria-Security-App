@@ -1,11 +1,23 @@
 import QRCode from "qrcode";
+import { EMBLEM_JPEG, EMBLEM_SIZE } from "./certificateEmblem";
 import type { TrainingCertificate } from "./trainingStore";
 
 /**
  * A one-page A4 landscape e-certificate as a PDF, written directly (the
  * standard Helvetica fonts need no embedding). The QR code and the printed
  * address open the public verification page for the certificate's code.
+ *
+ * The signature block names who issues certificates for the programme:
+ * CERTIFICATE_SIGNATORY_NAME and CERTIFICATE_SIGNATORY_TITLE. Without a name
+ * it reads "Signed electronically" over the title: the certificate is proven
+ * by its code, not by a handwritten signature.
  */
+
+export function signatory(): { name: string | null; title: string } {
+  const name = pdfText(process.env["CERTIFICATE_SIGNATORY_NAME"] ?? "");
+  const title = pdfText(process.env["CERTIFICATE_SIGNATORY_TITLE"] ?? "") || "Head of Training";
+  return { name: name || null, title };
+}
 
 // Widths of ASCII 32..126 in 1/1000 em (Adobe core font metrics).
 const HELVETICA = [
@@ -50,12 +62,19 @@ export function certificatePdf(certificate: TrainingCertificate, verifyUrl: stri
   const ops: string[] = [];
   const fill = (hex: string) => ops.push(`${rgb(hex)} rg`);
   const stroke = (hex: string) => ops.push(`${rgb(hex)} RG`);
-  const text = (value: string, size: number, y: number, opts: { bold?: boolean; color?: string; x?: number } = {}) => {
+  const text = (
+    value: string,
+    size: number,
+    y: number,
+    opts: { bold?: boolean; italic?: boolean; color?: string; x?: number; centre?: number } = {},
+  ) => {
     const clean = pdfText(value);
     const bold = !!opts.bold;
-    const x = opts.x ?? (W - width(clean, size, bold)) / 2;
+    // Helvetica-Oblique has the same widths as Helvetica.
+    const x = opts.x ?? (opts.centre ?? W / 2) - width(clean, size, bold) / 2;
     fill(opts.color ?? "#1C2733");
-    ops.push(`BT /${bold ? "F2" : "F1"} ${size} Tf ${x.toFixed(1)} ${y.toFixed(1)} Td (${escape(clean)}) Tj ET`);
+    const font = bold ? "F2" : opts.italic ? "F3" : "F1";
+    ops.push(`BT /${font} ${size} Tf ${x.toFixed(1)} ${y.toFixed(1)} Td (${escape(clean)}) Tj ET`);
   };
   /** Shrinks the size until the text fits the width. */
   const fitted = (value: string, size: number, maxWidth: number, bold: boolean) => {
@@ -73,6 +92,8 @@ export function certificatePdf(certificate: TrainingCertificate, verifyUrl: stri
   ops.push(`1.5 w 34 34 ${W - 68} ${H - 68} re S`);
   fill("#0F1B2D");
   ops.push(`34 ${H - 112} ${W - 68} 78 re f`);
+  // The emblem sits at the left of the band, the same navy as the band.
+  ops.push(`q 60 0 0 60 52 ${H - 103} cm /Em Do Q`);
   text("SAFETY & SECURITY PLATFORM", 13, H - 66, { bold: true, color: "#FFFFFF" });
   text("E-Learning Programme", 11, H - 86, { color: "#D9E2EC" });
 
@@ -91,6 +112,15 @@ export function certificatePdf(certificate: TrainingCertificate, verifyUrl: stri
     new Date(certificate.issuedAt),
   );
   text(`Score ${certificate.score} of ${certificate.total} (${percent}%)   -   Issued ${issued}`, 13, H - 374, { color: "#1C2733" });
+
+  // Signature block, centred above the foot.
+  const who = signatory();
+  if (who.name) text(who.name, 16, 166, { italic: true, color: "#0F1B2D" });
+  else text("Signed electronically", 12, 168, { italic: true, color: "#4A5868" });
+  stroke("#1C2733");
+  ops.push(`0.8 w ${W / 2 - 120} 158 m ${W / 2 + 120} 158 l S`);
+  text(who.title, 11, 144, { bold: true, color: "#1C2733" });
+  text("Safety & Security Platform", 10, 130, { color: "#4A5868" });
 
   // Code, verification and QR code at the foot.
   const left = 70;
@@ -122,11 +152,13 @@ export function certificatePdf(certificate: TrainingCertificate, verifyUrl: stri
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>`,
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 4 0 R /F2 5 0 R /F3 8 0 R >> /XObject << /Em 9 0 R >> >> /Contents 6 0 R >>`,
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
     `<< /Length ${Buffer.byteLength(stream, "latin1")} >>\nstream\n${stream}\nendstream`,
     `<< /Title (${escape(pdfText(`${certificate.courseTitle} - ${certificate.id}`))}) /Producer (Safety & Security Platform) >>`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>",
+    `<< /Type /XObject /Subtype /Image /Width ${EMBLEM_SIZE} /Height ${EMBLEM_SIZE} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${EMBLEM_JPEG.length} >>\nstream\n${EMBLEM_JPEG.toString("latin1")}\nendstream`,
   ];
   let out = "%PDF-1.4\n";
   const offsets: number[] = [];
@@ -137,6 +169,6 @@ export function certificatePdf(certificate: TrainingCertificate, verifyUrl: stri
   const xref = Buffer.byteLength(out, "latin1");
   out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
   for (const offset of offsets) out += `${String(offset).padStart(10, "0")} 00000 n \n`;
-  out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R /Info ${objects.length} 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R /Info 7 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return Buffer.from(out, "latin1");
 }

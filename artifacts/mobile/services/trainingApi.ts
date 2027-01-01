@@ -82,7 +82,15 @@ export const myCertificates = () => call<{ certificates: Certificate[] }>({ path
 export const agencyCertificates = () => call<{ certificates: Certificate[] }>({ path: "/training/certificates", requireAuth: true });
 
 export const verifyCertificate = (code: string) =>
-  call<{ certificate: Certificate }>({ path: `/training/certificates/${encodeURIComponent(code.trim().toUpperCase())}` });
+  call<{ certificate: Certificate; signatory?: Signatory }>({
+    path: `/training/certificates/${encodeURIComponent(code.trim().toUpperCase())}`,
+  });
+
+/** Who signs the programme's certificates; without a name they are signed electronically. */
+export interface Signatory {
+  name: string | null;
+  title: string;
+}
 
 export const adminCourses = () =>
   call<{ courses: Array<{ id: string; title: string; audience: string; enabled: boolean; certificates: number }> }>({
@@ -110,12 +118,16 @@ export function certificateLink(code: string): string | null {
 }
 
 /** The e-certificate PDF, made by the server. */
-export function certificatePdfUrl(code: string): string | null {
+/** A full address for an API path, to open in the browser (a file download). */
+export function absoluteApiUrl(path: string): string | null {
   const base = getMobileApiConfig().baseUrl;
   if (!base) return null;
-  const absolute = base.startsWith("http") ? base : `${webOrigin() ?? ""}${base}`;
+  return `${base.startsWith("http") ? base : `${webOrigin() ?? ""}${base}`}${path}`;
+}
+
+export function certificatePdfUrl(code: string): string | null {
   const origin = webOrigin();
-  return `${absolute}/training/certificates/${encodeURIComponent(code)}/pdf${origin ? `?origin=${encodeURIComponent(origin)}` : ""}`;
+  return absoluteApiUrl(`/training/certificates/${encodeURIComponent(code)}/pdf${origin ? `?origin=${encodeURIComponent(origin)}` : ""}`);
 }
 
 export const AGENCY_NAMES: Record<string, string> = {

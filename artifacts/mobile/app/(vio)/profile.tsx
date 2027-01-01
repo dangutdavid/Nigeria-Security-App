@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import { ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { downloadGuide, GUIDE_TITLES, guideFor } from "@/services/userGuides";
 import { useAuth } from "@/context/AuthContext";
 import { useInspections } from "@/context/InspectionContext";
 import { useReferrals } from "@/context/ReferralContext";
@@ -33,6 +34,7 @@ export default function VIOProfile() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user } = useAuth();
+  const guideId = guideFor(user);
   const { inspections } = useInspections();
   const { can, roleLabel, canCustomizeOwnAgency } = usePermissions();
   const { pendingCountFor } = useReferrals();
@@ -76,6 +78,9 @@ export default function VIOProfile() {
       : []),
     { icon: isDark ? "moon" : "sun", label: "Dark Mode", sub: isDark ? "On" : "Off", toggle: true, toggled: isDark, onToggle: toggleTheme },
     { icon: "book-open", label: "E-Learning", sub: "Courses for your role and your e-certificates", onPress: () => router.push("/training" as never) },
+    ...(guideId
+      ? [{ icon: "file-text" as const, label: "User Guide", sub: `Download the ${GUIDE_TITLES[guideId]} (PDF)`, onPress: () => void downloadGuide(guideId) }]
+      : []),
     ...(user && ["supervisor", "commander", "admin", "super_admin"].includes(user.role)
       ? [{ icon: "award" as const, label: "Training Records", sub: "E-certificates held by your agency's staff", onPress: () => router.push("/training-records" as never) }]
       : []),

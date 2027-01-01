@@ -4,6 +4,7 @@ import React from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { downloadGuide } from "@/services/userGuides";
 import { useAuth } from "@/context/AuthContext";
 import { useBrandText } from "@/hooks/useBrandText";
 import { useColors } from "@/hooks/useColors";
@@ -17,7 +18,7 @@ export default function AdminProfileScreen() {
   const { user } = useAuth();
   const { roleLabel } = usePermissions();
   const adminText = useBrandText("#344054");
-  const tools: { icon: keyof typeof Feather.glyphMap; title: string; sub: string; route: string }[] = [
+  const tools: { icon: keyof typeof Feather.glyphMap; title: string; sub: string; route?: string; onPress?: () => void }[] = [
     { icon: "bar-chart-2", title: "Agencies", sub: "Switch agencies on or off and see their report load", route: "/(admin)/agencies" },
     { icon: "users", title: "Manage Users", sub: "Onboard and suspend agency users", route: "/(admin)/users" },
     { icon: "git-pull-request", title: "Referrals", sub: "Cross-agency report referrals", route: "/(admin)/referrals" },
@@ -25,6 +26,7 @@ export default function AdminProfileScreen() {
     { icon: "user-x", title: "Erase Citizen Data", sub: "Answer citizens' requests to remove their personal details", route: "/(admin)/erase-data" },
     { icon: "award", title: "Training Management", sub: "Switch e-learning courses on or off; see e-certificates", route: "/training-records" },
     { icon: "book-open", title: "E-Learning", sub: "Your own courses and e-certificates", route: "/training" },
+    { icon: "file-text", title: "User Guides", sub: "Download the Administrator Guide (PDF), which covers every group", onPress: () => void downloadGuide("admin") },
     { icon: "bell", title: "Notifications", sub: "Your alerts and messages", route: "/notifications" },
     { icon: "shield", title: "Two-Step Verification", sub: "Authenticator app or SMS codes for your account", route: "/security" },
   ];
@@ -41,9 +43,9 @@ export default function AdminProfileScreen() {
       <View style={styles.toolsCard}>
         {tools.map((tool) => (
           <TouchableOpacity
-            key={tool.route}
+            key={tool.title}
             style={[styles.toolBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
-            onPress={() => router.push(tool.route as any)}
+            onPress={() => (tool.onPress ? tool.onPress() : router.push(tool.route as any))}
             activeOpacity={0.84}
           >
             <View style={styles.toolIcon}><Feather name={tool.icon} size={18} color={adminText} /></View>

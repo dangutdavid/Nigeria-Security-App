@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import { ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { downloadGuide, GUIDE_TITLES, guideFor } from "@/services/userGuides";
 import { useAuth } from "@/context/AuthContext";
 import { useCrimeReports } from "@/context/CrimeReportContext";
 import { useReferrals } from "@/context/ReferralContext";
@@ -35,6 +36,7 @@ export default function PoliceProfile() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user } = useAuth();
+  const guideId = guideFor(user);
   const { reports } = useCrimeReports();
   const { can, roleLabel, canCustomizeOwnAgency } = usePermissions();
   const { pendingCountFor } = useReferrals();
@@ -67,6 +69,9 @@ export default function PoliceProfile() {
     { icon: "git-pull-request", label: "Referrals", sub: "Cross-agency shared records", badge: pendingReferrals, onPress: () => router.push("/referrals") },
     { icon: "bell", label: "Notifications", sub: "Your alerts and messages", onPress: () => router.push("/notifications" as any) },
     { icon: "book-open", label: "E-Learning", sub: "Courses for your role and your e-certificates", onPress: () => router.push("/training" as never) },
+    ...(guideId
+      ? [{ icon: "file-text" as const, label: "User Guide", sub: `Download the ${GUIDE_TITLES[guideId]} (PDF)`, onPress: () => void downloadGuide(guideId) }]
+      : []),
     ...(user && ["supervisor", "commander", "admin", "super_admin"].includes(user.role)
       ? [{ icon: "award" as const, label: "Training Records", sub: "E-certificates held by your agency's staff", onPress: () => router.push("/training-records" as never) }]
       : []),

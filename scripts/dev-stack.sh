@@ -62,11 +62,13 @@ cmd_start() {
   if [ ! -s "$secret_file" ]; then
     (umask 077 && openssl rand -base64 48 | tr -d '\n' >"$secret_file") && echo "  new session secret made (.dev-stack/auth-secret)"
   fi
+  # GUIDES_DIR: the user guide PDFs for each group (built outside git, see .env.example).
   # TRUST_PROXY=1: the tester link (scripts/tester-server.mjs) names each tester's address.
   start_bg api "$ROOT/artifacts/api-server" env NODE_ENV=development PORT=8082 TRUST_PROXY=1 \
     AUTH_SECRET="${AUTH_SECRET:-$(cat "$secret_file")}" \
     DATABASE_URL="$APP_URL" REDIS_URL=redis://localhost:6379/0 \
     ${SENTRY_DSN:+SENTRY_DSN="$SENTRY_DSN"} \
+    GUIDES_DIR="${GUIDES_DIR:-$ROOT/docs/user-guide/guides}" \
     node --enable-source-maps ./dist/index.mjs
   # Demo reports, photos and stolen vehicles for a walkthrough; a repeat run
   # changes nothing. Never stops the stack from starting.
