@@ -198,14 +198,18 @@ for (const scheme of ["light", "dark"]) {
   await page.waitForTimeout(1000);
   const unknown = await page.locator("body").innerText();
   if (!check(/Certificate not found/.test(unknown), "an unknown e-certificate code is reported as not found")) await shot(page, "certificate");
-  // User Guide on the home screen opens the public guide's PDF; it is the only one offered without signing in.
+  // User Guide on the home screen asks for the public guide and opens its PDF (as a download, in a new
+  // tab). A server without guide files (GUIDES_DIR unset, as in CI) answers 404 and the app says so.
   await go(page, "/");
-  // The PDF opens in a new tab as a download, so watch for its request.
-  const pdfRequest = page.context().waitForEvent("request", { predicate: (r) => r.url().includes("/guides/citizen/pdf"), timeout: 8000 }).catch(() => null);
+  const ctx = page.context();
+  const linkResponse = ctx.waitForEvent("response", { predicate: (r) => r.url().includes("/guides/citizen/link"), timeout: 8000 }).catch(() => null);
+  const pdfRequest = ctx.waitForEvent("request", { predicate: (r) => r.url().includes("/guides/citizen/pdf"), timeout: 8000 }).catch(() => null);
   await page.getByText("User Guide", { exact: true }).first().click().catch(() => {});
-  const guideUrl = (await pdfRequest)?.url() ?? "";
-  if (!check(/\/guides\/citizen\/pdf$/.test(guideUrl), "User Guide opens the public guide")) await shot(page, "user-guide");
-  const staffGuide = guideUrl ? await page.request.get(guideUrl.replace("/guides/citizen/pdf", "/guides/frsc/link")).then((r) => r.status()) : 0;
+  const link = await linkResponse;
+  const served = link?.status() === 200;
+  const guideOk = served ? !!(await pdfRequest) : link?.status() === 404;
+  if (!check(guideOk, `User Guide opens the public guide${served ? "" : " (none on this server)"}`)) await shot(page, "user-guide");
+  const staffGuide = link ? await page.request.get(link.url().replace("/guides/citizen/link", "/guides/frsc/link")).then((r) => r.status()) : 0;
   check(staffGuide === 401, "a staff guide needs signing in");
   // A sighting of a stolen vehicle opens the incident form with the vehicle filled in.
   await go(page, "/report-incident?sighting=LND-904-AA&vehicle=Black%20Toyota%20Camry");
